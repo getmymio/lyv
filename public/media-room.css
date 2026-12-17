@@ -1,0 +1,95 @@
+.media-room-bar, .media-room-layout, .media-room-links, .media-feed-button {
+  display: grid;
+  align-items: center;
+  gap: .9rem;
+}
+.media-room-bar { grid-template-columns: minmax(0, 1fr) auto; }
+.media-room-bar svg, .media-feed-icon svg { width: 1.1rem; height: 1.1rem; }
+.media-room-layout { grid-template-columns: minmax(225px, .62fr) minmax(0, 1.6fr); align-items: start; }
+.media-room-network summary { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.media-network-body, .media-room-feed-list { display: grid; gap: .58rem; }
+.media-network-body { margin-top: .65rem; }
+.media-room-advanced { margin-top: .35rem; padding-top: .55rem; border-top: 1px solid var(--line); }
+.media-room-advanced[open] > summary { margin-bottom: .4rem; }
+.media-room-advanced form { max-width: 48rem; }
+.media-room-feeds > .actions { justify-content: flex-end; margin-top: .7rem; }
+.media-room-feeds > .actions:has([hidden]) { display: none; }
+.media-feed-button {
+  grid-template-columns: auto minmax(0, 1fr);
+  width: 100%;
+  padding: .65rem .7rem;
+  text-align: left;
+  gap: .27rem .6rem;
+  background: #172020;
+}
+.media-feed-button[aria-pressed="true"] { background: #273b32; border-color: #648576; }
+.media-feed-icon { color: var(--accent); display: flex; }
+.media-feed-name { min-width: 0; line-height: 1.3; }
+.media-feed-name strong, .media-feed-name small { display: block; overflow-wrap: anywhere; }
+.media-feed-button .badge { grid-column: 2; }
+.media-list-empty { padding: .62rem 0; }
+.media-room-empty { min-height: 18rem; }
+.media-room-empty svg { width: 2.1rem; height: 2.1rem; color: var(--accent); margin-block-end: .35rem; }
+.media-stage-video {
+  width: 100%;
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #111717;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.media-stage-video video { width: 100%; height: 100%; object-fit: contain; }
+.media-stage-video [data-video-hint] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: .8rem;
+  background: #111717;
+  text-align: center;
+  color: var(--muted);
+}
+.media-preview-status { min-height: 1.2rem; }
+.media-room-performance { margin-block: .85rem; }
+.media-room-links {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: .7rem;
+}
+.media-room-links > div {
+  display: grid;
+  gap: .3rem;
+  align-content: start;
+  padding: .75rem;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.media-room-links .actions { margin-top: .27rem; }
+.media-room-camera-options { margin-top: .75rem; }
+.media-source-picker { margin-block: .65rem; }
+.media-source-picker button[aria-pressed="true"] { border-color: var(--accent); }
+.media-monitor-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(190px,1fr)); gap: .7rem; margin-top: .75rem; }
+.media-monitor { display: grid; gap: .55rem; min-width: 0; padding: .7rem; border: 1px solid var(--line); border-radius: 9px; }
+.media-monitor h3 { overflow-wrap: anywhere; }
+.media-monitor video { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #111717; border-radius: 7px; }
+.media-recording-list { display: grid; gap: .4rem; margin-top: .65rem; }
+.media-recording-list article { display: flex; justify-content: space-between; align-items: start; gap: .6rem; padding-block: .55rem; border-top: 1px solid var(--line); }
+.media-recording-list article > div:first-child { overflow-wrap: anywhere; }
+.media-room-notice {
+  border: 1px solid #456554;
+  border-radius: 8px;
+  padding: .55rem .75rem;
+  background: #253a30;
+}
+.media-room-notice[data-error="true"] { color: var(--error); background: #332624; border-color: #795049; }
+.media-room-dialog { max-width: 33rem; }
+.media-room-dialog form { margin-top: 0; }
+@media (max-width: 1060px) {
+  .media-room-bar { grid-template-columns: 1fr; }
+  .media-room-links { grid-template-columns: 1fr; }
+}
+@media (max-width: 840px) {
+  .media-room-layout { grid-template-columns: 1fr; }
+  .media-room-empty { min-height: 12rem; }
+}

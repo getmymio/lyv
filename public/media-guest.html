@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Guest Room · Lyv!</title>
+  <link rel="stylesheet" href="/media-peer.css">
+  <script type="module" src="/media-guest.js"></script>
+</head>
+<body class="media-guest">
+  <main>
+    <header>
+      <span class="wordmark" aria-label="Lyv! by Mymio">Lyv<span>!</span></span>
+      <h1 id="heading">Guest Room</h1>
+      <p id="intro">Check your camera privately. Your host decides when the feed appears on stream.</p>
+    </header>
+    <section class="capture" aria-label="Camera preview">
+      <video id="camera-preview" autoplay muted playsinline hidden></video>
+      <div id="placeholder" class="empty">Camera off</div>
+      <span class="indicator" id="stage" hidden></span>
+    </section>
+    <section class="capture capture-screen" aria-label="Shared screen preview" id="screen-box" hidden>
+      <video id="screen-preview" autoplay muted playsinline></video>
+      <span class="indicator">Screen</span>
+    </section>
+    <p id="status" role="status" class="status">Ready to check your camera.</p>
+    <p id="host-recording" class="problem" role="status" hidden>The host is recording this session.</p>
+    <p id="problem" role="alert" class="problem" hidden></p>
+    <div class="controls">
+      <button id="start" class="primary" type="button">Start camera</button>
+      <button id="share" class="primary" type="button" hidden>Share with host</button>
+      <button id="stop" type="button" hidden>Stop all</button>
+      <button id="stop-camera" type="button" hidden>Stop camera only</button>
+      <button id="listen" type="button" aria-pressed="false" hidden>Hear host</button>
+      <button id="screen" type="button" aria-pressed="false" hidden>Share screen</button>
+      <button id="mic" type="button" aria-pressed="false" hidden>Mute mic</button>
+    </div>
+    <div class="settings">
+      <label id="mic-choice"><input id="include-mic" type="checkbox"> Use my microphone with the camera</label>
+      <label id="camera-choice" hidden>Camera <select id="device" aria-label="Camera"></select></label>
+      <label id="screen-audio-choice" hidden><input id="include-screen-audio" type="checkbox"> Request audio from the shared tab or screen</label>
+      <label><input id="recording-consent" type="checkbox"> Allow the host to record my feeds</label>
+    </div>
+    <details id="recording" class="recording" hidden>
+      <summary>Save a local recording</summary>
+      <p>Record your own feed and download a copy on this device.</p>
+      <div class="controls">
+        <label id="record-choice" hidden>Record <select id="record-source"><option value="camera">Camera</option><option value="screen">Screen</option></select></label>
+        <button id="record" type="button">Start recording</button>
+        <a id="download" class="download" hidden>Download recording</a>
+      </div>
+    </details>
+    <audio id="host-audio" autoplay muted></audio>
+  </main>
+</body>
+</html>

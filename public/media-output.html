@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Camera output · Lyv!</title>
+  <link rel="stylesheet" href="/media-peer.css">
+  <script type="module" src="/media-output.js"></script>
+</head>
+<body class="media-output">
+  <video id="program" autoplay playsinline muted></video>
+  <div class="output-controls" id="output-controls" hidden>
+    <p id="output-status" role="status">Connecting</p>
+    <button type="button" id="enable-audio" hidden>Enable audio</button>
+    <button type="button" id="retry-output" hidden>Reconnect</button>
+  </div>
+</body>
+</html>

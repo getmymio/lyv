@@ -1,0 +1,45 @@
+.prompt-shell {
+  min-width: 0;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr) auto;
+  gap: .75rem;
+  padding: clamp(.75rem,2vw,1.5rem);
+  background: #090d0e;
+}
+.prompt-header, .prompt-stage-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .7rem; }
+.prompt-header h1 { font-size: clamp(1.55rem,3vw,2.1rem); }
+.prompt-back { font-size: .83rem; text-decoration: none; }
+.prompt-main { display: grid; grid-template-rows: auto minmax(180px,1fr); gap: .7rem; min-height: 0; }
+.prompt-shell[data-reader-only="true"] .prompt-main { grid-template-rows: minmax(0,1fr); }
+.prompt-settings[hidden], [hidden].prompt-source-options { display: none; }
+.prompt-settings {
+  display: grid; grid-template-columns: minmax(10rem,1.15fr) minmax(18rem,.85fr);
+  align-items: start; gap: 1rem; padding: .8rem; border: 1px solid var(--line); border-radius: .7rem;
+  background: var(--sidebar);
+}
+.prompt-source, .prompt-adjustments { display: grid; gap: .65rem; }
+.prompt-source-options, .prompt-sliders { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }
+.prompt-mirror { display: flex; align-items: center; gap: .25rem; }
+.prompt-sliders label { display: grid; grid-template-columns: 1fr auto; column-gap: .5rem; }
+.prompt-sliders input { grid-column: 1 / -1; padding-inline: 0; accent-color: var(--accent); }
+.prompt-sliders output { font-variant-numeric: tabular-nums; color: var(--muted); }
+.prompt-stage { position: relative; display: grid; grid-template-rows: auto minmax(0,1fr); overflow: hidden; border-radius: .7rem; border: 1px solid var(--line); }
+.prompt-stage-header { color: var(--muted); padding: .6rem 1rem; border-bottom: 1px solid var(--line); }
+.prompt-stage-header h2 { color: var(--text); }
+.prompt-reader { overflow: auto; scrollbar-gutter: stable; overscroll-behavior: contain; color: #fff; background: #080a0b; }
+.prompt-script {
+  --reading-size: 56px;
+  width: min(100%, 1040px); margin-inline: auto;
+  padding: clamp(5rem,14vh,11rem) clamp(3rem,8vw,6rem) 52vh;
+  font-size: var(--reading-size); line-height: 1.42; letter-spacing: -.025em;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.prompt-reader[data-mirror="true"] .prompt-script { transform: scaleX(-1); }
+.prompt-guide { position: absolute; left: .48rem; top: 45%; width: .55rem; height: 2rem; border-left: 3px solid var(--accent); pointer-events: none; }
+.prompt-shortcuts { color: var(--muted); font-size: .82rem; }
+.prompt-shell:fullscreen { min-height: 100dvh; }
+@media (max-width:720px) {
+  .prompt-settings { grid-template-columns: minmax(0,1fr); }
+  .prompt-script { padding-inline: 2rem; }
+}

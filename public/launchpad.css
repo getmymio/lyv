@@ -1,0 +1,32 @@
+.pad-key { display: grid; align-content: start; gap: .25rem; min-width: 0; }
+.pad-trigger { position: relative; width: 100%; row-gap: .48rem; overflow: hidden; }
+.pad-trigger[data-pad-behavior="hold"] { touch-action: manipulation; user-select: none; }
+.pad-trigger::after {
+  position: absolute; bottom: 0; left: 0; width: 100%; height: 3px; content: "";
+  background: var(--accent); transform: scaleX(0); transform-origin: left;
+}
+.pad-trigger[data-held]::after { transform: scaleX(1); transition: transform .6s linear; }
+.pad-trigger kbd {
+  font: .75rem/1.2 system-ui,sans-serif; border: 1px solid var(--line); border-radius: .25rem;
+  min-width: 1.15rem; text-align: center; padding: .15rem; color: var(--muted);
+}
+.pad-alternate { justify-self: start; }
+.pad-action-block { display: grid; gap: .4rem; padding-block: .6rem; border-block-start: 1px solid var(--line); }
+.pad-action-block legend { font-size: .85rem; font-weight: 625; }
+.pad-action-block .field-row { align-items: end; }
+.pad-integration-fields { display: grid; gap: .5rem; padding: .5rem 0; }
+.pad-dots { display: flex; gap: .32rem; }
+.pad-dots i { display: block; width: .45rem; height: .45rem; border: 1px solid var(--muted); border-radius: 50%; }
+.pad-dots [data-next] { background: var(--accent); border-color: var(--accent); }
+.pad-popout { min-width: 0; }
+.pad-popout-shell { width: min(100%, 70rem); padding: 1.1rem; margin: auto; display: grid; gap: 1rem; }
+.pad-popout-shell header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.pad-popout-shell h1 { margin: 0; }
+.pad-popout-shell section { display: grid; gap: 1rem; }
+.pad-popout-shell section > label { max-width: 28rem; }
+.pad-popout-shell [inert] { opacity: .7; }
+.pad-chat-controls { display: flex; align-items: end; justify-content: space-between; gap: .8rem; margin-block: .85rem; }
+#popout-chat-messages { display: grid; gap: .45rem; max-height: min(36vh,26rem); overflow-y: auto; overscroll-behavior: contain; }
+#popout-chat-messages li { padding-block: .4rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+#popout-chat-messages small { margin-inline-end: .35rem; color: var(--muted); }
+#popout-chat-messages p { margin: .2rem 0 0; }

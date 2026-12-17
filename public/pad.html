@@ -1,0 +1,35 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Lyv! · Paired Launchpad</title>
+  <link rel="stylesheet" href="/pad.css">
+  <script type="module" src="/pad.js"></script>
+</head>
+<body>
+  <main>
+    <header><strong class="brand">Lyv<span>!</span></strong><p id="pad-status" role="status">Connecting</p></header>
+    <p id="feedback" role="alert" hidden></p>
+    <form id="pairing">
+      <h1>Pair Launchpad</h1>
+      <p>Enter the one-time code from the Lyv! operator workspace.</p>
+      <label>Pairing code<input id="pairing-code" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" required></label>
+      <button type="submit" class="primary">Pair device</button>
+    </form>
+    <section id="board" aria-label="Paired action board" hidden>
+      <nav aria-label="Board controls">
+        <label>Board<select id="board-select" aria-label="Board"></select></label>
+        <button type="button" id="lock" aria-pressed="false">Lock</button>
+        <button type="button" id="fullscreen" hidden>Full screen</button>
+        <button type="button" id="wake" aria-pressed="false" hidden>Keep screen awake</button>
+      </nav>
+      <div id="tiles"></div>
+      <nav id="pages" aria-label="Board pages" hidden>
+        <button type="button" id="previous">Previous</button><span id="page-label"></span><button type="button" id="next">Next</button>
+      </nav>
+      <footer><small id="expiry"></small><button type="button" id="unpair">Disconnect this device</button></footer>
+    </section>
+  </main>
+</body>
+</html>

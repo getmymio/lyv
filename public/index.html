@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#121718">
+  <title>Lyv! · Control room</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/live.css">
+  <link rel="stylesheet" href="/launchpad.css">
+  <link rel="stylesheet" href="/media-room.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="identity"><a class="wordmark" href="#dashboard" aria-label="Lyv by Mymio control room">Lyv<span>!</span></a><span class="brand-credit">by Mymio</span></div>
+      <nav id="navigation" aria-label="Control room"></nav>
+      <a class="sidebar-display" id="workspace-display" href="/display?monitor=1" target="_blank" rel="noopener">Open rehearsal display ↗</a>
+      <button type="button" class="quiet small" id="workspace-backup">Workspace backup</button>
+    </aside>
+    <main class="workbench">
+      <header class="topbar">
+        <div>
+          <p class="room-label">Local control room</p>
+          <h1 id="page-title">Dashboard</h1>
+        </div>
+        <div class="status-line">
+          <label class="workspace-mode">Control mode <select id="workspace-mode"><option value="rehearsal">Rehearsal</option><option value="live">Live</option></select></label>
+          <span class="status-pill"><span class="status-dot"></span><span id="connection" role="status">Connecting</span></span>
+          <span class="clock" id="clock" aria-label="Local time"></span>
+        </div>
+      </header>
+      <div class="feedback" id="feedback" role="status" hidden></div>
+      <div class="content" id="content" aria-live="off"><section class="panel empty"><h2>Connecting to your control room</h2><p>Waiting for the local service.</p></section></div>
+    </main>
+  </div>
+  <dialog id="editor"></dialog>
+  <dialog id="backup-dialog" aria-labelledby="backup-title">
+    <div class="panel-heading"><div><h2 id="backup-title">Workspace backup</h2><p>Save or restore both control modes, cue plans, boards, graphics, quizzes, and show records.</p></div></div>
+    <div class="stack">
+      <button type="button" id="backup-download">Download backup</button>
+      <label>Choose a Lyv! backup<input type="file" id="backup-file" accept=".json,application/json"></label>
+      <p class="muted">Save a fresh backup before restoring. Restore replaces both workspaces and clears the live display. Account tokens stay in the active session. Guest Room manages its own sources and recordings.</p>
+      <p id="backup-status" role="status"></p>
+      <div class="actions"><button type="button" id="backup-restore" class="danger" disabled>Restore selected backup</button><form method="dialog"><button type="submit" class="quiet">Close</button></form></div>
+    </div>
+  </dialog>
+</body>
+</html>

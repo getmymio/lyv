@@ -1,0 +1,511 @@
+import {randomUUID, timingSafeEqual} from 'node:crypto';
+import {createReadStream} from 'node:fs';
+import {readFile} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {networkInterfaces} from 'node:os';
+import {dirname, extname, join, resolve} from 'node:path';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+
+import {createStore, workspaceMode, WorkspaceError} from './src/store.mjs';
+import {createLiveService, LiveError} from './src/live-service.mjs';
+import {providers as liveProviders} from './src/providers/index.mjs';
+import {createPadRemote} from './src/pad-remote.mjs';
+import {createMediaRoom} from './src/media-room.mjs';
+import {createMediaAccess} from './src/media-access.mjs';
+import {createMediaTunnelInstaller} from './src/media-tunnel-binary.mjs';
+import {resolveTileAction} from './src/show.mjs';
+import {viewerQuizCommand} from './src/quiz.mjs';
+import {createObsControl} from './src/obs.mjs';
+
+const root = fileURLToPath(new URL('.', import.meta.url));
+const publicRoot = join(root, 'public');
+const maxBody = 512 * 1024;
+const mime = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon'};
+
+const secureHeaders = {
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Cache-Control': 'no-store',
+};
+const mediaPageHeaders = {
+  'Content-Security-Policy': "default-src 'self'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'Permissions-Policy': 'camera=(self), microphone=(self), display-capture=(self), geolocation=()',
+};
+const guestAssets = new Set(['/media-peer.css', '/media-peer.js', '/media-guest.js']);
+const mediaActions = new Set(['connect','poll','signal','disconnect','publish','report']);
+
+const loopback = address => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(address);
+const padAddresses = () => [...new Set(Object.values(networkInterfaces()).flat().filter(row => row &&
+  row.family === 'IPv4' && !row.internal && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/u.test(row.address)).map(row => row.address))];
+
+function localRequest(request) {
+  const host = request.headers.host ?? '';
+  if (!loopback(request.socket.remoteAddress) || !/^(127\.0\.0\.1|localhost|\[::1\])(?::[0-9]{1,5})?$/iu.test(host)) {
+    throw new WorkspaceError(403, 'Open Lyv! on this computer.');
+  }
+  if (request.headers.origin !== undefined && request.headers.origin !== `http://${host}`) {
+    throw new WorkspaceError(403, 'Open the controls from the Lyv! workspace.');
+  }
+}
+
+function json(response, status, value) {
+  response.writeHead(status, {...secureHeaders, 'Content-Type': 'application/json; charset=utf-8'});
+  response.end(JSON.stringify(value));
+}
+
+async function readBody(request, limit = maxBody) {
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of request) {
+    bytes += chunk.length;
+    if (bytes <= limit) chunks.push(chunk);
+  }
+  if (bytes > limit) throw new WorkspaceError(413, 'This request is too large.');
+  return Buffer.concat(chunks);
+}
+
+async function body(request, limit) {
+  if (request.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+    throw new WorkspaceError(415, 'Send workspace changes as JSON.');
+  }
+  const data = await readBody(request, limit);
+  try {
+    const value = JSON.parse(data.toString('utf8'));
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+  throw new WorkspaceError(400, 'The workspace change could not be read.');
+}
+
+async function asset(response, pathname, extraHeaders = {}) {
+  let file = pathname === '/' ? 'index.html' : pathname === '/display' ? 'display.html' : pathname.slice(1);
+  try {
+    file = decodeURIComponent(file);
+  } catch {
+    throw new WorkspaceError(404, 'This page could not be found.');
+  }
+  const type = mime[extname(file)];
+  if (!type || !file.split('/').every(part => /^[a-z0-9][a-z0-9._-]*$/iu.test(part))) {
+    throw new WorkspaceError(404, 'This page could not be found.');
+  }
+  try {
+    const data = await readFile(join(publicRoot, file));
+    response.writeHead(200, {...secureHeaders, ...extraHeaders, 'Content-Type': type});
+    response.end(data);
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'EISDIR') throw new WorkspaceError(404, 'This page could not be found.');
+    throw error;
+  }
+}
+
+export function createLyvServer({file = join(root, '.local', 'workspace.json'), time, createId,
+  providers = liveProviders, providerRequest, providerWebSocket, webhookUrl = '', padAddress = '', padPort = 8782,
+  mediaPort = 8783, mediaOptions = {}, obsWebSocket} = {}) {
+  const store = createStore({file, time, createId});
+  const actionToken = randomUUID();
+  const streams = new Map();
+  const send = (client, event) => {
+    if (client.destroyed || client.writableLength > 512 * 1024) {
+      streams.delete(client);
+      client.destroy();
+    } else client.write(event);
+  };
+  const encode = value => `event: state\ndata: ${JSON.stringify(value)}\n\n`;
+  const output = isLive => {
+    if (!isLive) return store.output();
+    const program = store.output('live');
+    return {...program,showTitle:live.snapshot().activity?.title ?? program.showTitle,featured:live.output(),poll:live.pollOutput()};
+  };
+  const valueFor = view => {
+    if (view === 'live') return live.snapshot();
+    if (view === 'live-overview') {
+      const {activity,messages,providers} = live.snapshot();
+      return {show:activity?.title ?? '',waiting:messages.filter(item => item.status === 'held').length,
+        providers:providers.map(({name,status}) => ({name,status})),message:live.output(),poll:live.pollOutput()?.question ?? ''};
+    }
+    if (view === 'workspace') return store.snapshot();
+    if (view === 'live-workspace') return store.snapshot('live');
+    return output(view === 'live-output');
+  };
+  function notify(views) {
+    const values = new Map();
+    for (const [client, view] of streams) {
+      if (!views.includes(view)) continue;
+      if (!values.has(view)) values.set(view, encode(valueFor(view)));
+      send(client, values.get(view));
+    }
+  }
+  function updateWorkspace(mode) {
+    if (mode === 'live') refreshPolicy(store.snapshot('live'));
+    notify(['workspace','live-workspace',mode === 'live' ? 'live-output' : 'output']);
+    pad?.notify();
+  }
+  function commitWorkspace(revision, command, mode = 'rehearsal', options) {
+    const clearsChat = mode === 'live' && (command?.type === 'tile.press' ?
+      resolveTileAction(store.snapshot(mode),command).actions : [command])
+      .some(action => action?.type === 'audience.feature' && action.id === null);
+    const next = store.command(revision,command,mode,options);
+    if (clearsChat) live.review({operation:'feature',id:null});
+    updateWorkspace(mode);
+    return next;
+  }
+  const live = createLiveService({providers, request:providerRequest, WebSocket:providerWebSocket, clock:time, id:createId, webhookUrl,
+    publications:store.snapshot('live').room.publications ?? [], persistPublications:rows => {
+      store.recordLive('publications',rows);
+      notify(['workspace','live-workspace']);
+      pad?.notify();
+    },
+    recaps:store.snapshot('live').room.liveRecaps ?? [], persistRecaps:rows => {
+      store.recordLive('liveRecaps',rows);
+      notify(['workspace','live-workspace']);
+      pad?.notify();
+    },
+    notify:() => notify(['live','live-output','live-overview']), schedule:identifier => store.snapshot('live').room.schedule.find(event => event.id === identifier),
+    onApprovedMessage:row => {
+      if (!row.authorId) return;
+      const workspace = store.snapshot('live');
+      const answer = viewerQuizCommand(workspace.room.quiz,{text:row.text,viewerId:`${row.provider}:${row.authorId}`,now:workspace.clock});
+      if (answer) commitWorkspace(workspace.revision,answer,'live');
+    },
+    apply:command => commitWorkspace(store.snapshot('live').revision,command,'live')});
+  const refreshPolicy = snapshot => live.policy(snapshot.room.filters.words, snapshot.room.automation);
+  refreshPolicy(store.snapshot('live'));
+  let padMode = 'rehearsal';
+  const makePad = (address,mode) => createPadRemote({address,port:padPort,workspace:() => store.snapshot(mode),
+    press:({expected,boardId,tileId,gesture}) => commitWorkspace(expected,{type:'tile.press',boardId,tileId,gesture},mode)});
+  let pad = padAddress ? makePad(padAddress,padMode) : null;
+  let padWorking = false;
+  const padInfo = () => pad?.server.listening ? {enabled:true,mode:padMode,...pad.pairingInfo()} : {enabled:false,addresses:padAddresses()};
+  const media = createMediaRoom({file:join(dirname(file),'media-room.json'),recordingsDirectory:join(dirname(file),'media-recordings')});
+  const obs = createObsControl({WebSocket:obsWebSocket});
+  const externalActions = new Set();
+
+  async function runWorkspaceAction(revision, command, mode) {
+    if (command?.type !== 'tile.press') return commitWorkspace(revision,command,mode);
+    const snapshot = store.snapshot(mode);
+    if (snapshot.revision !== revision) throw new WorkspaceError(409,'Another change was saved first. Review the controls, then try again.');
+    let selection;
+    try { selection = resolveTileAction(snapshot,command); }
+    catch (error) { throw new WorkspaceError(422,error.message); }
+    const action = selection.integration;
+    if (!action) return commitWorkspace(revision,command,mode);
+    if (mode !== 'live') throw new WorkspaceError(403,'Switch to Live before operating an external destination or device.');
+    const key = `${selection.board.id}:${selection.button.id}`;
+    if (externalActions.has(key)) throw new WorkspaceError(409,'Wait for this Launchpad action to finish.');
+    externalActions.add(key);
+    try {
+      const {target,operation} = action;
+      if (target === 'obs') await obs.execute(action);
+      else if (target === 'guest') media.command({...action,action:operation});
+      else await live.execute(target,operation,{...action,id:action.destinationId,seconds:action.duration},randomUUID());
+      try {
+        return commitWorkspace(store.snapshot(mode).revision,{...command,type:'tile.commit-external',action},mode,{externalCommit:true});
+      } catch {
+        throw new WorkspaceError(409,'The external action completed. Lyv! could not update the button state. Check the destination before pressing again.');
+      }
+    } finally { externalActions.delete(key); }
+  }
+
+  function requireAction(request) {
+    const received = Buffer.from(request.headers['x-lyv-action'] ?? '');
+    const expected = Buffer.from(actionToken);
+    if (received.length !== expected.length || !timingSafeEqual(received, expected)) {
+      throw new WorkspaceError(403, 'Refresh Lyv! before making another change.');
+    }
+  }
+
+  function errorResponse(response, error) {
+    const known = error instanceof WorkspaceError || error instanceof LiveError ||
+      (Number.isInteger(error.status) && error.status >= 400 && error.status < 600 && typeof error.message === 'string');
+    if (!response.headersSent) json(response, known ? error.status : 500,
+      {error: known ? error.message : 'Lyv! could not complete this request.'});
+    else response.end();
+  }
+
+  async function mediaRequest(request, response, pathname, fromGuest) {
+    const action = pathname.slice((fromGuest ? '/media/' : '/api/media/').length);
+    if (request.method !== 'POST' || !mediaActions.has(action)) throw new WorkspaceError(404, 'This guest link could not be found.');
+    const value = await body(request, 96 * 1024);
+    if (action === 'connect') {
+      if (fromGuest) return json(response,200,media.connect('guest',value));
+      if (value.role === 'preview') requireAction(request);
+      else if (value.role !== 'output') throw new WorkspaceError(422, 'Choose Preview or OBS output.');
+      return json(response,200,media.connect(value.role,value));
+    }
+    if (fromGuest) media.requireRole(value.token, 'guest');
+    if (action === 'poll') return json(response,200,media.poll(value.token));
+    if (action === 'publish' && fromGuest) return json(response,200,media.publish(value.token,value));
+    if (action === 'report' && !fromGuest) {
+      media.requireRole(value.token,'output');
+      return json(response,200,media.report(value.token,value));
+    }
+    if (action === 'publish' || action === 'report') throw new WorkspaceError(404,'This media action is unavailable here.');
+    if (action === 'signal') media.signal(value.token,value);
+    else media.disconnect(value.token);
+    return json(response,200,{ok:true});
+  }
+
+  async function guestPage(response, pathname) {
+    if (pathname === '/media/guest') return asset(response, '/media-guest.html', mediaPageHeaders);
+    if (guestAssets.has(pathname)) return asset(response, pathname);
+    throw new WorkspaceError(404, 'This guest link could not be found.');
+  }
+
+  const mediaInstaller = createMediaTunnelInstaller({directory:join(dirname(file),'media-tools')});
+  const mediaAccess = createMediaAccess({prepareExecutable:mediaInstaller.available ? mediaInstaller.prepare : undefined,
+    ...mediaOptions, port:mediaPort,
+    onLinkClosed:() => media.command({action:'disconnectAll',revokeInvites:true}), handler:async (request,response) => {
+    try {
+      const url = new URL(request.url, 'http://localhost');
+      if (request.method === 'GET') return await guestPage(response,url.pathname);
+      const {publicOrigin} = mediaAccess.snapshot();
+      if (!publicOrigin || request.headers.origin !== publicOrigin || request.headers['sec-fetch-site'] === 'cross-site') {
+        throw new WorkspaceError(403, 'Open the invitation from its HTTPS guest link.');
+      }
+      if (!url.pathname.startsWith('/media/')) throw new WorkspaceError(404, 'This guest link could not be found.');
+      await mediaRequest(request,response,url.pathname,true);
+    } catch (error) { errorResponse(response,error); }
+  }});
+  const mediaInfo = () => ({...media.snapshot(), ...mediaAccess.snapshot()});
+  const mediaAccessActions = new Set(['address','tunnel.start','tunnel.stop']);
+  let mediaAccessChanging = false;
+
+  async function changeMedia(value) {
+    if (!mediaAccessActions.has(value.action)) {
+      return {...media.command(value),...mediaAccess.snapshot()};
+    }
+    if (mediaAccessChanging) throw new WorkspaceError(409, 'Wait while Lyv! updates the guest link.');
+    mediaAccessChanging = true;
+    try {
+      if (value.action === 'address') {
+        const previous = mediaAccess.snapshot().publicOrigin;
+        await mediaAccess.setAddress(value.address);
+        if (previous && previous !== mediaAccess.snapshot().publicOrigin) media.command({action:'disconnectAll',revokeInvites:true});
+      } else if (value.action === 'tunnel.start') await mediaAccess.start();
+      else {
+        media.command({action:'disconnectAll',revokeInvites:true});
+        await mediaAccess.stop();
+      }
+    } finally { mediaAccessChanging = false; }
+    return mediaInfo();
+  }
+
+  async function padCommand(value, mode) {
+    if (padWorking) throw new WorkspaceError(409,'Wait while Launchpad changes its connection.');
+    padWorking = true;
+    try {
+      if (value.action === 'enable') {
+        if (pad) throw new WorkspaceError(409,'Launchpad is already configured.');
+        if (!padAddresses().includes(value.address)) throw new WorkspaceError(422,'Choose a private address on this computer.');
+        const next = makePad(value.address,mode);
+        try {
+          await new Promise((done,reject) => {
+            next.server.once('error',reject);
+            next.server.listen(padPort,value.address,() => {next.server.removeListener('error',reject);done();});
+          });
+          pad = next;
+          padMode = mode;
+        } catch {
+          await next.close();
+          throw new WorkspaceError(409,'Lyv! could not start Launchpad on that address. Check the selected interface and port.');
+        }
+      } else if (value.action === 'disable') {
+        await pad?.close();
+        pad = null;
+      } else if (value.action === 'pair') {
+        if (!pad?.server.listening) throw new WorkspaceError(409,'Enable the private-network Launchpad listener first.');
+        pad.issueCode();
+      } else throw new WorkspaceError(422,'Choose a Launchpad connection action.');
+      return padInfo();
+    } finally { padWorking = false; }
+  }
+  const heartbeat = setInterval(() => {
+    for (const client of streams.keys()) send(client, ': heartbeat\n\n');
+  }, 15000);
+  heartbeat.unref();
+
+  const server = createServer({requestTimeout: 15000, headersTimeout: 10000}, async (request, response) => {
+    try {
+      localRequest(request);
+      const url = new URL(request.url, 'http://localhost');
+      const {pathname} = url;
+      const mode = workspaceMode(request.method === 'GET' ? url.searchParams.get('mode') : request.headers['x-lyv-mode']);
+      if (pathname === '/api/obs') {
+        if (request.method === 'GET') return json(response,200,obs.snapshot());
+        if (request.method !== 'POST') throw new WorkspaceError(405,'This request method is unavailable.');
+        requireAction(request);
+        const value = await body(request,4096);
+        if (mode !== 'live' && !['connect','disconnect','refresh'].includes(value.operation)) throw new WorkspaceError(403,'Switch to Live before operating OBS.');
+        return json(response,200,await obs.execute(value));
+      }
+      if (pathname === '/api/workspace/backup') {
+        requireAction(request);
+        if (request.method === 'GET') return json(response,200,store.backup());
+        if (request.method !== 'POST') throw new WorkspaceError(405,'This request method is unavailable.');
+        const {revision,backup} = await body(request,16*1024*1024);
+        const status = live.snapshot();
+        if (status.activity || status.providers.some(row => row.status !== 'disconnected') || externalActions.size ||
+            media.snapshot().slots.some(slot => slot.onAir || slot.screen?.onAir)) throw new WorkspaceError(409,'Finish the live show and disconnect live accounts before restoring a backup.');
+        store.restore(revision,backup);
+        const room = store.snapshot('live').room;
+        live.replaceRecords({publications:room.publications,recaps:room.liveRecaps});
+        refreshPolicy(store.snapshot('live'));
+        notify(['workspace','live-workspace','output','live-output']);
+        pad?.notify();
+        return json(response,200,store.snapshot(mode));
+      }
+      const recording = /^\/api\/media\/recordings\/([\w-]{16,128})$/u.exec(pathname);
+      if (recording) {
+        const id = recording[1];
+        if (request.method === 'PUT') {
+          requireAction(request);
+          return json(response,200,await media.saveRecording(id,request,request.headers['content-type'],{
+            startedAt:url.searchParams.get('startedAt'),endedAt:url.searchParams.get('endedAt'),
+          }));
+        }
+        if (request.method !== 'GET') throw new WorkspaceError(405,'This request method is unavailable.');
+        const {path,mime,filename} = media.recording(id);
+        const stream = createReadStream(path);
+        stream.once('open',() => {
+          response.writeHead(200,{...secureHeaders,'Content-Type':mime,'Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(filename)}`});
+          stream.pipe(response);
+        });
+        stream.once('error',error => errorResponse(response,error));
+        response.on('close',() => stream.destroy());
+        return;
+      }
+      if (pathname === '/api/media') {
+        if (request.method !== 'GET') throw new WorkspaceError(405, 'This request method is unavailable.');
+        return json(response,200,mediaInfo());
+      }
+      if (pathname === '/api/media/commands' && request.method === 'POST') {
+        requireAction(request);
+        const value = await body(request,16*1024);
+        if (request.headers['x-lyv-mode'] === 'rehearsal' && value.action === 'stage' && value.onAir === true) {
+          throw new WorkspaceError(403,'Switch to Live before taking a camera or screen feed on air.');
+        }
+        return json(response,200,await changeMedia(value));
+      }
+      if (pathname.startsWith('/api/media/')) return await mediaRequest(request,response,pathname,false);
+      if (pathname === '/media/output' && request.method === 'GET') return await asset(response, '/media-output.html', mediaPageHeaders);
+      if (pathname.startsWith('/media/')) {
+        if (request.method === 'GET') return await guestPage(response, pathname);
+        return await mediaRequest(request,response,pathname,true);
+      }
+      if (request.method === 'POST' && ['/api/commands','/api/live/commands','/api/pad'].includes(pathname)) {
+        requireAction(request);
+        if (pathname === '/api/pad') {
+          json(response,200,await padCommand(await body(request),mode));
+        } else {
+          const value = await body(request);
+          if (pathname === '/api/commands') {
+            json(response,200,await runWorkspaceAction(value.revision,value.command,mode));
+          } else {
+            let result;
+            switch (value.action) {
+              case 'connect': await live.connect(value.provider, value.fields); break;
+              case 'disconnect': await live.disconnect(value.provider); break;
+              case 'review': live.review(value); break;
+              case 'clear': live.clear(); break;
+              case 'rules': live.automation(value.enabled, store.snapshot('live').room.automation); break;
+              case 'recap': live.recap(value.operation,value.title); break;
+              case 'provider': result = await live.execute(value.provider, value.operation, value, value.requestId); break;
+              default: throw new WorkspaceError(422, 'Choose a supported live desk action.');
+            }
+            json(response, 200, {...live.snapshot(), result});
+          }
+        }
+        return;
+      }
+      if (request.method !== 'GET') throw new WorkspaceError(405, 'This request method is unavailable.');
+      if (pathname === '/api/status') return json(response, 200, {product: 'Lyv! by Mymio', mode: 'production'});
+      if (pathname === '/api/session') return json(response, 200, {actionToken});
+      if (pathname === '/api/state') return json(response, 200, store.snapshot(mode));
+      if (pathname === '/api/live') return json(response, 200, live.snapshot());
+      if (pathname === '/api/pad') return json(response,200,padInfo());
+      if (pathname === '/api/output') return json(response, 200, output(url.searchParams.get('source') === 'live'));
+      if (pathname === '/teleprompter') return asset(response, '/teleprompter.html');
+      if (pathname === '/api/events') {
+        if (streams.size >= 32) throw new WorkspaceError(503, 'Close an unused Lyv! tab before opening another.');
+        const requested = url.searchParams.get('view');
+      const view = ['live','output','live-output','live-overview'].includes(requested) ? requested : mode === 'live' ? 'live-workspace' : 'workspace';
+        response.writeHead(200, {...secureHeaders, 'Content-Type': 'text/event-stream; charset=utf-8'});
+        response.on('close', () => streams.delete(response));
+        streams.set(response, view);
+        send(response, encode(valueFor(view)));
+        return;
+      }
+      const operatorHeaders = pathname === '/' || pathname === '/index.html' ? {
+        'Content-Security-Policy': `${secureHeaders['Content-Security-Policy']}; media-src 'self' blob:`,
+        'Permissions-Policy': 'camera=(), microphone=(self), geolocation=()',
+      } : {};
+      await asset(response, pathname, operatorHeaders);
+    } catch (error) {
+      errorResponse(response,error);
+    }
+  });
+  server.on('close', () => clearInterval(heartbeat));
+  const webhookReceiver = webhookUrl ? createServer({requestTimeout:10000,headersTimeout:5000}, async (request,response) => {
+    if (request.url !== '/kick/chat' || request.method !== 'POST') {
+      response.writeHead(404).end();
+      return;
+    }
+    try {
+      await live.webhook(request.headers, await readBody(request));
+      response.writeHead(204).end();
+    } catch (error) {
+      response.writeHead(error.status === 413 ? 413 : 403).end();
+    }
+  }) : null;
+  return {
+    server,
+    webhookReceiver,
+    get pad() { return pad; },
+    async close() {
+      obs.close();
+      await live.close();
+      await pad?.close();
+      await mediaAccess.close();
+      await media.close();
+      for (const client of streams.keys()) client.end();
+      if (webhookReceiver?.listening) await new Promise(done => webhookReceiver.close(done));
+      return new Promise((done, reject) => server.close(error => error ? reject(error) : done()));
+    },
+  };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const port = Number(process.env.LYV_PORT ?? '8780');
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Set LYV_PORT to a port from 1 to 65535.');
+  const webhookUrl = process.env.LYV_KICK_WEBHOOK_URL ?? '';
+  const webhookPort = Number(process.env.LYV_KICK_WEBHOOK_PORT ?? '8781');
+  const padAddress = process.env.LYV_PAD_ADDRESS ?? '';
+  const padPort = Number(process.env.LYV_PAD_PORT ?? '8782');
+  const mediaPort = Number(process.env.LYV_MEDIA_PORT ?? '8783');
+  if (webhookUrl) {
+    const publicUrl = new URL(webhookUrl);
+    if (publicUrl.protocol !== 'https:' || publicUrl.username || publicUrl.password || publicUrl.pathname !== '/kick/chat' || publicUrl.search || publicUrl.hash) {
+      throw new Error('Set LYV_KICK_WEBHOOK_URL to an HTTPS callback ending in /kick/chat.');
+    }
+    if (!Number.isInteger(webhookPort) || webhookPort < 1 || webhookPort > 65535 || webhookPort === port) {
+      throw new Error('Choose a dedicated port for the Kick webhook receiver.');
+    }
+  }
+  if (padAddress && (!Number.isInteger(padPort) || padPort < 1 || padPort > 65535 || padPort === port || webhookUrl && padPort === webhookPort)) {
+    throw new Error('Choose a dedicated port for paired Launchpad.');
+  }
+  if (!Number.isInteger(mediaPort) || mediaPort < 1 || mediaPort > 65535 ||
+      [port,padPort,webhookUrl ? webhookPort : 0].includes(mediaPort)) {
+    throw new Error('Choose a dedicated port for Guest Room.');
+  }
+  const app = createLyvServer({file: process.env.LYV_DATA ? resolve(process.env.LYV_DATA) : undefined, webhookUrl, padAddress, padPort, mediaPort});
+  app.server.listen(port, '127.0.0.1', () => console.log(`Lyv! by Mymio is ready at http://127.0.0.1:${port}`));
+  app.webhookReceiver?.listen(webhookPort, '127.0.0.1', () => console.log(`Kick webhook receiver ready on port ${webhookPort}.`));
+  app.pad?.server.listen(padPort, padAddress, () => console.log(`Paired Launchpad ready at ${app.pad.pairingInfo().url}`));
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => void app.close());
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Launchpad · Lyv!</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/launchpad.css">
+  <script type="module" src="/launchpad-popout.js"></script>
+</head>
+<body class="pad-popout">
+  <main class="pad-popout-shell">
+    <header><h1>Launchpad</h1><p id="popout-state" role="status">Connecting</p></header>
+    <div class="actions"><button id="popout-lock" aria-pressed="false" type="button">Lock controls</button>
+      <button id="popout-wake" aria-pressed="false" type="button" hidden>Keep screen awake</button></div>
+    <p id="popout-feedback" role="status" hidden></p>
+    <section id="popout-controls" aria-label="Launchpad controls"></section>
+    <details id="popout-chat" class="panel" hidden>
+      <summary>Live chat</summary>
+      <div class="pad-chat-controls"><label>Channel<select id="popout-chat-provider"><option value="">All channels</option></select></label>
+        <a href="/?mode=live#livedesk" target="_blank" rel="noopener">Open Live desk ↗</a></div>
+      <p id="popout-chat-status" role="status">Connecting to Live desk…</p>
+      <ul class="list" id="popout-chat-messages" aria-label="Latest chat messages"></ul>
+    </details>
+  </main>
+</body>
+</html>

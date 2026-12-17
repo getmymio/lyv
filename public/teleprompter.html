@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Lyv! · Teleprompter</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/teleprompter.css">
+  <script type="module" src="/teleprompter.js"></script>
+</head>
+<body class="prompt-shell">
+  <header class="prompt-header">
+    <div>
+      <a href="/#cues" class="prompt-back" id="prompt-back">← Cue Cards</a>
+      <h1>Teleprompter</h1>
+    </div>
+    <div class="actions">
+      <span class="status-pill" id="prompt-status" role="status">Connecting to Lyv!</span>
+      <button type="button" id="prompt-reader-only" aria-expanded="true" aria-controls="prompt-settings">Hide controls</button>
+      <button type="button" id="prompt-fullscreen">Full screen</button>
+    </div>
+  </header>
+  <main class="prompt-main">
+    <section class="prompt-settings" id="prompt-settings" aria-label="Script and reading controls">
+      <div class="prompt-source">
+        <label>Script source
+          <select id="prompt-source">
+            <option value="follow">Follow Cue Cards</option>
+            <option value="browse">Choose a saved cue</option>
+            <option value="manual">Paste a script</option>
+          </select>
+        </label>
+        <div class="prompt-source-options" id="prompt-cue-options" hidden>
+          <label>Cue plan<select id="prompt-plans"></select></label>
+          <label>Cue<select id="prompt-cues"></select></label>
+        </div>
+        <label id="prompt-manual" hidden>Script<textarea id="prompt-input" rows="4" maxlength="24000" spellcheck="false" placeholder="Paste your script here."></textarea></label>
+      </div>
+      <div class="prompt-adjustments">
+        <div class="actions">
+          <button type="button" class="primary" id="prompt-play">Start scrolling</button>
+          <button type="button" id="prompt-reset">Back to start</button>
+          <label class="prompt-mirror"><input type="checkbox" id="prompt-mirror"> Mirror script</label>
+        </div>
+        <div class="prompt-sliders">
+          <label>Scroll speed <output id="prompt-speed-value" for="prompt-speed">55</output>
+            <input id="prompt-speed" type="range" min="18" max="170" value="55" step="1">
+          </label>
+          <label>Text size <output id="prompt-size-value" for="prompt-size">56</output>
+            <input id="prompt-size" type="range" min="28" max="100" value="56" step="1">
+          </label>
+        </div>
+      </div>
+    </section>
+    <section class="prompt-stage" aria-labelledby="prompt-title">
+      <div class="prompt-stage-header"><h2 id="prompt-title">Script</h2><span id="prompt-position" class="muted"></span></div>
+      <div class="prompt-reader" id="prompt-reader" aria-label="Script reader" tabindex="0">
+        <div id="prompt-script" class="prompt-script"></div>
+      </div>
+      <div class="prompt-guide" aria-hidden="true"></div>
+    </section>
+  </main>
+  <footer class="prompt-shortcuts">Space to start or pause · Up and down to move the script · Home to return to the start · H to show or hide controls</footer>
+</body>
+</html>

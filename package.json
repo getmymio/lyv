@@ -1,0 +1,13 @@
+{
+  "name": "lyv-by-mymio",
+  "version": "0.1.0",
+  "description": "A stream production control room for live channels and show rehearsals.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

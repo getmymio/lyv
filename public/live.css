@@ -1,0 +1,6 @@
+.live-desk-feed { max-height: min(58vh, 720px); overflow-y: auto; overscroll-behavior: contain; }
+.live-desk-filter { margin-bottom: .75rem; }
+.live-desk-actions .actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-block-start: .35rem; }
+.live-desk-dialog { max-width: min(560px, calc(100vw - 2rem)); width: 100%; }
+.live-desk-dialog form { display: grid; gap: .8rem; }
+.live-desk-dialog [role=alert] { color: #ffb8aa; }
