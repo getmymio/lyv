@@ -26,6 +26,7 @@ const fold = value => value.normalize('NFKC').toLowerCase();
 const blankStats = () => ({received: 0, held: 0, approved: 0, dismissed: 0, featured: 0, votes: 0, goals: 0});
 
 function respondToMessage(room, message, context) {
+  if (context.claimMessage?.(message)) return;
   reactToMessage(room,message,context);
   const answer = viewerQuizCommand(room.quiz,{text:message.text,viewerId:`${message.platform}:${fold(message.name)}`,now:context.now});
   if (answer) applyQuiz(room,answer,context);

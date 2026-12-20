@@ -1,0 +1,280 @@
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {test} from 'node:test';
+
+import {createLyvServer} from '../server.mjs';
+
+async function fixture(t, providers = {}) {
+  const directory = await mkdtemp(join(tmpdir(),'lyv-games-test-'));
+  const file = join(directory,'workspace.json');
+  let now = Date.UTC(2026,11,18), app, base, actionToken;
+  const advance = milliseconds => { now += milliseconds; };
+  async function request(path, options, expected = 200) {
+    const response = await fetch(base+path,options);
+    const body = await response.json();
+    assert.equal(response.status,expected,body.error ?? path);
+    return body;
+  }
+  async function restart() {
+    await app?.close();
+    app = createLyvServer({file,providers,time:() => now});
+    app.server.listen(0,'127.0.0.1');
+    await once(app.server,'listening');
+    base = `http://127.0.0.1:${app.server.address().port}`;
+    actionToken = (await request('/api/session')).actionToken;
+  }
+  t.after(async () => {
+    await app?.close();
+    await rm(directory,{recursive:true,force:true});
+  });
+  await restart();
+  const post = (path,body,mode = 'rehearsal',expected = 200,token = actionToken) => request(path,{
+    method:'POST',headers:{'Content-Type':'application/json','X-Lyv-Action':token,'X-Lyv-Mode':mode},
+    body:JSON.stringify(body),
+  },expected);
+  async function command(command,mode = 'rehearsal') {
+    const {revision} = await request(`/api/state?mode=${mode}`);
+    return post('/api/commands',{revision,command},mode);
+  }
+  const chat = (name,text) => command({type:'audience.submit',platform:'local',name,text});
+
+  const games = (mode = 'rehearsal',view = '') => request(`/api/games?mode=${mode}&view=${view}`);
+  const control = (action,settings = {},mode,expected) => post('/api/games',{action,...settings},mode,expected);
+  async function event(view) {
+    const response = await fetch(base+'/api/events?view='+view,{signal:AbortSignal.timeout(5000)});
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    try {
+      let data = '';
+      while (!data.includes('\n\n')) {
+        const chunk = await reader.read();
+        assert.ok(!chunk.done);
+        data += chunk.value;
+      }
+      return JSON.parse(data.split('\n').find(line => line.startsWith('data: ')).slice(6));
+    } finally { await reader.cancel(); }
+  }
+  return {file,advance,restart,get:request,post,command,chat,games,control,event};
+}
+
+async function liveFixture(t) {
+  let emit;
+  const calls = [];
+  const twitch = {label:'Twitch',fields:[{id:'token',label:'Token',required:true}],
+    async connect(fields,context) {
+      emit = context.emit;
+      return {label:'Private channel',token:fields.token,capabilities:['reply']};
+    },
+    async execute(session,operation,params) {
+      calls.push({operation,...params});
+      return {message:'Sent'};
+    }};
+  const desk = await fixture(t,{twitch});
+  const live = body => desk.post('/api/live/commands',body,'live');
+  await live({action:'connect',provider:'twitch',fields:{token:'private-secret'}});
+  const say = (id,text,overrides = {}) => emit({type:'message',id:'private-'+id,authorId:'private-author',
+    channelId:'private-channel',name:'Robin',text,...overrides});
+  return {...desk,live,say,calls};
+}
+
+test('game controls require a session token, validate settings and reject stale rounds and turns',async t => {
+  const {get,games,control,chat,post} = await fixture(t);
+  const start = {action:'start',id:'dungeon'};
+  await post('/api/games',start,'live',403,'wrong');
+  await get('/api/games',{method:'DELETE'},405);
+  for (const options of [{id:'unknown'},{id:['train']},{anonymous:'false'},{bot:true},{pace:'fast'}]) {
+    await control('start',{...start,...options},'rehearsal',422);
+  }
+  const idle = await games();
+  assert.equal(idle.phase,'idle');
+  assert.equal(Object.keys(idle.preview).length,34);
+  assert.equal((await games('live')).phase,'idle');
+  const {round,turn} = await control('start',start);
+  await control('start',start,'rehearsal',409);
+  await chat('Clover','!guard');
+  await control('resolve',{round:'another-round',turn},'rehearsal',409);
+  const resolved = await control('resolve',{round,turn});
+  assert.equal(resolved.turn,1);
+  assert.ok([1,2].includes(resolved.score));
+  assert.equal(resolved.leaders[0].score,resolved.score);
+  await control('resolve',{round,turn},'rehearsal',409);
+  assert.equal((await games('live')).phase,'idle');
+});
+
+test('only approved rehearsal commands vote. An approval after the turn changes is ignored',async t => {
+  const {command,chat,games,control,advance} = await fixture(t);
+  await control('start',{id:'dungeon'});
+  await command({type:'audience.filters',words:['!strike']});
+  async function hold() {
+    const row = (await chat('Fern','!strike')).room.messages.at(-1);
+    assert.equal(row.status,'held');
+    return decision => command({type:'audience.review',decision,id:row.id});
+  }
+  const first = await hold();
+  assert.equal((await games()).votes,0);
+  await first('dismiss');
+  assert.equal((await games()).votes,0);
+  await (await hold())('approve');
+  assert.equal((await games()).leading,'!strike');
+  const old = await hold();
+  await chat('Fern','!GUARD');
+  const changed = await games();
+  assert.deepEqual(changed.counts,[{cmd:'!guard',n:1}]);
+  advance(30_000);
+  assert.equal((await games()).turn,1);
+  advance(4_000);
+  await old('approve');
+  assert.equal((await games()).votes,0);
+});
+
+test('approving a held leave from an earlier game cannot remove a new vote',async t => {
+  const {command,chat,games,control,advance} = await fixture(t);
+  await control('start',{id:'train'});
+  await command({type:'audience.filters',words:['!leave']});
+  const row = (await chat('Robin','!leave')).room.messages.at(-1);
+  await control('finish');
+  await control('clear');
+  advance(1_000);
+  await control('start',{id:'dungeon'});
+  await chat('Robin','!strike');
+  assert.equal((await games()).votes,1);
+  await command({type:'audience.review',decision:'approve',id:row.id});
+  assert.equal((await games()).votes,1);
+});
+
+test('active and paused games reserve commands and !game leave keeps the fishing chair',async t => {
+  const {command,post,chat,games,control,get} = await fixture(t);
+  const points = async () => (await get('/api/state')).room.widgets.goal.value;
+  await command({type:'automation.save',label:'Award points',phrase:'!guard',platform:'any',action:'points',points:5,cooldown:0});
+  await command({type:'automation.switch',enabled:true});
+  await post('/api/fishing',{action:'start',minutes:0,autoReel:false});
+  await control('start',{id:'dungeon'});
+  await chat('Rowan','!chair');
+  await chat('Rowan','!guard');
+  assert.equal((await games()).votes,1);
+  await control('pause');
+  await chat('Robin','!guard');
+  assert.equal((await games()).votes,1);
+  await chat('Rowan','!game leave');
+  assert.equal((await games()).votes,0);
+  assert.equal((await get('/api/fishing')).anglers[0].chair,true);
+  assert.equal(await points(),0);
+  await control('finish');
+  await chat('Robin','!guard');
+  assert.equal(await points(),5);
+});
+
+test('Live isolates rooms, filters history, anonymous authors and duplicates, and honors moderation',async t => {
+  const {say,live,command,control,games,chat,get,advance} = await liveFixture(t);
+  await command({type:'audience.filters',words:['!strike']},'live');
+  await control('start',{id:'dungeon',anonymous:true},'live');
+  await control('start',{id:'train'});
+  await chat('Rehearsal','!stoke');
+  say('replay','!guard',{replayed:true});
+  say('anonymous','!guard',{authorId:''});
+  say('noise','private greeting');
+  say('discard','!strike');
+  say('kept','!strike');
+  const rows = (await get('/api/live')).messages;
+  async function review(key,operation) {
+    const row = rows.find(item => item.providerId==='private-'+key);
+    assert.equal(row.status,'held');
+    await live({action:'review',operation,id:row.id});
+  }
+  await review('discard','dismiss');
+  assert.equal((await games('live')).players,0);
+  await review('kept','approve');
+  const current = await games('live');
+  assert.equal(current.leading,'!strike');
+  assert.deepEqual(current.leaders,[{label:'Player 1',score:0}]);
+  assert.doesNotMatch(JSON.stringify(current),/Robin|private-|private greeting|Rehearsal|authorId|channelId|providerId/u);
+  advance(2_000);
+  say('kept','!guard');
+  assert.equal((await games('live')).leading,'!strike');
+  say('changed','!guard',{name:'Renamed'});
+  assert.deepEqual((await games('live')).counts,[{cmd:'!guard',n:1}]);
+  assert.equal((await games()).leading,'!stoke');
+});
+
+test('OBS snapshots and event streams exclude desk data and respect visibility in each room',async t => {
+  const {control,games,chat,event,say} = await liveFixture(t);
+  await control('start',{id:'train',anonymous:true});
+  await control('start',{id:'dungeon',anonymous:true},'live');
+  await chat('Clover','!cook');
+  say('viewer','!guard');
+  for (const mode of ['rehearsal','live']) {
+    const view = mode==='live' ? 'live-games-output' : 'games-output';
+    const desk = await games(mode);
+    const output = await games(mode,'output');
+    assert.equal(output.id,mode==='live' ? 'dungeon' : 'train');
+    assert.equal(output.votes,1);
+    assert.deepEqual(output.scene,desk.scene);
+    assert.deepEqual(await event(view),output);
+    assert.doesNotMatch(JSON.stringify(output),/Clover|Robin|private-|providerId|authorId|channelId/u);
+    for (const key of ['events','leaders','warning','round','preview','records','bot','anonymous','legacy']) {
+      assert.ok(!Object.hasOwn(output,key),key);
+    }
+    await control('visibility',{visible:false},mode);
+    const hidden = await games(mode,'output');
+    assert.deepEqual(hidden,{phase:'idle',revision:hidden.revision});
+    assert.deepEqual(await event(view),hidden);
+    assert.equal((await games(mode)).votes,1);
+  }
+});
+
+test('Twitch help posts are opt-in, rate limited and respect anonymous labels',async t => {
+  const {control,say,calls,games,advance} = await liveFixture(t);
+  await control('start',{id:'train'},'live');
+  say('off','!game');
+  await control('finish',{},'live');
+  await control('clear',{},'live');
+  assert.equal(calls.length,0);
+  await control('start',{id:'dungeon',anonymous:true,bot:true},'live');
+  say('vote','!strike');
+  say('on','!game');
+  say('rapid','!score');
+  await games('live');
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].operation,'reply');
+  assert.match(calls[0].text,/!strike.*!guard/u);
+  advance(20_000);
+  say('score','!score');
+  await games('live');
+  assert.equal(calls.length,2);
+  assert.match(calls[1].text,/Player 1.*0 pts/u);
+  assert.doesNotMatch(JSON.stringify(calls),/Robin|private-/u);
+});
+
+test('only shared results survive a restart, separately for Live and rehearsal',async t => {
+  const {file,control,games,chat,say,advance,restart} = await liveFixture(t);
+  await control('start',{id:'train'},'live');
+  await control('start',{id:'train'});
+  let current=await games('live');
+  // Each station needs steam, followed by two matching services. The
+  // request depends on the current route, so read it from the public board.
+  for(let mile=0;mile<15;mile++){
+    const cmd=mile%3===0?'!stoke':current.choices[current.scene.request].cmd;
+    say(String(mile),cmd);
+    current=await control('resolve',{},'live');
+    advance(4_000);
+  }
+  assert.equal(current.end,'won');
+  assert.equal(current.scene.stamps,5);
+  assert.ok(current.score>0);
+  await chat('Practice','!stoke');
+  const saved = await readFile(file+'.games-live-campaigns.json','utf8');
+  assert.doesNotMatch(saved,/Robin|Practice|private-|authorId|channelId|!stoke|!cook|!treat|!weld|players|events/u);
+  await restart();
+  for (const mode of ['live','rehearsal']) {
+    const idle = await games(mode);
+    assert.equal(idle.phase,'idle');
+    assert.equal(idle.records.train,mode==='live' ? 1 : 0);
+    const next = await control('start',{id:'train'},mode);
+    assert.equal(next.players,0);
+    assert.equal(next.votes,0);
+    assert.equal(next.score,0);
+    assert.equal(next.best,mode==='live' ? current.score : 0);
+  }
+});

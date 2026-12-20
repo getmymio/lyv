@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lyv! · Chat game guide</title>
+  <link rel="icon" href="/lyv.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    body { min-width: 0; }
+    main { max-width: 70rem; margin: auto; padding: 2rem clamp(1rem, 5vw, 4rem) 5rem; }
+    nav { display: flex; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 2.5rem; }
+    h2 { margin-top: 2.1rem; margin-bottom: .65rem; color: var(--accent); font-size: 1.55rem; }
+    p,li { margin-block: .85rem; max-width: 82ch; }
+    table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+    th,td { text-align: left; vertical-align: top; padding: .85rem; border-bottom: 1px solid var(--line); }
+    th { color: var(--accent); }
+    thead,tbody tr:nth-child(even) { background: var(--surface); }
+    code { color: #ffda9f; font-size: .96rem; overflow-wrap: anywhere; }
+    @media(max-width: 660px) {
+      table, tbody, tr, th, td { display: block; }
+      thead { position: absolute; clip-path: inset(100%); }
+      th,td { padding: .35rem .75rem; border: 0; }
+      tr { padding-block: .6rem; border-bottom: 1px solid var(--line); }
+    }
+  </style>
+</head>
+<body>
+<main>
+<nav aria-label="Host guide">
+  <a href="/#games">Lyv! Games</a>
+  <a href="#pick-a-game">Chat commands</a>
+  <a href="#running-a-live-round">Live and OBS</a>
+  <a href="#individual-jobs">Individual jobs</a>
+  <a href="#endless-dungeon">Endless Dungeon</a>
+  <a href="#farms-and-expeditions">Expeditions</a>
+  <a href="#private-player-stats">Player login</a>
+  <a href="#neighbourhood-games">Neighbourhood</a>
+  <a href="#cities-and-trade">Cities and trade</a>
+  <a href="#contests-and-raids">Contests and raids</a>
+  <a href="#tactical-battles">Tactical battles</a>
+  <a href="#hosting-a-tower-race">Tower race</a>
+</nav>
+<h1>Hosting chat games in Lyv!</h1>
+<p>Start with <strong>Co-op Farm</strong> for a relaxed team game, <strong>Rage Climber</strong> for a race or <strong>Classic Rift</strong> for a squad battle. The collection has <strong>34 games</strong>. Every one accepts a single player. The layouts aim for 20 people and support larger groups. Voting Auto-Battler gives chat one shared draft and a personal forge for each viewer.</p>
+<h2 id="try-a-round-on-this-computer">Try a round on this computer</h2>
+<ol>
+<li>Open <a href="/#games">Games</a> in <strong>Rehearsal</strong>, choose <strong>Co-op Farm</strong>, select <strong>Host closes each turn</strong> and start a rehearsal.</li>
+<li>As Cedar, send <code>!grain</code> then <code>!sow</code>. As Moss, send <code>!fruit</code> then <code>!sow</code>. Select <strong>Resolve turn</strong>. Each farmer gets a crop. Try watering both fields next turn. Grain matures faster, while fruit earns more.</li>
+<li>To see a crowd, choose <strong>20</strong>, <strong>50</strong> or <strong>80</strong> under <strong>Rehearsal size</strong> and select <strong>Add players</strong>. The number includes anyone already playing. <strong>Send crowd to work</strong> assigns personal actions. <strong>Submit crowd orders</strong> sends main moves. The simulated players stay local and never request private codes.</li>
+<li>Open the <strong>1920 × 1080</strong> and <strong>1080 × 1920</strong> monitors. Both show the same turn. <strong>Hide from OBS</strong> leaves play running. <strong>Pause</strong> freezes the timers. <strong>End round</strong> stops play without counting a win or loss.</li>
+<li>Check a simulated whisper in <strong>Private player stats</strong>. Use the local player page to view that player's resources. <strong>Play again</strong> repeats the setup and <strong>Back to games</strong> returns to the library.</li>
+</ol>
+<h2 id="running-a-live-round">Running a live round</h2>
+<p>Connect chat in <strong>Live desk</strong> and switch Games to <strong>Live</strong>. Create two OBS browser sources on the same PC. Set the size inside each source’s properties. A single round supplies both views, so a message counts once even when both are on air.</p>
+<table>
+<thead><tr><th>OBS source</th><th>Size</th><th>Live URL at the default port</th></tr></thead>
+<tbody>
+<tr><td>Copy 16:9 OBS</td><td>1920 × 1080</td><td><code>http://127.0.0.1:8780/display?widget=games&amp;source=live&amp;layout=landscape</code></td></tr>
+<tr><td>Copy 9:16 OBS</td><td>1080 × 1920</td><td><code>http://127.0.0.1:8780/display?widget=games&amp;source=live&amp;layout=portrait</code></td></tr>
+</tbody>
+</table>
+<p>Both views use the entire frame for play. The current objectives and timer sit in the top corners. Commands stay on the bottom edge. Portrait rearranges the map around the same players, moves and tower cutoff. Omitting <code>layout</code> lets the viewport choose. Rehearsal links omit <code>&amp;source=live</code> and use separate games and records.</p>
+<p>Live starts hidden unless you opt in during setup. Select <strong>Show on OBS</strong> when ready. Empty and hidden sources are transparent. Monitors show a status message. Use <strong>Replace names with player numbers</strong> before starting to anonymize names on the board and in game replies. The host’s moderation inbox retains the original messages.</p>
+<p><strong>A line to read on stream</strong> — “Type <code>!join</code> in chat, then try a move from the screen. Use <code>!game</code> for a tip or <code>!score</code> for points.”</p>
+<p><strong>Copy chat prompt</strong> copies the question and commands to your clipboard. <strong>Reply in Twitch chat</strong> is optional and off by default. With chat write access, <code>!game</code> and <code>!score</code> can trigger a public reply, at most once every 20 seconds across the channel. These commands also show brief in-game information. Use <code>!game leave</code> to drop out and revoke your player access. The separate Fishing game handles <code>!leave</code> first when active.</p>
+<h2 id="individual-jobs">Individual jobs</h2>
+<ul>
+<li>Send a main order to start the timer. Your latest valid order counts. Send a personal action to change a job, choose a tool or help a teammate. The private panel lists your available moves. A mint dot on the board means an individual order is in.</li>
+<li>Use <code>!score</code> to find your seat and score. Your name appears briefly with your number when you act. Numbered labels and stats stay small so the field is visible. The host can replace all names with player numbers.</li>
+<li>ARAM and Doom Bots deploy <strong>Fox, Owl and Elk</strong> with at most five minions each. In all three MOBA modes, a party of 20 includes five reserves who can send orders at 65% strength. The field rotates by fifteen after each wave. Fifty viewers all reach the field by wave four, and eighty by wave six. The private panel shows the current assignment.</li>
+<li>In <strong>Classic Rift</strong>, up to five minions deploy on each of three lanes. Ruby starts on the left in landscape and at the bottom in portrait. The map rotates with the screen. Top, Mid and Bot run from left to right in portrait. Send <code>!push top</code> and <code>!ward mid</code> in the same wave to attack one bridge and protect another.</li>
+<li>Try <code>!claim mid</code> to contest the middle watchpost. You give up this wave’s attack and gain 1 mana and 1 gold. The higher total claim power wins +4 lane power for each of the next two waves. Tied claims make the post neutral. A post can hold off a weak attack on its own, but needs allies to advance or hit a structure.</li>
+<li>On a slow stream, choose <strong>15 extra seconds</strong> or manual turns. The clock waits for the first valid main order. Live players should leave 1.1 seconds between their own commands. Replayed and duplicate messages are ignored.</li>
+<li>A player can exit with <code>!game leave</code>. Ending or clearing the round closes access. Campaign records have their own files, <code>.local/workspace.json.games-rehearsal-campaigns.json</code> and <code>.local/workspace.json.games-live-campaigns.json</code>. Earlier game records remain separate.</li>
+</ul>
+<p>After each checkpoint shift or nonogram pane, the game pauses for three seconds to reveal individual results. Green marks a correct answer, red marks a miss and a dash indicates no submission.</p>
+<h2 id="private-player-stats">Private player stats</h2>
+<ol>
+<li>Start a live round and open <strong>Private player stats</strong>. Select <strong>Open temporary HTTPS link</strong> with cloudflared installed, or forward your own HTTPS address to the dedicated player listener on <code>127.0.0.1:8784</code> and choose <strong>Enable address</strong>. Keep the host dashboard private. Only the player link belongs in chat.</li>
+<li>Select <strong>Copy player link</strong> and share it with chat. The address ends in <code>/play/</code> and the game ID. The panel shows that viewer’s progress, shared board facts and commands they can copy into chat.</li>
+<li>With the link active, the first join or move can trigger a private Twitch whisper. Viewers can type <code>!password</code> for a replacement after 25 seconds. Enter the 16-character code on the player page within five minutes. It works once. Never paste this code into chat.</li>
+<li>For larger groups, choose <strong>Pair in chat</strong> on the player page. Enter your exact chat display name and send the generated <code>!link ABCD-EFGH</code> command from that account within two minutes. Only the browser that requested it opens your stats. Only send commands generated on your own device.</li>
+<li>Sessions expire after an hour. Leaving revokes that player’s access. Clearing the round, closing the link or shutting down revokes all access. Open a new link for the next live round.</li>
+</ol>
+<p>Whispers require a phone-verified sending account and <code>user:manage:whispers</code>. Twitch limits the sender to 40 unique recipients per day and may silently drop a whisper. Pairing remains available without a whisper. See the <a href="https://dev.twitch.tv/docs/api/reference/whispers">Twitch whisper requirements</a>.</p>
+<h2 id="pick-a-game">Pick a game</h2>
+<p>The next tables show opening commands and normal turn lengths. In-play prompts show changing targets, prices, weather and festival rules. The two board games have three host-selectable maps apiece. Set the map before chat places the first order.</p>
+<h2 id="adventures-and-puzzles">Adventures and puzzles</h2>
+<table>
+<thead><tr><th>Game and clock</th><th>Main chat orders</th><th>Personal actions</th><th>How to play</th></tr></thead>
+<tbody>
+<tr><td><a href="#endless-dungeon"><strong>Endless Dungeon</strong></a> · 26s</td><td><code>!strike in 2</code> <code>!skill</code> <code>!guard</code> <code>!dodge</code> <code>!search</code> <code>!cast</code> <code>!heal 7</code> <code>!give 7</code> <code>!revive 7</code> <code>!forge blade</code></td><td><code>!hero</code> <code>!class ranger</code> <code>!room 3</code> <code>!bold</code> <code>!safe</code> <code>!steady</code></td><td>Clear three rooms on each of six floors and slay the dragon by turn 60. Spend 2 focus on your class skill. Choose a path from floor 2. From floor 3, <code>!break</code> cancels a room’s hit for 1 relic. Check the <a href="#dungeon-floors">bonuses on floors 4–6</a>. When down, use <code>!rally</code> or <code>!revenge</code>.</td></tr>
+<tr><td><strong>Rage Climber</strong> · 15s</td><td><code>!hop</code> <code>!vault</code> <code>!dash</code> <code>!turn</code> <code>!rest</code></td><td><code>!rope</code> <code>!spikes</code></td><td>Race to ledge 28 on two exposed ridges. Anyone below the rising red line falls out. Add left or right to a jump. Hop +1, vault +2 for 2 stamina, dash +3 for 4. Dashes drift in wind. Spikes grip ice. Rope catches a slide. <code>!jump 70 85</code> aims right at high power.</td></tr>
+<tr><td><strong>Border Checkpoint</strong> · 26s</td><td><code>!pass</code> <code>!hold</code></td><td><code>!stamp</code> <code>!weigh</code></td><td>Inspect one ferry each day. Check its seal, date and cargo before you clear it. Read your berth. Match the required seal, expiry ≥ today and cargo difference ≤ tolerance. <code>!pass</code> only if all three match. <code>!hold</code> otherwise. A flawless tool team earns a bonus.</td></tr>
+<tr><td><strong>Community Nonogram</strong> · 35s</td><td><code>!fill</code> <code>!cross</code></td><td><code>!row</code> <code>!column</code></td><td>Read a stained-glass grid and restore your assigned cell on fourteen different panes. Find your coordinate. Clues list solid runs separated by at least one blank. Gold = filled, × = blank. <code>!row</code> or <code>!column</code> reads a clue. Correct partners on one line earn a bonus.</td></tr>
+<tr><td><strong>The Midnight Express</strong> · 26s</td><td><code>!stoke</code> <code>!cook</code> <code>!treat</code> <code>!weld</code></td><td><code>!couple</code> <code>!insulate</code></td><td>Staff your carriage and keep the train rolling through each station’s shortage. Stoke to charge a carriage. Run the requested service twice per active car every 3 miles. Couplers supply a dry neighbour before work. Insulators save steam on the last mile. Make 4 of 5 stops.</td></tr>
+<tr><td><strong>Scent Trails</strong> · 25s</td><td><code>!moss</code> <code>!stump</code> <code>!guard</code> <code>!hatch</code></td><td><code>!carrier</code> <code>!soldier</code></td><td>Lead your ant past beetles, escort carriers and hatch reinforcements. Moss returns now, stump returns next turn. A marked path adds food. Guards protect 3 stump squads against beetles or 1 against swarms. Soldiers guard twice, carriers bring extra moss. Spend 4 food to hatch a worker. Bank 49 food each.</td></tr>
+</tbody>
+</table>
+<section aria-labelledby="endless-dungeon">
+<h2 id="endless-dungeon">Endless Dungeon</h2>
+<p><strong>Clear any three rooms on each of six floors, then defeat the dragon by turn 60.</strong> Play solo or start with five heroes in each room for a party of 20. The first turn of each floor sets enemy HP based on who acts. The dragon scales separately on its first combat turn.</p>
+<h3>Your first turn</h3>
+<ol>
+<li>Send <code>!join</code> in chat. Use <code>!hero</code> to highlight your hero on stream. You start with 10 HP, 2 focus and 1 relic.</li>
+<li>Choose a class before your first order resolves on a floor. Keep your current class by skipping this step.</li>
+<li>Read the next hit. If the Crypt shows <strong>Crush 5</strong>, a Warden can use <code>!guard in 4</code> to move there and block 5 damage for each acting ally. The first main order starts the 26-second timer. Your latest valid order counts.</li>
+</ol>
+<h3>Choose a class</h3>
+<p>Send <code>!skill</code> to spend 2 focus. Other orders restore 1 focus, up to 3. Class changes, movement, stances and paths are free.</p>
+<ul>
+<li><code>!class warden</code> improves Guard from 3 to 5. Shield bash adds 4 power and blocks 3 per hero.</li>
+<li><code>!class seeker</code> finds an extra relic and marks enemies when searching. Snare adds 4 power, weakens a hit by 2 and finds a relic.</li>
+<li><code>!class mender</code> heals 6 HP across rooms. Bloom heals everyone in your room for 4 HP and revives fallen allies.</li>
+<li><code>!class ranger</code> adds 1 strike power. Volley adds 8 power and marks the enemy. A mark gives each attacker 2 extra power on the room’s next attack.</li>
+</ul>
+<h3>Read the room</h3>
+<p>Clearing <strong>1 Cistern</strong> restores 3 HP, <strong>2 Vault</strong> gives 1 relic, <strong>3 Forge</strong> adds 1 attack power for the next stage and <strong>4 Crypt</strong> refills focus. The party collects rewards when the portal opens.</p>
+<p><code>!strike</code> adds 3 power. <code>!cast</code> spends 1 relic for 6 power and bypasses armour. Extra power above 6 in one room gives diminishing returns. For example, two 6-power casts in one room deal 9 damage. In two rooms they can deal 12. <code>!dodge</code> avoids a hit and counters for 5 power against hits of 4 or more, otherwise 1.</p>
+<p>Use <code>!bold</code> for 2 extra power at the cost of taking 2 more damage per hit. <code>!safe</code> reduces both by 2. <code>!steady</code> resets your stance. Wind-up means no incoming hit.</p>
+<h3>Help a teammate</h3>
+<p>Send <code>!heal</code> for 4 HP or <code>!heal 7 in 2</code> to move to room 2 and help seat 7. <code>!give 7</code> shares a relic. <code>!revive 7</code> spends one to bring a fallen ally back at 6 HP. Use the <strong>Allies</strong> tab on the <a href="#private-player-stats">private player page</a> to find a seat and copy a command. Paste it in chat to play.</p>
+<p>If you fall, <code>!rally</code> brings you back at 7 HP with protection this turn. <code>!revenge</code> returns you at 3 HP and adds 7 power, leaving you exposed.</p>
+<h3 id="dungeon-floors">Plan your descent</h3>
+<p><code>!search</code> collects relics, up to 5. Forging costs one order and 1 relic, heals 2 HP and replaces your item. <code>!forge blade</code> adds 2 strike power, <code>!forge ward</code> absorbs 1 damage per hit and <code>!forge charm</code> adds 1 focus to ordinary orders.</p>
+<ol>
+<li><strong>Torch Vaults.</strong> Use a wind-up to search safely or launch a bold attack.</li>
+<li><strong>Ivy Sanctum.</strong> Unlock a path for the rest of the run. Choose <code>!path force</code> for 4 extra power per skill or <code>!path grace</code> for 2 HP of room healing per skill.</li>
+<li><strong>Frost Gallery.</strong> Unlock <code>!break</code> for the rest of the run. Spend 1 relic to cancel the room’s hit and armour for a turn. Clear the Vault to stock up for the Archive.</li>
+<li><strong>Drowned Archive.</strong> Each <code>!cast</code> gives 9 base power and blocks 1 damage per acting hero in the room.</li>
+<li><strong>Ember Foundry.</strong> When the guardian is about to hit, <code>!guard</code> adds 4 power while protecting the room. Clear the Crypt to start the next floor at full focus.</li>
+<li><strong>Starfall Cathedral.</strong> At 3 focus, <code>!skill</code> adds 4 extra power, even for Bloom. It still costs 2 focus.</li>
+</ol>
+<h3>Face the dragon</h3>
+<p>The bonuses on floors 4–6 apply only on their own floor. You keep your floor 6 class, gear and path. All four rooms attack the same dragon before it strikes back. Read the forecast for your destination. Use <code>!break</code> to protect your room against <strong>Inferno 7</strong> or <code>!dodge</code> to escape it yourself.</p>
+<p><a href="#pick-a-game">Back to the game list</a></p>
+</section>
+<h2 id="neighbourhood-games">Neighbourhood games</h2>
+<table>
+<thead><tr><th>Game and clock</th><th>Main chat orders</th><th>Personal actions</th><th>How to play</th></tr></thead>
+<tbody>
+<tr><td><strong>Who Lives Here?</strong> · 25s</td><td><code>!log</code> <code>!fern</code> <code>!pool</code> <code>!berry</code></td><td><code>!keeper</code> <code>!guide</code></td><td>Read the clues, restore a habitat and bring its missing residents home. Place the three objects your district’s tracks describe. A fourth object pushes out the oldest. Each fourth tide keepers shelter one missing object locally, guides help another district. Settle two-thirds of plots over three migrations.</td></tr>
+<tr><td><strong>The Neighbourhood Post</strong> · 25s</td><td><code>!quay</code> <code>!square</code> <code>!loft</code> <code>!depot</code></td><td><code>!cycle</code> <code>!ferry</code></td><td>Follow the invitations to deliver parcels and unlock cheaper travel for everyone. A rug warms the floor, a lamp helps readers and a kite wants wind. Each good delivery gives your next parcel. Cyclists cross town for 1 charge. Boats ride free at the quay but pay 2 elsewhere. At the depot recharge and read the next address. Reach 9 deliveries per route.</td></tr>
+<tr><td><strong>The Last Grain Cart</strong> · 28s</td><td><code>!reap</code> <code>!east</code> <code>!west</code> <code>!patrol</code></td><td><code>!miller</code> <code>!warden</code></td><td>Fill the granary, patrol the road and deliver provisions before the next raid. Every four bells feed the keep 4, 5, 6 then 7 sacks per cart. Reap 3, then take a gate. The exposed road grants 2 bonus sacks if patrol strength reaches 25%, otherwise loses 2. Millers reap one more. Wardens patrol twice as well. Survive 3 sieges.</td></tr>
+<tr><td><strong>Lantern Lift</strong> · 24s</td><td><code>!drop</code> <code>!crank</code> <code>!ladder</code> <code>!light</code></td><td><code>!rigger</code> <code>!pilot</code></td><td>Rig a lift above the fog. Light the beacon to carry the crews up the tree. Drop to collect passengers. Crank up two floors for 1 oil or climb one by ladder to recruit a scout. At floor 6 your cabin empties. Light refuels you and powers other lifts. Riggers board 3, pilots skip a floor on the last stretch. Save 9 each before fog closes.</td></tr>
+<tr><td><strong>Orchard Apprentices</strong> · 25s</td><td><code>!pick</code> <code>!grade</code> <code>!pack</code> <code>!teach</code></td><td><code>!grower</code> <code>!coach</code></td><td>Train a helper to pick, grade and pack fruit for a changing market. Pick → grade → pack. Teach your last job so a helper repeats it each shift. Growers pick twice. Coaches train helpers to do two tasks and lend spare labour to neighbours. Fruit ripens every five shifts. Ship 8 boxes each.</td></tr>
+<tr><td><strong>Dungeon Merchant Tycoon</strong> · 27s</td><td><code>!forge</code> <code>!brew</code> <code>!wick</code> <code>!venture</code></td><td><code>!cash</code> <code>!loan</code></td><td>Prepare stock for adventurers or risk your cash on a dungeon expedition. Shield beats arrows, tonic cures venom, torch lights darkness. Venture sends matching stock. Cash asks 6 for one relic. Loan pays 4 for two relics a turn later. At 4 relics craft double. Shops share spare gear for 1 coin. Recover 9 relics each.</td></tr>
+</tbody>
+</table>
+<h2 id="farms-and-expeditions">Farms and expeditions</h2>
+<table>
+<thead><tr><th>Game and clock</th><th>Main chat orders</th><th>Personal actions</th><th>How to play</th></tr></thead>
+<tbody>
+<tr><td><strong>Co-op Farm</strong> · 24s</td><td><code>!sow</code> <code>!water</code> <code>!mulch</code> <code>!reap</code></td><td><code>!grain</code> <code>!fruit</code></td><td>Work your own field. Time grain or fruit harvests around rain and ship enough crates together. <code>!grain</code> or <code>!fruit</code> selects your next crop. <code>!sow</code>, <code>!water</code> for +2, then <code>!reap</code> at maturity. Showers and irrigation neighbours help. Mulch raises quality. Orchard fruit and market days pay extra.</td></tr>
+<tr><td><strong>Shared Tavern</strong> · 22s</td><td><code>!brew</code> <code>!bake</code> <code>!serve</code> <code>!music</code></td><td><code>!counter</code> <code>!salon</code></td><td>Run a counter or salon. Serve your guests before their patience runs out. Guests want tea or pie. <code>!brew</code> or <code>!bake</code> makes two. <code>!serve</code> uses one at the counter or two in the salon. Spare dishes rescue other tables. <code>!music</code> restores patience for neighbours.</td></tr>
+<tr><td><strong>Community Aquarium</strong> · 24s</td><td><code>!kelp</code> <code>!filter</code> <code>!feed</code> <code>!release</code></td><td><code>!goby</code> <code>!angel</code></td><td>Keep a nursery clean and release schools of gobies and angelfish. <code>!feed</code> uses one kelp, adding growth and waste. <code>!filter</code> cleans everyone’s water. <code>!release</code> at growth 2. Angelfish need clear water. A release upgrades your nursery.</td></tr>
+<tr><td><strong>Borrowed Air</strong> · 23s</td><td><code>!split</code> <code>!cool</code> <code>!vent</code> <code>!expand</code></td><td><code>!duct</code> <code>!sink</code></td><td>Run an underground shaft. Expand bunks while keeping heat and oxygen in balance. Every bunk consumes 1 oxygen. Stay at ≤6 heat. <code>!split</code> makes air. <code>!cool</code> sheds 6 heat and cools a neighbour. <code>!vent</code> sends 4 air to short shafts. <code>!expand</code> adds a bunk up to four. Duct sends overflow.</td></tr>
+<tr><td><strong>The Rain Chaser</strong> · 27s</td><td><code>!stride</code> <code>!forage</code> <code>!feed</code> <code>!weave</code></td><td><code>!net</code> <code>!pasture</code></td><td>Tend a roof garden on a moving giant. Bring rainwater to the valley before the herd tires. <code>!stride</code> advances up to 3 miles as more guides pull together. Each mile costs 1 energy. <code>!feed</code> spends hay to restore energy. <code>!weave</code> widens your roof nets. Rain falls automatically. Pastures grow hay in sun. At one feeding per player, trust grants extra energy in dust.</td></tr>
+</tbody>
+</table>
+<h2 id="cities-and-trade">Cities and trade</h2>
+<table>
+<thead><tr><th>Game and clock</th><th>Main chat orders</th><th>Personal actions</th><th>How to play</th></tr></thead>
+<tbody>
+<tr><td><strong>Archipelago Trade</strong> · 25s</td><td><code>!buy</code> <code>!sail</code> <code>!sell</code> <code>!refit</code></td><td><code>!spice</code> <code>!iron</code></td><td>Choose a cargo and sail between islands. Crowded markets drive down prices. <code>!buy</code> at Opal for spice or Lime for iron. <code>!sail</code> then <code>!sell</code> for profit. Crowded sales depress next prices. <code>!refit</code> costs 5 silver. Empty captains can work for passage.</td></tr>
+<tr><td><strong>Water for the City</strong> · 25s</td><td><code>!well</code> <code>!canal</code> <code>!settle</code> <code>!send</code></td><td><code>!basin</code> <code>!spill</code></td><td>Expand a hillside district and divert water before the cistern runs dry. Each home drinks one daily, including the starting home. <code>!well</code> adds 4, <code>!settle</code> adds a home. <code>!canal</code> expands storage and collects more rain. <code>!send</code> shares 3. Overflow mode routes spare water every turn.</td></tr>
+<tr><td><strong>Forest Village</strong> · 24s</td><td><code>!fell</code> <code>!hunt</code> <code>!stoke</code> <code>!insulate</code></td><td><code>!cabin</code> <code>!depot</code></td><td>Stock your cabin with food and fuel. Keep the village warm for fifteen nights. <code>!fell</code> gains 6 logs. <code>!hunt</code> supplies 5 meals. <code>!insulate</code> spends 2 logs to reduce cold. <code>!stoke</code> converts up to 3 logs to double communal heat. Food and fuel are spent every night.</td></tr>
+<tr><td><strong>Twitch Metropolis</strong> · 25s</td><td><code>!homes</code> <code>!shops</code> <code>!rail</code> <code>!power</code></td><td><code>!local</code> <code>!express</code></td><td>Build homes, power shops and move commuters in your own city block. Power and rail are shared. Local jobs fill first. Rail pairs other workers with spare jobs. Below 65% power shuts down payroll. Express adds jobs at higher power cost.</td></tr>
+<tr><td><strong>City of the Pantheon</strong> · 25s</td><td><code>!quarry</code> <code>!raise</code> <code>!offer</code> <code>!feast</code></td><td><code>!marble</code> <code>!bronze</code></td><td>Build a sanctuary and time offerings to welcome the next procession. A procession arrives every fourth turn. <code>!raise</code> costs 2 marble or 3 bronze. <code>!offer</code> earns favour. <code>!feast</code> spends 1 favour to invite guests. Collectively offer once per sanctuary for a festival blessing.</td></tr>
+<tr><td><strong>Rival Food Truck Street</strong> · 23s</td><td><code>!taco</code> <code>!boba</code> <code>!pie</code> <code>!shop</code></td><td><code>!deal</code> <code>!lux</code></td><td>Compete for tips on a street where every truck draws from the same crowd. Win on profit after 12 rushes. The value menu earns $2 per dish and draws 80% more demand. Premium earns $4. Keep serving to win regulars, or shop for stock and a bigger kitchen. Solo faces a rival truck.</td></tr>
+</tbody>
+</table>
+<h2 id="contests-and-raids">Contests and raids</h2>
+<table>
+<thead><tr><th>Game and clock</th><th>Main chat orders</th><th>Personal actions</th><th>How to play</th></tr></thead>
+<tbody>
+<tr><td><strong>Chat Party</strong> · 27s</td><td><code>!brook</code> <code>!bluff</code> <code>!comet</code></td><td><code>!spring</code> <code>!magnet</code> <code>!guard</code></td><td>Race three routes through changing hazards. Four festival contests break up the race. Most medals wins. Steps count 1, crystals 2. Brook restores 2 charge. Dry Comet coasts 1. Spring trades a crystal for 3 steps. Magnet doubles crystal pickups. Brook also earns a crystal.</td></tr>
+<tr><td><strong>Streamopoly</strong> · 27s</td><td><code>!bid 3</code> <code>!bid 6</code> <code>!bid 9</code> <code>!sell</code></td><td><code>!quay</code> <code>!gardens</code> <code>!heights</code></td><td>Choose a borough, bid for deeds and collect rent over sixteen auctions. Take $4 a turn. Each district sells one lot per 5 bidders citywide. Pay rent on visits. Buildings score $5, upgrades $8. Collect different blocks for set bonuses. Sell returns $5–7. Quay rent +1.</td></tr>
+<tr><td><strong>Tag-Team Raid Boss</strong> · 25s</td><td><code>!strike</code> <code>!cover</code> <code>!mend</code> <code>!burst</code></td><td><code>!stack</code> <code>!split</code></td><td>Read the hydra’s mark. Cover, heal or break its shield at the right moment. <code>!stack</code> on the marker or <code>!split</code> away. One fresh <code>!cover</code> per five blocks Claw. Stack half on Converge, leave on Shatter, <code>!mend</code> per five on Hex. <code>!strike</code> for focus. <code>!burst</code> costs 3 or becomes a strike. A fall costs spirit. Break the scales before the hydra escapes.</td></tr>
+<tr><td><strong>Regiment Captains</strong> · 25s</td><td><code>!advance</code> <code>!brace</code> <code>!volley</code> <code>!rest</code></td><td><code>!wheel</code> <code>!muster</code></td><td>Lead a company through three contested fronts. Terrain and weather change the fight. <code>!wheel</code> cycles Pass, Mill, Ford. The Mill recovers supply. A solo opponent marches on the double flag. <code>!muster</code> changes Pikes, Archers, Lancers. <code>!brace</code> holds against advances. <code>!volley</code> beats braces and needs dry weather. <code>!advance</code> breaks bow lines. <code>!rest</code> restores supply. Capture and hold flags to score.</td></tr>
+<tr><td><strong>Ember Arena</strong> · 22s</td><td><code>!duel</code> <code>!snipe</code> <code>!ward</code> <code>!farm</code></td><td><code>!blink</code> <code>!rage</code></td><td>Chase bounties, dodge the storm and grow your streak across six districts. <code>!duel</code> hits the closest rival. <code>!snipe</code> tracks the best streak. <code>!ward</code> blocks 6. <code>!farm</code> earns 3 XP. <code>!blink</code> steps clockwise. <code>!rage</code> trades 2 HP for +3 damage. KOs give 6 glory plus bounty. Falls reset streak, then you respawn.</td></tr>
+<tr><td><strong>Endless Horde</strong> · 22s</td><td><code>!saw</code> <code>!tesla</code> <code>!comet</code> <code>!sweep</code></td><td><code>!dash</code> <code>!orbit</code></td><td>Evolve your weapon to counter the swarms and defend a shared generator. <code>!saw</code> cuts vermin, <code>!tesla</code> arcs through flocks, <code>!comet</code> crushes ogres. Each use adds a rank. <code>!sweep</code> stores the equipped relic. Rank 3 + relic evolves. <code>!dash</code> rotates clockwise. <code>!orbit</code> shares a quarter of every shot. Survive night 18.</td></tr>
+</tbody>
+</table>
+<h2 id="tactical-battles">Tactical battles</h2>
+<table>
+<thead><tr><th>Game and clock</th><th>Main chat orders</th><th>Personal actions</th><th>How to play</th></tr></thead>
+<tbody>
+<tr><td><strong>Minion MOBA · ARAM Chaos</strong> · 25s</td><td><code>!link</code> <code>!frost</code> <code>!flare</code> <code>!cache</code></td><td><code>!tea</code> <code>!spike</code></td><td>Three squads pull a siege engine across the ice. Freeze cables or salvage relics. <code>!link</code> tows for 4. Enemy <code>!frost</code> jams links. <code>!flare</code> costs 2 heat, burns through frost. <code>!cache</code> restores 3 heat and relics on the lit squad. <code>!tea</code> or <code>!spike</code> before the horn. Reach ±18, or lead after 16. Three squads of five rotate. Reserves still act at 65% strength.</td></tr>
+<tr><td><strong>Minion MOBA · Classic Rift</strong> · 25s</td><td><code>!push</code> <code>!cut</code> <code>!guard</code> <code>!siege</code> <code>!hunt</code> <code>!claim</code></td><td><code>!class ranger</code> <code>!ward</code> <code>!temper</code></td><td>Choose Lancer, Ranger or Artificer before your first order resolves. Add <code>top</code>, <code>mid</code> or <code>bot</code> to aim. <code>!cut</code> counters pushes and <code>!guard</code> reclaims ground. Win the hunt for +8 power next wave or claim a watchpost for +4 in that lane for two waves. Spend 2 mana on siege for +1 damage or 3 gold to temper. Break a gate, then destroy the 10 HP heart. From wave 13, all advances hit structures. From wave 17, hits gain 1 damage. After wave 20, compare heart HP, then gate HP, then territory.</td></tr>
+<tr><td><strong>Minion MOBA · Doom Bots</strong> · 25s</td><td><code>!strike</code> <code>!seal</code> <code>!drain</code> <code>!nova</code></td><td><code>!aim</code> <code>!purge</code></td><td>Seal the cursed gate and bank sparks to destroy the machine before the beacon falls. <code>!aim</code> redirects your order to the hot gate. <code>!seal</code> there blocks the hit with one in four. <code>!drain</code> lowers corruption and gives 2 sparks. <code>!strike</code> gains 1. <code>!nova</code> spends 3 or becomes a strike. <code>!purge</code> cleanses wounds and builds a spark. Overfilled gates hurt the beacon. Three squads of five rotate. Reserves still act at 65% strength.</td></tr>
+<tr><td><strong>Corner Wave Wars</strong> · 25s</td><td><code>!mill</code> <code>!watch</code> <code>!march</code> <code>!ambush</code></td><td><code>!refit</code> <code>!upgrade</code></td><td>Build your own tower and fund a wave to break a rival fortress. <code>!refit</code> cycles Frost, Mortar, Sun. <code>!upgrade</code> costs 4 ore. <code>!mill</code> adds income, up to three. <code>!watch</code> doubles your tower. <code>!march</code> or <code>!ambush</code> spends 3 ore to send a monster to a neighbour. With less, you watch. Strongest keep after 16 waves wins.</td></tr>
+<tr><td><strong>Voting Auto-Battler</strong> · 28s</td><td><code>!bastion</code> <code>!hawk</code> <code>!sage</code> <code>!spark</code></td><td><code>!equip</code> <code>!study</code></td><td>Draft together, upgrade at your own forge and win eight battles in fourteen rounds. One team, one recruit each wave. <code>!bastion</code> front, <code>!hawk</code> damage, <code>!sage</code> heals, <code>!spark</code> hits the rear. Pairs activate traits. <code>!equip</code> spends guild ore for this fight. <code>!study</code> cycles classes and restores 2 ore. Win eight battles.</td></tr>
+</tbody>
+</table>
+<h2 id="hosting-a-tower-race">Hosting a tower race</h2>
+<p>Rage Climber advances upward. Type <code>!vault left</code> or <code>!hop right</code> to choose a ridge. Use <code>!turn</code> to swap sides and hop. A dash follows the wind. For <code>!jump 70 85</code>, the first number is an angle from 20 to 89. Angles below 55 go left. Power ranges from 1 to 100, with a vault starting at 45 and a dash at 80. Insufficient stamina makes you rest.</p>
+<p>Equip spikes for ice, or carry a rope to keep your full dash on windy, exposed rock. Springs add one ledge. Camps refill stamina. The highest player raises the cutoff after everyone lands. A player exactly seven ledges below the leader is safe. Anyone lower is out for this round, even after leaving and rejoining. The goal is ledge 28. The competitive storm limit is 32 turns.</p>
+<h2 id="browser-rendering">Browser rendering</h2>
+<p>The browser uses local Three.js assets with WebGPU and a WebGL 2 fallback. Append <code>&amp;gpu=webgl2</code> to either display link to force WebGL 2. Use <code>&amp;gpu=off</code> for a simple vector view. This view keeps the players and labels, and simplifies the scenery and props. Motion pauses on hidden tabs and respects the browser's reduced motion setting.</p>
+</main>
+</body>
+</html>

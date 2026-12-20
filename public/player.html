@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="same-origin">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Lyv! · Player pass</title>
+  <link rel="stylesheet" href="/player.css">
+  <script type="module" src="/player.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="identity"><b>Lyv<span>!</span></b> Player pass</p>
+      <button id="logout" class="secondary" type="button" hidden>Sign out</button>
+    </header>
+
+    <section class="banner" aria-labelledby="title">
+      <div class="banner-content">
+        <p id="phase">Private stats</p>
+        <h1 id="title">Chat games</h1>
+        <p id="hero-name" hidden></p>
+        <p id="user" hidden></p>
+      </div>
+      <div id="art" aria-hidden="true"></div>
+    </section>
+
+    <p id="message" role="status" aria-atomic="true">Checking your session…</p>
+    <noscript>Enable JavaScript to view your player stats.</noscript>
+
+    <section id="gate" class="panel" aria-labelledby="signin" hidden>
+      <h2 id="signin">Open your stats</h2>
+      <div class="modes" role="group" aria-label="Sign-in method">
+        <button id="code-tab" type="button" aria-pressed="true" aria-controls="whisper">Whisper code</button>
+        <button id="pair-tab" type="button" aria-pressed="false" aria-controls="connect">Pair in chat</button>
+      </div>
+      <div id="whisper">
+      <p>Look for a one-time code in your Twitch whispers. To request a new one, send <code>!password</code> in the stream’s chat.</p>
+      <form id="login" method="post" autocomplete="off">
+        <label for="code">One-time code</label>
+        <input id="code" type="text" autocomplete="one-time-code" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" aria-describedby="security error" maxlength="40" required>
+        <p id="security">Keep this code private. Never enter your Twitch password here.</p>
+        <p id="error" role="alert"></p>
+        <button id="submit" type="submit">View my stats <span aria-hidden="true">→</span></button>
+      </form>
+      <details>
+        <summary>Playing in rehearsal?</summary>
+        <p>Use the code in your simulated inbox. Rehearsal doesn’t send Twitch whispers.</p>
+      </details>
+      </div>
+      <div id="connect" hidden>
+        <p>Pair through live chat or rehearsal chat without a whisper. Use the name you play with.</p>
+        <form id="pair" method="post" autocomplete="off">
+          <label for="name">Chat display name</label>
+          <input id="name" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Cedar" maxlength="80" aria-describedby="pair-error" required>
+          <p id="pair-error" role="alert"></p>
+          <button id="start-pair" type="submit">Get a chat command <span aria-hidden="true">→</span></button>
+        </form>
+      </div>
+      <div id="challenge" hidden>
+        <p>Send this command in chat as <strong id="paired-name"></strong>. This page will open your stats when the game sees it.</p>
+        <p class="warning">Only send a code you requested in your own browser. Someone else’s code would give them access to your stats.</p>
+        <button id="claim-command" class="choice" type="button">
+          <span><code id="command"></code><small>Copy to clipboard</small></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.8"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4Q15 3 13 3H5Q3 3 3 5V13Q3 15 5 15H6"/></svg>
+        </button>
+        <p id="counter">Waiting for chat <time id="expires" role="timer"></time></p>
+        <button id="cancel" class="secondary" type="button">Cancel pairing</button>
+      </div>
+    </section>
+
+    <section id="dashboard" aria-label="Your game" hidden>
+      <section id="adventurer" aria-label="Your adventurer" hidden>
+        <dl id="vitals" aria-label="Resources"></dl>
+        <dl id="situation" aria-label="Turn report" aria-live="polite" aria-atomic="true"></dl>
+      </section>
+      <dl class="totals">
+        <div><dt>My score</dt><dd id="score"></dd></div>
+        <div><dt>Turn</dt><dd id="turn"></dd></div>
+        <div><dt>Players</dt><dd id="players"></dd></div>
+      </dl>
+      <div class="layout">
+        <div>
+          <section id="mine" class="panel" aria-labelledby="mine-heading">
+            <h2 id="mine-heading">My stats</h2>
+            <dl id="personal" class="stats"></dl>
+          </section>
+          <section id="group" class="panel" aria-labelledby="group-heading">
+            <h2 id="group-heading">Shared progress</h2>
+            <dl id="shared" class="stats"></dl>
+          </section>
+          <section class="panel log" aria-labelledby="latest">
+            <h2 id="latest">Latest update</h2>
+            <p id="note" aria-live="polite"></p>
+          </section>
+        </div>
+        <section class="panel commands" aria-labelledby="actions">
+          <h2 id="actions">Play in chat</h2>
+          <p id="prompt"></p>
+          <p id="copy-help">Tap to copy, then paste in the stream’s chat.</p>
+          <div id="command-groups" role="group" aria-label="Command type" hidden></div>
+          <p id="group-tip"></p>
+          <label id="order-destination" for="room-number" hidden>Destination
+            <select id="room-number" aria-controls="choices"></select>
+          </label>
+          <label id="ally-filter" for="ally-number" hidden>Player number
+            <input id="ally-number" type="search" inputmode="numeric" maxlength="8" autocomplete="off" aria-controls="choices" placeholder="All">
+          </label>
+          <div id="choices"></div>
+          <details>
+            <summary>How to play</summary>
+            <p id="hint"></p>
+          </details>
+        </section>
+      </div>
+    </section>
+    <p id="toast" role="status" aria-atomic="true"></p>
+    <footer>Lyv! <span>·</span> Private player view</footer>
+  </main>
+</body>
+</html>

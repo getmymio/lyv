@@ -8,6 +8,7 @@ const socketUrl = 'wss://eventsub.wss.twitch.tv/ws';
 const sessions = new WeakMap();
 const minute = 60000;
 const readChat = 'user:read:chat';
+const whisperScope = 'user:manage:whispers';
 const chatSubscriptions = ['channel.chat.message','channel.chat.message_delete','channel.chat.clear_user_messages','channel.chat.clear'];
 const pollSettings = {question:60,options:5,option:25,duration:{min:15,max:1800,default:120}};
 const canReadPoll = scopes => scopes.includes('channel:read:polls') || scopes.includes('channel:manage:polls');
@@ -25,16 +26,26 @@ function twitchId(value, label) {
   return value;
 }
 
+function helixRequest(state, ctx, path, query, method, body, expectedStatus) {
+  return ctx.request(endpoint(helix, path, query), {
+    method, headers: {Authorization: `Bearer ${state.token}`, 'Client-Id': state.clientId},
+    ...(body === undefined ? {} : {body}), signal: ctx.signal,
+    ...(expectedStatus === undefined ? {} : {expectedStatus}),
+  });
+}
+
 async function request(state, ctx, path, query, method = 'GET', body) {
   try {
-    return await ctx.request(endpoint(helix, path, query), {
-      method, headers: {Authorization: `Bearer ${state.token}`, 'Client-Id': state.clientId},
-      ...(body === undefined ? {} : {body}), signal: ctx.signal,
-    });
+    return await helixRequest(state, ctx, path, query, method, body);
   } catch (error) {
     if (error.status === 401 && state.session && !state.authFailed) invalidate(state,state.session,ctx);
     throw error;
   }
+}
+
+function canWhisper(session) {
+  const state = sessions.get(session);
+  return Boolean(state?.whispers && !state.closed && !state.authFailed);
 }
 
 function earlier(callback, milliseconds) {
@@ -384,7 +395,8 @@ export const twitch = {
   label: 'Twitch',
   pollSettings,
   eventReference:value => providerId(value,'Twitch schedule segment'),
-  fields: [{id: 'token', label: 'Broadcaster OAuth access token', type: 'password', required: true}],
+  fields: [{id: 'token', label: 'Broadcaster OAuth access token', type: 'password', required: true,
+    placeholder: 'Game passwords need user:manage:whispers'}],
   async connect(fields, ctx) {
     const token = accessToken(fields?.token);
     const identity = await validateToken(token, ctx);
@@ -394,6 +406,7 @@ export const twitch = {
     }
     const userId = twitchId(identity.user_id, 'Twitch broadcaster');
     const state = {token, userId, clientId: identity.client_id, validatedAt: clock(ctx), retryCount: 0,
+      whispers:identity.scopes.includes(whisperScope),
       seen:new Map(),live:null,closed:false,nextStatus:0,nextPoll:0,pollRevision:0,readPoll:canReadPoll(identity.scopes)};
     const details = await request(state, ctx, 'users', {id: userId});
     const user = details?.data?.find(row => row.id === userId);
@@ -425,6 +438,7 @@ export const twitch = {
         }
         const scopes = Array.isArray(info.scopes) ? info.scopes : [];
         session.capabilities = state.capabilities = allowed(state, scopes);
+        state.whispers = scopes.includes(whisperScope);
         state.readPoll = canReadPoll(scopes);
         if (!state.readPoll && state.poll?.open) reportPoll(state,ctx,null);
         if (!scopes.includes(readChat)) {
@@ -463,6 +477,25 @@ export const twitch = {
     }
     return Math.max(1000, Math.min(state.nextStatus - now, 60 * minute - (now - state.validatedAt),
       state.readPoll ? state.nextPoll-now : Infinity));
+  },
+  // Private game credentials never go through chat actions or their receipts.
+  canWhisper,
+  async whisper(session, authorId, value, ctx) {
+    if (!canWhisper(session) || ctx.signal?.aborted) throw new WorkspaceError(409,'Twitch whispers are unavailable.');
+    const state = sessions.get(session);
+    const recipient = twitchId(authorId,'Twitch viewer');
+    if (recipient === state.userId || recipient.startsWith('0')) throw new WorkspaceError(422,'Choose another Twitch viewer.');
+    const message = text(value,'a private game message',500);
+    try {
+      // Twitch can silently drop an accepted whisper. Never retry via public chat.
+      await helixRequest(state,ctx,'whispers',{from_user_id:state.userId,to_user_id:recipient},'POST',{message},204);
+    } catch (error) {
+      // A whisper 401 can mean an unverified phone. Keep other features connected.
+      if (error?.status === 401) state.whispers = false;
+      const status = [400,401,403,404,409,429,503].includes(error?.status) ? error.status : 502;
+      throw new WorkspaceError(status,'Twitch did not confirm the private message.');
+    }
+    if (!canWhisper(session) || ctx.signal?.aborted) throw new WorkspaceError(409,'Twitch whispers are unavailable.');
   },
   async execute(session, action, params = {}, ctx) {
     const state = sessions.get(session);

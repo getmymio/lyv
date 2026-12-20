@@ -1,0 +1,465 @@
+import {randomUUID} from 'node:crypto';
+import {readFileSync, mkdirSync, writeFileSync, renameSync, unlinkSync} from 'node:fs';
+import {dirname} from 'node:path';
+import {games as settlements} from './settlements.mjs';
+import {games as conflicts} from './conflicts.mjs';
+import {games as journeys} from './journeys.mjs';
+import {games as legends} from './legends.mjs';
+import {games as boards} from './boards.mjs';
+import {games as mysteries} from './mysteries.mjs';
+export const games={...settlements,...conflicts,...journeys,...legends,...boards,...mysteries};
+import {playerStats,playerChoices} from './player-stats.mjs';
+
+const requireThat = (test,message,status=409) => {
+  if (!test) throw Object.assign(new Error(message),{status});
+};
+const fold = text => text.trim().toLowerCase().replace(/\s+/g,' ');
+const blank = () => ({legacy:{},plays:0,wins:0,best:0});
+
+
+// Only shared milestones cross a restart. Never write live chat, rolls, roles or player IDs.
+function records(file,registry) {
+  const data = new Map();
+  let warning = '', writable = true;
+  if (file) try {
+    const saved = JSON.parse(readFileSync(file,'utf8'));
+    if (saved.version!==1) throw Error();
+    for (const id of Object.keys(registry)) {
+      const r=saved.entries[id];
+      if (!r) continue;
+      if (!r.legacy || typeof r.legacy!=='object' || ![r.plays,r.wins,r.best].every(n=>Number.isSafeInteger(n)&&n>=0)) throw Error();
+      data.set(id,r);
+    }
+  } catch (error) {
+    if (error.code!=='ENOENT') {
+      warning='Game records could not be read. Playing in memory without overwriting the save.';
+      writable=false;
+      data.clear();
+    }
+  }
+  return {
+    get:id=>data.get(id)??blank(),
+    warning:()=>warning,
+    save(id,value) {
+      data.set(id,value);
+      if (!file || !writable) return;
+      const tmp=file+'.'+randomUUID()+'.tmp';
+      try {
+        mkdirSync(dirname(file),{recursive:true});
+        writeFileSync(tmp,JSON.stringify({version:1,entries:Object.fromEntries(data)}),{flag:'wx'});
+        renameSync(tmp,file);
+        warning='';
+      } catch {
+        try { unlinkSync(tmp); } catch {}
+        warning='Progress is in memory. Check disk space and local folder permissions.';
+      }
+    },
+  };
+}
+
+export function createGameRoom({clock=Date.now,random=Math.random,file,live=false,post,onAccess,onLeave,onPair,registry=games}={}) {
+  const book=records(file,registry);
+  let revision=0, session=null, lastReply=-Infinity, botWarning='';
+  function previewGames() {
+    return Object.fromEntries(Object.entries(registry).map(([id,game])=>{
+      const ctx={random:()=>0.42,legacy:structuredClone(book.get(id).legacy),now:0,turn:0,leading:null,animating:false};
+      const {scene,choices,prompt,hint,seconds,stats,actions=[]}=game.view(game.create(ctx),ctx);
+      return [id,{scene,choices,prompt,hint,seconds,stats,actions,individual:!!game.individual}];
+    }));
+  }
+  const active=()=>session && ['open','paused'].includes(session.phase);
+  function log(message) {
+    session.events.unshift(message);
+    session.events.length=Math.min(session.events.length,6);
+    revision++;
+  }
+  function ballot() {
+    const totals=new Map();
+    for (const cmd of session.votes.values()) totals.set(cmd,(totals.get(cmd)??0)+1);
+    const counts=Array.from(totals,([cmd,n])=>({cmd,n})).sort((a,b)=>b.n-a.n);
+    const tied=counts.filter(x=>x.n===counts[0].n).map(x=>x.cmd);
+    const {game,state}=session;
+    let leading=tied[0]??null;
+    if (tied.length>1) {
+      const preferred=game.tie?.(state,tied)??session.preference;
+      leading=tied.includes(preferred)?preferred:tied[0];
+    }
+    return {counts,leading,tied:tied.length>1};
+  }
+  function context(player=null) {
+    return {now:session.paused??clock(),random,legacy:book.get(session.id).legacy,player,
+      hasPartner:seat=>[...session.players.values()].some(p=>p.key!==seat&&(Number(p.key)-Number(seat))%25===0),
+      players:session.players.size,turn:session.turn,leading:ballot().leading,animating:!!session.unlock};
+  }
+  function view() {
+    const v=session.game.view(session.state,context());
+    session.preference=v.tie??v.choices[0]?.cmd;
+    return v;
+  }
+  function start(options) {
+    const {id,pace='normal',anonymous=false,visible=true,bot=false}=options;
+    requireThat(!session,'Clear the current game before starting a new one.');
+    requireThat(typeof id==='string' && Object.hasOwn(registry,id) && ['normal','relaxed','manual'].includes(pace) &&
+      [anonymous,visible,bot].every(v=>typeof v==='boolean') && (!bot||live),'Select a game and valid round settings.',422);
+    const now=clock();
+    const game=registry[id];
+    const state=game.create({random,legacy:structuredClone(book.get(id).legacy),now,turn:0,leading:null,animating:false});
+    botWarning='';
+    session={game,id,state,phase:'open',round:randomUUID(),turn:0,started:now,opened:now,anonymous,visible,bot,pace,
+      events:[],history:[],returning:new Map(),players:new Map(),votes:new Map(),seen:new Set(),serial:0,score:0,note:'',end:null,
+      paused:null,deadline:0,unlock:0,preference:null,help:null,waiting:new Map(),lastMover:null};
+    view();
+    revision++;
+  }
+  function remember(s,note) {
+    s.history.unshift(note);
+    if(s.history.length>4) s.history.pop();
+    log(note);
+  }
+  function award(s,result){
+    for(const {key,points} of result.awards??[]){
+      const recipient=[...s.players.values()].find(p=>p.key===key);
+      if(recipient && Number.isInteger(points) && points>0) recipient.score+=points;
+    }
+  }
+  function settle(s,result) {
+    if(result.end) {
+      s.end=result.end;
+      s.phase='ended';
+      s.waiting.clear();
+      s.votes.clear();s.help=null;s.deadline=0;
+      if(result.winners)s.winners=new Set(result.winners);
+    }
+    if (result.legacy || result.end) {
+      const rec=book.get(s.id);
+      book.save(s.id,{legacy:result.legacy??rec.legacy,plays:rec.plays+Number(!!result.end),
+        wins:rec.wins+Number(result.end==='won'),best:Math.max(rec.best,s.score)});
+    }
+  }
+  function apply(cmd,player,resolution,inFlight=false) {
+    const s=session;
+    const voters=resolution ? [...s.votes.keys()].filter(key=>s.votes.get(key)===cmd) : [];
+    const ctx=context(player);
+    if(s.game.individual) ctx.responses=[...s.votes].map(([id,cmd])=>({player:s.players.get(id),cmd}));
+    ctx.inFlight=inFlight;
+    const result=s.game.act(s.state,cmd,ctx);
+    if (result.error) {
+      if (resolution) { s.votes.clear(); s.deadline=0; }
+      log(result.error);
+      return;
+    }
+    const points=Math.max(0,Math.trunc(result.points??0));
+    s.score+=points;
+    if (resolution) {
+      if(!s.game.individual) for (const key of voters) s.players.get(key).score+=points;
+      s.votes.clear();
+      s.deadline=0;
+    } else {player.score+=points; player.moves++;}
+    award(s,result);
+    s.turn++;
+    const now=clock();
+    s.help=null;
+    s.lastMover=player.key;
+    s.focus=Number(player.key);
+    s.unlock=Math.max(s.unlock,result.delay ? now+Math.round(result.delay*1000) : 0);
+    s.opened=s.game.queueMoves?now:s.unlock||now;
+    s.note=(resolution&&!s.game.individual?(resolution.tied?'Tie · ':'')+cmd+' · ':'')+result.note;
+    remember(s,s.note);
+    if(s.game.canMove){
+      for(const key of s.waiting.keys()) if(!s.game.canMove(s.state,s.players.get(key))) s.waiting.delete(key);
+    }
+    settle(s,result);
+    view();
+  }
+  function resolve() {
+    const result=ballot();
+    requireThat(result.leading,'Wait for a vote before resolving the turn.');
+    const [first]=[...session.votes].find(([,v])=>v===result.leading);
+    apply(result.leading,session.players.get(first),result);
+  }
+  // Simulated chatters use the same parser, seat limits, scoring and queue as
+  // ordinary rehearsal chat. They never request panel codes or post messages.
+  function rehearse(s,objects=false,sizeHint=20) {
+    const submit=(name,text)=>receive({name,text,provider:'rehearsal-crowd',at:clock()});
+    if(!s.extras) {
+      const target=[20,50,80].includes(sizeHint)?sizeHint:20;
+      requireThat(s.players.size<target,'The room already has a full rehearsal crowd.');
+      const size=Math.min(target,s.game.capacity??target)-s.players.size;
+      const names=['Pine','Sage','Ember','Finch','Hazel','Birch','Echo','Ivy','Rain','Luna'];
+      s.extras=Array.from({length:size},(_,i)=>names[i%10]+(1+Math.floor(i/10)));
+      s.cursor=0;
+      for(const name of s.extras) submit(name,'!join');
+      return;
+    }
+    const timed=view().seconds;
+    const count=objects||timed||s.game.queueMoves?s.extras.length:Math.min(4,s.extras.length);
+    for(let i=0;i<count && s.phase==='open';i++){
+      const n=s.cursor++%s.extras.length,name=s.extras[n],v=view();
+      const player=s.players.get(JSON.stringify(['rehearsal-crowd','',name.toLowerCase()]));
+      if(!player||s.game.canMove?.(s.state,player)===false)continue;
+      const legal=playerChoices(s,player,v);
+      if(!legal.length)continue;
+      if(objects) {
+        const options=legal.filter(a=>s.game.interactions.some(cmd=>cmd===a.cmd||cmd.split(' ')[0]===a.cmd.split(' ')[0]));
+        if(options.length) submit(name,options[n%options.length].cmd);
+        continue;
+      }
+      const main=legal.filter(a=>v.choices.some(b=>a.cmd===b.cmd));
+      const picks=main.length?main:legal;
+      submit(name,picks[Math.floor(random()*picks.length)].cmd);
+    }
+  }
+  function tick() {
+    const s=session;
+    if (!s || s.phase==='paused') return revision;
+    const now=clock();
+    if (s.help && now>=s.help.until) { s.help=null; revision++; }
+    if (s.unlock && now>=s.unlock) {
+      s.unlock=0;
+      revision++;
+    }
+    // Map iteration preserves the first arrival when someone edits a move.
+    // A resolved move may remove later entries (knockouts) or end the game.
+    if (s.phase==='open' && !s.unlock && s.waiting.size) {
+      const limit=s.game.batchSize?.(s.players.size)??1;
+      let count=0;
+      for(const [key,cmd] of s.waiting){
+        s.waiting.delete(key);
+        const player=s.players.get(key);
+        if(!player || s.game.canMove?.(s.state,player)===false) continue;
+        apply(cmd,player,null,count>0);
+        if(++count>=limit || s.phase!=='open') break;
+      }
+    }
+    if (s.phase==='open' && s.deadline && now>=s.deadline) resolve();
+    return revision;
+  }
+  function control(options) {
+    tick();
+    const s=session, action=options?.action;
+    if (action==='start') return start(options);
+    requireThat(s && (!options?.round || options.round===s.round),'The game changed. Refresh the controls.');
+    const now=clock();
+    if((action==='crowd'||action==='interact') && !live){
+      requireThat(s.phase==='open'&&!s.unlock&&s.turn===options.turn,'Wait for the next open turn.');
+      if(action==='interact')requireThat(s.extras&&s.game.interactions?.length,'Fill the crowd before assigning jobs.');
+      return rehearse(s,action==='interact',options.size);
+    }
+    if (action==='pause' && s.phase==='open') {
+      s.paused=now;
+      s.phase='paused';
+    } else if (action==='resume' && s.phase==='paused') {
+      const elapsed=now-s.paused;
+      if (s.deadline) s.deadline+=elapsed;
+      if (s.unlock) s.unlock+=elapsed;
+      if (s.help) s.help.until+=elapsed;
+      s.opened=s.game.queueMoves ? now : Math.max(now,s.unlock);
+      s.paused=null;
+      s.phase='open';
+    } else if(action==='host'&&s.phase==='open'&&s.game.host){
+      requireThat(!s.unlock && !s.votes.size && options.turn===s.turn,'Set the host move before chat locks in this turn.');
+      requireThat(view().hostChoices?.some(c=>c.cmd===options.cmd),'That host move is unavailable.',422);
+      const result=s.game.host(s.state,options.cmd,context());
+      requireThat(result&&!result.error,result?.error||'Host move unavailable.');
+      s.note=result.note;
+      remember(s,s.note);
+    } else if (action==='resolve' && s.phase==='open') {
+      requireThat(options.turn==null || options.turn===s.turn,'That decision has already closed.');
+      return resolve();
+    } else if (action==='finish' && active()) {
+      s.phase='ended';
+      s.paused=null; s.unlock=0; s.deadline=0; s.votes.clear();
+      s.waiting.clear(); s.help=null;
+      s.note='Round closed by the host.';
+    } else if (action==='visibility' && typeof options.visible==='boolean') {
+      s.visible=options.visible;
+    } else if (action==='clear' && s.phase==='ended') {
+      session=null;
+    } else throw Object.assign(new Error('That control is unavailable in this phase.'),{status:409});
+    revision++;
+  }
+  function claims(message) {
+    if (!active() || typeof message?.text!=='string') return false;
+    const verb=fold(message.text).split(' ')[0];
+    return verb.startsWith('!') && (['!game','!score','!leave','!join','!password','!link'].includes(verb) ||
+      session.game.verbs.includes(verb.slice(1)) || session.game.personalVerbs?.includes(verb.slice(1))===true);
+  }
+  function help(msg,player,text) {
+    if(player && text==='!score') session.focus=Number(player.key);
+    const s=session, v=view();
+    const tip=text==='!score' ? (player ? '#'+player.key+' '+(player.named?player.label:'Player '+player.key)+' · '+player.score+' pts' : 'Team · '+s.score+' pts') :
+      v.help??v.prompt+' '+[...v.choices,...(v.actions||[])].map(c=>c.cmd).join(' / ')+' · '+v.hint;
+    s.help={text:text==='!score'?tip:v.hint.split('. ')[0],until:clock()+6000};
+    log(tip);
+    if (s.bot && msg.provider==='twitch' && post && clock()-lastReply>=20000) {
+      lastReply=clock();
+      Promise.resolve().then(()=>post(('Lyv! · '+tip).slice(0,450))).catch(()=>{
+        if (session===s) {
+          botWarning='Twitch could not send game help. Check chat write access in Live desk.';
+          revision++;
+        }
+      });
+    }
+  }
+  function receive(msg) {
+    tick();
+    if (!claims(msg)) return false;
+    const s=session,now=clock();
+    if (msg.replayed || (live && !msg.authorId) || !Number.isFinite(msg.at) || msg.at<s.started) return true;
+    const source=msg.provider??msg.platform;
+    const identity=JSON.stringify([source,msg.channelId??'',msg.authorId??msg.name.normalize('NFKC').toLowerCase()]);
+    const receipt=JSON.stringify([source,msg.channelId??'',msg.providerId??msg.id]);
+    if (msg.providerId||msg.id) {
+      if (s.seen.has(receipt)) return true;
+      s.seen.add(receipt);
+      if(s.seen.size>4000) s.seen.delete(s.seen.values().next().value);
+    }
+    const text=fold(msg.text);
+    let player=s.players.get(identity);
+    if (text==='!leave' || text==='!game leave') {
+      if (player && msg.at>=player.joined) {
+        const saved=s.game.checkout?.(s.state,player);
+        if(saved) s.returning.set(identity,saved);
+        const result=s.game.leave?.(s.state,player.key);
+        onLeave?.(player.key);
+        s.waiting.delete(identity);
+        s.players.delete(identity);
+        s.votes.delete(identity);
+        if (!s.votes.size) s.deadline=0;
+        log(player.label+' left the game.');
+        if(result?.end && s.phase!=='ended'){
+          s.paused=null; s.unlock=0;
+          s.note=result.note;
+          remember(s,s.note);
+          settle(s,result);
+        }
+      }
+      return true;
+    }
+    const linking=text.startsWith('!link ');
+    const access=linking||text==='!join'||text==='!password';
+    if (!access && (s.phase!=='open' || msg.at<s.opened || (s.unlock && !s.game.queueMoves))) return true;
+    if (text==='!game' || text==='!score') { help(msg,player,text); return true; }
+    if (!access && s.unlock && player?.key===s.lastMover) return true;
+    if (!access && player && now-player.at < (live?1100:0)) return true;
+    if (!player) {
+      if (s.players.size>=(s.game.capacity??500)) { log('All player places are taken.'); return true; }
+      const short=Array.from(msg.name.replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'').trim()).slice(0,14).join('');
+      const label=s.anonymous || !short ? 'Player '+(s.serial+1) : short;
+      const duplicate=[...s.players.values()].some(p=>p.label.toLowerCase()===label.toLowerCase());
+      player={key:String(s.serial+1),label:duplicate?label.slice(0,9)+'#'+(s.serial+1):label,score:0,moves:0,at:-Infinity,joined:msg.at};
+    }
+    const v=view();
+    const personal=s.game.personalVerbs?.includes(text.split(' ')[0].slice(1));
+    if(!access&&personal&&s.game.validPersonal?.(s.state,text,context(player))===false){
+      log('Choose one of the available actions.');return true;
+    }
+    const canonical=access||personal ? text : s.game.parse ? s.game.parse(s.state,text,context(player)) :
+      v.choices.find(choice=>fold(choice.cmd)===text)?.cmd;
+    if (!canonical) { log('Try '+v.choices.map(c=>c.cmd).join(' or ')); return true; }
+    const joined=!s.players.has(identity);
+    if (linking && !onPair?.({round:s.round,key:player.key,provider:source,name:msg.name,command:text})) return true;
+    if (joined) {
+      s.players.set(identity,player); s.serial++; revision++;
+    }
+    if(!player.named){
+      player.named=true;
+      s.game.join?.(s.state,player,{...context(player),returning:s.returning.get(identity)});
+      s.returning.delete(identity);
+    }
+    if (source!=='rehearsal-crowd' && !linking && (joined || text==='!password')) onAccess?.({id:s.id,round:s.round,key:player.key,
+      provider:source,authorId:msg.authorId,name:live?'':msg.name,explicit:text==='!password'});
+    if (access) {
+      if(text==='!join') s.focus=Number(player.key);
+      revision++;return true;
+    }
+    if(s.game.canMove&&!s.game.canMove(s.state,player)) {
+      log(player.label+' is watching until next round.');
+      return true;
+    }
+    player.at=now;
+    s.focus=Number(player.key);
+    if(personal) {
+      const result=s.game.personal(s.state,text,{...context(player),pending:s.votes.get(identity)});
+      if(!result || result.error) {log(result?.error||v.hint);return true;}
+      if(result.move){apply(result.move,player);return true;}
+      player.score+=Math.max(0,Math.trunc(result.points??0));
+      player.support=(player.support||0)+1;
+      award(s,result);
+      s.note=result.note;
+      remember(s,result.note);
+      return true;
+    }
+    if (s.unlock && s.game.queueMoves) {
+      // Show each jump in full. Updating a pending move never advances its place.
+      s.waiting.set(identity,canonical);
+      log(player.label+' queued '+canonical);
+    } else if (v.seconds>0) {
+      if (!s.votes.has(identity)) player.moves++;
+      s.votes.set(identity,canonical);
+      if (!s.deadline && s.pace!=='manual') s.deadline=now+1000*(v.seconds+(s.pace==='relaxed'?15:0));
+      log(player.label+(s.game.individual?(s.id==='checkpoint'?' submitted a ruling.':' locked in a move.'):' chose '+canonical));
+    } else apply(canonical,player);
+    return true;
+  }
+  function snapshot(output=false) {
+    tick();
+    const s=session;
+    if (!s || (output && !s.visible)) return {phase:'idle',revision,...(output?{}:{preview:previewGames(),
+      records:Object.fromEntries(Object.keys(registry).map(id=>[id,book.get(id).wins])),warning:book.warning()})};
+    const v=view(), vote=ballot(), now=s.paused??clock();
+    const {id,phase,score,note,turn,end,pace,visible,anonymous}=s;
+    const {scene,stats,prompt,choices,hint,seconds,actions=[]}=v;
+    const ctx=context();
+    const ready=new Set([...s.votes.keys()].map(key=>s.players.get(key)));
+    const crew=[...s.players.values()].sort((a,b)=>b.at-a.at).map(p=>{
+      const member=s.game.member?.(s.state,p,{...ctx,player:p});
+      return {number:Number(p.key),label:p.named?p.label:'Player '+p.key,score:p.score,ready:s.game.individual&&ready.has(p),
+        team:member?.team,lane:member?.lane,unit:member?.unit,
+        role:member?.role??(s.id==='battler'?'Recruiter':'Explorer'),
+        level:member?.level??Math.floor(p.score/10)+1,
+        detail:member?.detail??(p.moves+' picks · '+p.score/10+' wins backed')};
+    });
+    const common={id,phase,revision,score,note,turn,end,pace,visible,scene,stats,prompt,choices,hint,
+      actions,crew,focus:s.focus,history:s.history.slice(),individual:!!s.game.individual,
+      seconds:seconds>0 ? seconds+(pace==='relaxed'?15:0) : 0,players:s.players.size,
+      votes:s.votes.size,counts:vote.counts.slice(0,6),leading:vote.leading,
+      remaining:s.deadline ? Math.max(0,s.deadline-now) : null,animating:!!s.unlock,
+      help:s.help?.text??'',queued:s.waiting.size};
+    if(output && s.game.individual) return {...common,leading:null,counts:[]};
+    if (output) return common;
+    const {wins,plays,best}=book.get(id);
+    return {...common,simulated:s.extras?.length||0,jobs:!!s.game.interactions?.length,hostChoices:v.hostChoices??[],round:s.round,anonymous,bot:s.bot,events:s.events,wins,plays,best,
+      warning:botWarning||book.warning(),leaders:[...s.players.values()].sort((a,b)=>b.score-a.score)
+        .slice(0,6).map(({label,score})=>({label,score}))};
+  }
+  function profile(round,key) {
+    if (!session || session.round!==round) return null;
+    const player=[...session.players.values()].find(p=>p.key===key);
+    if (!player) return null;
+    // Private polling needs the board and this player, never the full OBS roster.
+    tick();
+    const v={...view(),animating:!!session.unlock};
+    const {id,phase,turn,end}=session;
+    const {prompt,hint}=v;
+    const players=session.players.size;
+    const stats=playerStats(session,player,v);
+    stats.personal.unshift(...(session.game.extraStats?.(session.state,player)??[]));
+    const role=session.game.member?.(session.state,player,context(player));
+    if(session.game.individual&&id!=='checkpoint'){
+      const pending=session.votes.get([...session.players].find(([,p])=>p===player)?.[0]);
+      if(pending) stats.personal.unshift({label:'Locked in',value:pending});
+    }
+    if(role) stats.personal.unshift({label:role.role,value:role.detail});
+    const watching=session.game.canMove?.(session.state,player)===false;
+    return {id,phase,turn,players,number:Number(key),label:player.label,score:player.score,
+      prompt:watching?'Spectating · Join again next round.':prompt,hint,
+      choices:playerChoices(session,player,v),
+      note:phase!=='ended'?'':end==='draw'?'Draw':end==='won'?
+        (session.winners&&!session.winners.has(key)?'Round finished':'Victory'):
+        end==='lost'?'Try again':'Round finished',...stats};
+  }
+  function current(){return session?{id:session.id,round:session.round,phase:session.phase}:null;}
+  function reset(){session=null;revision++;}
+  return {receive,claims,snapshot,tick,control,reset,profile,current};
+}

@@ -72,8 +72,16 @@ function subscribe() {
   };
 }
 
-window.addEventListener('pagehide',() => connection?.close());
-window.addEventListener('pageshow',event => { if (event.persisted) subscribe(); });
-setInterval(updateTimer,500);
-status('Connecting to the Lyv! control room…');
-subscribe();
+if (widget === 'games') {
+  const {mountGameDisplay} = await import('./games/stage.js');
+  mountGameDisplay(display,{liveMode,monitor,status});
+} else if (widget === 'fishing') {
+  const {mountFishingDisplay} = await import('./fishing.js');
+  mountFishingDisplay(display,{liveMode,monitor,status});
+} else {
+  window.addEventListener('pagehide',() => connection?.close());
+  window.addEventListener('pageshow',event => { if (event.persisted) subscribe(); });
+  setInterval(updateTimer,500);
+  status('Connecting to the Lyv! control room…');
+  subscribe();
+}

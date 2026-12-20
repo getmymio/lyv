@@ -200,7 +200,7 @@ export function createStore({file, time = Date.now, createId = randomUUID}) {
       });
       return snapshot();
     },
-    command(revision, command, mode, {externalCommit = false} = {}) {
+    command(revision, command, mode, {externalCommit = false, claimMessage} = {}) {
       mutate((value,now) => {
         checkRevision(revision);
         const next = branch(value,mode);
@@ -216,7 +216,7 @@ export function createStore({file, time = Date.now, createId = randomUUID}) {
             throw new WorkspaceError(422, 'Use Rehearsal to run a simulated viewer or destination action.');
           }
           actions.push(item.type);
-          const context = {now, id:createId, mode:workspaceMode(mode), externalCommit:externalCommit && !nested, apply:action => apply(action,true)};
+          const context = {now, claimMessage, id:createId, mode:workspaceMode(mode), externalCommit:externalCommit && !nested, apply:action => apply(action,true)};
           if (!applyShow(next,item,context) && !applyRoom(next,item,context)) {
             throw new WorkspaceError(422, 'That action is unavailable in this workspace.');
           }

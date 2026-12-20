@@ -7,6 +7,8 @@ import {bindLaunchpad} from './launchpad.js';
 import {quizFormCommand, refreshTimedControls, updateQuizOutputClock} from './quiz.js';
 import {mountPadSetup} from './pad-setup.js';
 import {mountMediaRoom} from './media-room.js';
+import {mountFishing} from './fishing.js';
+import {mountGames} from './games/desk.js';
 import {mountObs} from './obs.js';
 
 const overview = document.getElementById('content');
@@ -24,6 +26,8 @@ const backupStatus = document.getElementById('backup-status');
 const backupRestore = document.getElementById('backup-restore');
 let mode = new URLSearchParams(location.search).get('mode') === 'live' ? 'live' : 'rehearsal';
 let closeObs;
+let closeFishing;
+let closeGames;
 let modeRun = 0;
 let sourceWidget = 'all';
 let state;
@@ -54,7 +58,7 @@ const lines = value => value.split('\n').map(line => line.trim()).filter(Boolean
 const timeNow = () => Date.now();
 const sourceWidgets = [['all','All visible widgets'],['lower-third','Lower third'],['countdown','Countdown'],
   ['goal','Goal'],['sponsor','Sponsor card'],['clock','Clock'],['graphic','Published graphic'],['chat','Featured chat'],
-  ['poll','Poll'],['quiz','Quiz'],['title','Current show title']];
+  ['poll','Poll'],['quiz','Quiz'],['games','Chat games'],['fishing','Fishing lake'],['title','Current show title']];
 
 function sourceAddress() {
   const address = new URL('/display',location.origin);
@@ -107,6 +111,8 @@ async function switchMode(next) {
   closeLiveDesk?.(); closeLiveDesk = undefined;
   closeMediaRoom?.(); closeMediaRoom = undefined;
   closeObs?.(); closeObs = undefined;
+  closeFishing?.(); closeFishing = undefined;
+  closeGames?.(); closeGames = undefined;
   events?.close();
   state = undefined;
   drafts.clear();
@@ -184,6 +190,8 @@ function render() {
   pageTitle.textContent = navigation[current][0];
   document.title = `Lyv! · ${navigation[current][0]}`;
   if (current !== 'livedesk' && closeLiveDesk) { closeLiveDesk(); closeLiveDesk = undefined; }
+  if (current !== 'fishing' && closeFishing) { closeFishing(); closeFishing = undefined; }
+  if (current !== 'games' && closeGames) { closeGames(); closeGames = undefined; }
   if (current !== 'guests' && closeMediaRoom) { closeMediaRoom(); closeMediaRoom = undefined; }
   if (current !== 'obs' && closeObs) { closeObs(); closeObs = undefined; }
   if (mode === 'rehearsal' && ['livedesk','obs'].includes(current)) {
@@ -195,6 +203,16 @@ function render() {
     if (!closeLiveDesk) closeLiveDesk = mountLiveDesk(overview,{json,session,workspace:() => state});
     displayedTab = current;
     updateClocks();
+    return;
+  }
+  if (current === 'games' && state) {
+    if (!closeGames) closeGames = mountGames(overview,{json,session,mode,send});
+    displayedTab = current;
+    return;
+  }
+  if (current === 'fishing' && state) {
+    if (!closeFishing) closeFishing = mountFishing(overview,{json,session,mode,send});
+    displayedTab = current;
     return;
   }
   if (current === 'obs') {
@@ -515,6 +533,8 @@ window.addEventListener('hashchange', () => {
 window.addEventListener('pagehide', () => {
   events?.close();
   dashboardConnection(false);
+  if (closeFishing) { closeFishing(); closeFishing = undefined; }
+  if (closeGames) { closeGames(); closeGames = undefined; }
   if (closeMediaRoom) { closeMediaRoom(); closeMediaRoom = undefined; }
 });
 window.addEventListener('pageshow', event => {

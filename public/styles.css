@@ -51,7 +51,11 @@ small, .muted { color: var(--muted); }
 .wordmark span { color: var(--accent); }
 .identity { display: grid; gap: .2rem; }
 .brand-credit { padding-left: .8rem; font-size: .8rem; color: var(--muted); }
-.sidebar nav { display: grid; gap: .3rem; margin-top: 2.7rem; }
+.sidebar nav { display: grid; gap: .3rem; margin-top: clamp(.65rem,3vh,2.7rem); overflow-y: auto; min-height:0; scrollbar-width:thin; }
+@media(max-height:870px) {
+  .sidebar nav .nav-link { padding-block:.45rem; }
+  .sidebar {padding-block:1rem;}
+}
 .nav-link {
   display: flex; align-items: center; gap: .85rem; padding: .7rem .8rem; width: 100%;
   text-decoration: none; color: var(--muted); border-radius: 8px; border: 1px solid transparent;

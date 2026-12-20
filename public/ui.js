@@ -8,6 +8,8 @@ export const navigation = Object.freeze({
   audience: ['Audience', '<path d="M4 5h16v12H9l-5 4zM8 9h8M8 13h4"/>'],
   widgets: ['Widgets', '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>'],
   quiz: ['Quiz', '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 10a3 3 0 1 1 4 3v1m0 3h.01"/>'],
+  games: ['Games', '<path d="M7 6h10q3 0 4 6l1 5q0 5-6-1H8q-6 6-6 1l1-5q1-6 4-6Z M8 9v5m-2.5-2.5h5M15 12h.3M18 10h.3"/>'],
+  fishing: ['Fishing', '<path d="M5 12c3-4 6-6 10-5 3 1 5 3 7 5-2 3-5 5-8 5-4 0-7-2-9-5Zm0 0L2 8v8l3-4m9-5c-1-2-4-3-6-2l1 3m0 8-1 3q4 1 6-2m3-9q-4 4 0 8m1-5h.1"/>'],
   schedule: ['Schedule', '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M8 14h2M14 14h2M8 18h2"/>'],
 });
 

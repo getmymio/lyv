@@ -71,6 +71,9 @@ export async function requestProvider(url, options = {}, transport = fetch) {
     const reason = clean(error?.errors?.[0]?.reason ?? error?.status ?? data?.code, 64);
     throw new LiveError(response.status, errorMessage(response.status, method), reason);
   }
+  if (options.expectedStatus !== undefined && response.status !== options.expectedStatus) {
+    throw new LiveError(502,'The provider did not confirm this action.');
+  }
   if (data === null && response.status !== 202 && options.allowEmpty !== true) throw new LiveError(502, 'The provider returned an unreadable response.');
   return data ?? {};
 }
@@ -171,7 +174,7 @@ export function createLiveService({providers, request = requestProvider, WebSock
 
   function actionMessage(message) {
     if (!visible(message) || message.replayed) return;
-    try { onApprovedMessage({...message}); }
+    try { if (onApprovedMessage({...message}) === true) return; }
     catch { /* Failed viewer commands leave the chat message available. */ }
     if (!automation.enabled) return;
     const shadow = {automation};
@@ -276,6 +279,12 @@ export function createLiveService({providers, request = requestProvider, WebSock
     return slot;
   }
 
+  function canWhisper() {
+    const slot = sessions.get('twitch');
+    return Boolean(!closed && slot?.session && !slot.abort.signal.aborted &&
+      typeof providers.twitch.whisper === 'function' && providers.twitch.canWhisper?.(slot.session));
+  }
+
   function actionParams(key, operation, input, slot) {
     const params = {};
     if (['reply','delete','timeout','ban'].includes(operation) && input.id) {
@@ -366,6 +375,12 @@ export function createLiveService({providers, request = requestProvider, WebSock
 
   return {
     snapshot,
+    canWhisper,
+    async whisper(authorId, text) {
+      if (!canWhisper()) throw new LiveError(409,'Twitch whispers are unavailable.');
+      const slot = sessions.get('twitch');
+      await providers.twitch.whisper(slot.session, authorId, text, context('twitch',slot));
+    },
     replaceRecords({publications,recaps:nextRecaps}) {
       if (sessions.size || activity || scheduleBusy.size) throw new LiveError(409,'Finish the live show and disconnect live accounts before restoring a workspace.');
       pastResults.clear();

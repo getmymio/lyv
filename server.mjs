@@ -14,6 +14,9 @@ import {createMediaRoom} from './src/media-room.mjs';
 import {createMediaAccess} from './src/media-access.mjs';
 import {createMediaTunnelInstaller} from './src/media-tunnel-binary.mjs';
 import {resolveTileAction} from './src/show.mjs';
+import {createFishing} from './src/fishing.mjs';
+import {createGameRoom} from './src/games/room.mjs';
+import {createPlayerPanels} from './src/games/panels.mjs';
 import {viewerQuizCommand} from './src/quiz.mjs';
 import {createObsControl} from './src/obs.mjs';
 
@@ -22,7 +25,7 @@ const publicRoot = join(root, 'public');
 const maxBody = 512 * 1024;
 const mime = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon'};
+  '.svg': 'image/svg+xml', '.webp':'image/webp', '.png': 'image/png', '.ico': 'image/x-icon'};
 
 const secureHeaders = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
@@ -105,10 +108,23 @@ async function asset(response, pathname, extraHeaders = {}) {
 
 export function createLyvServer({file = join(root, '.local', 'workspace.json'), time, createId,
   providers = liveProviders, providerRequest, providerWebSocket, webhookUrl = '', padAddress = '', padPort = 8782,
-  mediaPort = 8783, mediaOptions = {}, obsWebSocket} = {}) {
+  mediaPort = 8783, mediaOptions = {}, gamePanelPort=8784, gamePanelOptions={}, obsWebSocket} = {}) {
   const store = createStore({file, time, createId});
   const actionToken = randomUUID();
   const streams = new Map();
+  const lakes = {rehearsal:createFishing({clock:time}),live:createFishing({clock:time})};
+  const fishingView = mode => mode === 'live' ? 'live-fishing' : 'fishing';
+  const panelHooks=mode=>({
+    onAccess:entry=>panels[mode].request(entry),
+    onPair:entry=>panels[mode].pair(entry),
+    onLeave:key=>panels[mode].revoke(key)
+  });
+  const gameRooms = {
+    rehearsal:createGameRoom({...panelHooks('rehearsal'),clock:time,file:file+'.games-rehearsal-campaigns.json'}),
+    live:createGameRoom({...panelHooks('live'),clock:time,file:file+'.games-live-campaigns.json',live:true,
+      post:text=>live.execute('twitch','reply',{text},randomUUID())})
+  };
+  const gameViews = {rehearsal:['games','games-output'],live:['live-games','live-games-output']};
   const send = (client, event) => {
     if (client.destroyed || client.writableLength > 512 * 1024) {
       streams.delete(client);
@@ -122,6 +138,10 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
     return {...program,showTitle:live.snapshot().activity?.title ?? program.showTitle,featured:live.output(),poll:live.pollOutput()};
   };
   const valueFor = view => {
+    if (gameViews.live.includes(view)) return gameRooms.live.snapshot(view.endsWith('-output'));
+    if (gameViews.rehearsal.includes(view)) return gameRooms.rehearsal.snapshot(view.endsWith('-output'));
+    if (view === 'fishing') return lakes.rehearsal.snapshot();
+    if (view === 'live-fishing') return lakes.live.snapshot();
     if (view === 'live') return live.snapshot();
     if (view === 'live-overview') {
       const {activity,messages,providers} = live.snapshot();
@@ -149,7 +169,17 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
     const clearsChat = mode === 'live' && (command?.type === 'tile.press' ?
       resolveTileAction(store.snapshot(mode),command).actions : [command])
       .some(action => action?.type === 'audience.feature' && action.id === null);
-    const next = store.command(revision,command,mode,options);
+    // Only play a simulated command once its entire workspace action has committed.
+    const pending = [];
+    const claimMessage = message => {
+      if (mode !== 'rehearsal' || !(lakes.rehearsal.claims(message) || gameRooms.rehearsal.claims(message))) return false;
+      pending.push(message);
+      return true;
+    };
+    const next = store.command(revision,command,mode,{...options,claimMessage});
+    for (const message of pending) {
+      if (!lakes.rehearsal.receive(message)) gameRooms.rehearsal.receive(message);
+    }
     if (clearsChat) live.review({operation:'feature',id:null});
     updateWorkspace(mode);
     return next;
@@ -168,6 +198,8 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
     notify:() => notify(['live','live-output','live-overview']), schedule:identifier => store.snapshot('live').room.schedule.find(event => event.id === identifier),
     onApprovedMessage:row => {
       if (!row.authorId) return;
+      if (lakes.live.receive(row)) return true;
+      if (gameRooms.live.receive(row)) return true;
       const workspace = store.snapshot('live');
       const answer = viewerQuizCommand(workspace.room.quiz,{text:row.text,viewerId:`${row.provider}:${row.authorId}`,now:workspace.clock});
       if (answer) commitWorkspace(workspace.revision,answer,'live');
@@ -257,6 +289,13 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
   }
 
   const mediaInstaller = createMediaTunnelInstaller({directory:join(dirname(file),'media-tools')});
+  const panelInstaller=createMediaTunnelInstaller({directory:join(dirname(file),'player-tools')});
+  const panelDeps={asset,json,body,errorResponse,clock:time};
+  const panels={
+    live:createPlayerPanels({...panelDeps,room:gameRooms.live,live,port:gamePanelPort,
+      prepareExecutable:panelInstaller.available?panelInstaller.prepare:undefined,tunnelOptions:gamePanelOptions}),
+    rehearsal:createPlayerPanels({...panelDeps,room:gameRooms.rehearsal})
+  };
   const mediaAccess = createMediaAccess({prepareExecutable:mediaInstaller.available ? mediaInstaller.prepare : undefined,
     ...mediaOptions, port:mediaPort,
     onLinkClosed:() => media.command({action:'disconnectAll',revokeInvites:true}), handler:async (request,response) => {
@@ -324,6 +363,28 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
       return padInfo();
     } finally { padWorking = false; }
   }
+  // Coalesce a burst of commands into a single update per lake.
+  const published = {rehearsal:0,live:0};
+  function flushFishing(mode) {
+    const revision = lakes[mode].tick();
+    if (revision === published[mode]) return;
+    published[mode] = revision;
+    notify([fishingView(mode)]);
+  }
+  const gameRevision = {rehearsal:0,live:0};
+  function flushGames(mode) {
+    const revision=gameRooms[mode].tick();
+    if (revision===gameRevision[mode]) return;
+    gameRevision[mode]=revision;
+    notify(gameViews[mode]);
+  }
+  const fishingClock = setInterval(() => {
+    flushFishing('rehearsal');
+    flushFishing('live');
+    flushGames('rehearsal');
+    flushGames('live');
+  },200);
+  fishingClock.unref();
   const heartbeat = setInterval(() => {
     for (const client of streams.keys()) send(client, ': heartbeat\n\n');
   }, 15000);
@@ -335,6 +396,32 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
       const url = new URL(request.url, 'http://localhost');
       const {pathname} = url;
       const mode = workspaceMode(request.method === 'GET' ? url.searchParams.get('mode') : request.headers['x-lyv-mode']);
+      if (pathname === '/api/game-panel') {
+        if(request.method==='GET') return json(response,200,panels[mode].info());
+        if(request.method!=='POST') throw new WorkspaceError(405,'This request method is unavailable.');
+        requireAction(request);
+        return json(response,200,await panels[mode].control(await body(request,2048)));
+      }
+      if (pathname === '/api/games') {
+        const room=gameRooms[mode];
+        if (request.method==='GET') return json(response,200,room.snapshot(url.searchParams.get('view')==='output'));
+        if (request.method!=='POST') throw new WorkspaceError(405,'This request method is unavailable.');
+        requireAction(request);
+        const options=await body(request,4096);
+        room.control(options);
+        if(options.action==='clear') await panels[mode].stop();
+        flushGames(mode);
+        return json(response,200,room.snapshot());
+      }
+      if (pathname === '/api/fishing') {
+        const lake = lakes[mode];
+        if (request.method === 'GET') return json(response,200,lake.snapshot());
+        if (request.method !== 'POST') throw new WorkspaceError(405,'This request method is unavailable.');
+        requireAction(request);
+        lake.control(await body(request,4096));
+        flushFishing(mode);
+        return json(response,200,lake.snapshot());
+      }
       if (pathname === '/api/obs') {
         if (request.method === 'GET') return json(response,200,obs.snapshot());
         if (request.method !== 'POST') throw new WorkspaceError(405,'This request method is unavailable.');
@@ -352,6 +439,9 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
         if (status.activity || status.providers.some(row => row.status !== 'disconnected') || externalActions.size ||
             media.snapshot().slots.some(slot => slot.onAir || slot.screen?.onAir)) throw new WorkspaceError(409,'Finish the live show and disconnect live accounts before restoring a backup.');
         store.restore(revision,backup);
+        lakes.live.reset();
+        lakes.rehearsal.reset();
+        for (const key of ['live','rehearsal']) { gameRooms[key].reset(); await panels[key].stop(); flushGames(key); }
         const room = store.snapshot('live').room;
         live.replaceRecords({publications:room.publications,recaps:room.liveRecaps});
         refreshPolicy(store.snapshot('live'));
@@ -433,7 +523,7 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
       if (pathname === '/api/events') {
         if (streams.size >= 32) throw new WorkspaceError(503, 'Close an unused Lyv! tab before opening another.');
         const requested = url.searchParams.get('view');
-      const view = ['live','output','live-output','live-overview'].includes(requested) ? requested : mode === 'live' ? 'live-workspace' : 'workspace';
+        const view = ['live','output','live-output','live-overview','fishing','live-fishing',...gameViews.live,...gameViews.rehearsal].includes(requested) ? requested : mode === 'live' ? 'live-workspace' : 'workspace';
         response.writeHead(200, {...secureHeaders, 'Content-Type': 'text/event-stream; charset=utf-8'});
         response.on('close', () => streams.delete(response));
         streams.set(response, view);
@@ -449,7 +539,7 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
       errorResponse(response,error);
     }
   });
-  server.on('close', () => clearInterval(heartbeat));
+  server.on('close', () => { clearInterval(heartbeat); clearInterval(fishingClock); });
   const webhookReceiver = webhookUrl ? createServer({requestTimeout:10000,headersTimeout:5000}, async (request,response) => {
     if (request.url !== '/kick/chat' || request.method !== 'POST') {
       response.writeHead(404).end();
@@ -468,6 +558,7 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
     get pad() { return pad; },
     async close() {
       obs.close();
+      await Promise.all(Object.values(panels).map(panel=>panel.close()));
       await live.close();
       await pad?.close();
       await mediaAccess.close();
