@@ -68,9 +68,9 @@ function commands(v) {
   if(v.phase==='ended'||v.phase==='paused') return '';
   if(v.id==='rift'){
     if(v.animating)return '';
-    const orders=['!join','!push top','!cut mid','!guard bot','!siege','!hunt','!ward','!temper'];
+    const orders=['!join','!push top','!cut mid','!guard bot','!siege','!hunt','!gank mid','!claim','!ward','!temper'];
     const tip=!v.turn?'!class ranger':'!score';
-    return [...orders,tip].map((cmd,i)=>`<span class="gm-pick${i>=6?' gm-alt':''}">${cmd}</span>`).join('');
+    return [...orders,tip].map((cmd,i)=>`<span class="gm-pick${i>=7?' gm-alt':''}">${cmd}</span>`).join('');
   }
   if(v.id==='dungeon'){
     if(v.animating)return '';

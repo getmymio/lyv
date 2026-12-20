@@ -4,6 +4,7 @@ import {createGameRoom} from '../src/games/room.mjs';
 import {design,flat,names} from '../public/games/atlas.js';
 import {scenes} from '../public/games/production.js';
 import {broadcastScene} from '../public/games/stage.js';
+import {riftMap,pickRift,jungleRoute} from '../public/games/rift-map.js';
 
 function match(size,seed=.37){
   let now=1000;
@@ -170,6 +171,79 @@ test('a watchpost cannot amplify an unaccompanied guardian',()=>{
   const clash=resolve('!claim mid','!siege mid');
   assert.deepEqual(clash.combat.lanes[1].power,[8,9]);
   assert.equal(clash.front[1],-1);
+});
+
+test('only a gank switches home through rotation and rejoining, even from reserve',()=>{
+  const {say,read,resolve,profile,view}=match(20);
+  const seat=n=>read().people.find(m=>m.number===n);
+  const lane=n=>profile(n).personal.find(row=>row.label==='Lane').value;
+  assert.ok(profile(16).choices.some(c=>c.cmd==='!gank bot'));
+  say(16,'!gank');
+  assert.equal(view().votes,0);
+  say(16,'!gank bot');
+  say(1,'!gank mid');
+  say(2,'!push mid');
+  assert.equal(seat(1).lane,0);
+  const first=resolve();
+  assert.equal(seat(1).lane,1);
+  assert.equal(seat(2).lane,0);
+  assert.equal(lane(16),'Bot');
+  const attack=first.combat.orders.find(o=>o.number===16);
+  assert.deepEqual([attack.fromLane,attack.lane,attack.power,attack.reserve],[1,2,5,true]);
+  assert.equal(first.combat.people[0].lane,0);
+  assert.equal(seat(1).gold,2);
+  assert.equal(seat(1).mana,2);
+  const same=resolve('!gank mid','!push bot');
+  assert.equal(same.combat.orders.find(o=>o.number===1).power,3);
+  for(let i=0;i<5;i++)resolve('!guard top','!guard top');
+  assert.equal(lane(1),'Mid');
+  assert.equal(lane(16),'Bot');
+  say(1,'!game leave');say(1,'!join');
+  assert.equal(lane(21),'Mid');
+});
+
+test('crossing jungle orders can be spotted, and wards stop the jam without undoing the switch',()=>{
+  const {say,resolve,profile}=match(2);
+  for(let i=0;i<2;i++)resolve('!push bot','!guard top');
+  say(2,'!ward bot');
+  const wave=resolve('!gank bot','!guard mid');
+  const fight=wave.combat.lanes[2],o=wave.combat.orders.find(o=>o.number===1);
+  assert.deepEqual([o.spotted,o.power,o.manaLost],[true,5,1]);
+  assert.deepEqual(fight.turret,{team:1,status:'fired',target:1});
+  assert.deepEqual(fight.power,[2,0]);
+  assert.equal(wave.people[0].mana,3);
+  assert.match(profile(1).personal.find(r=>r.label==='Last wave').value,/Spotted.*Turret/);
+  say(2,'!ward bot');
+  const home=resolve('!push','!guard mid').combat.orders.find(o=>o.number===1);
+  assert.deepEqual([home.fromLane,home.lane,home.spotted,home.power],[2,2,false,6]);
+});
+
+test('an intact gate fires once, guards absorb the shot and unspotted gankers jam it',()=>{
+  const {resolve}=match(4);
+  for(let i=0;i<2;i++)resolve('!push top','!guard mid');
+  const first=resolve('!push top','!guard mid','!push top');
+  assert.deepEqual(first.combat.lanes[0].turret,{team:1,status:'fired',target:1});
+  assert.deepEqual(first.combat.lanes[0].power,[7,0]);
+  assert.equal(first.people[0].mana,3);
+  assert.equal(first.people[2].mana,2);
+  const escort=resolve('!push top','!guard mid','!guard top');
+  assert.deepEqual(escort.combat.lanes[0].turret,{team:1,status:'guarded',target:3});
+  assert.deepEqual(escort.combat.lanes[0].power,[9,0]);
+  const jam=resolve('!push top','!guard mid','!gank top');
+  assert.deepEqual(jam.combat.lanes[0].turret,{team:1,status:'jammed',target:3});
+  assert.deepEqual(jam.combat.lanes[0].power,[13,0]);
+  assert.equal(jam.towers[1][0],0);
+  const exposed=resolve('!push top','!guard mid');
+  assert.equal(exposed.combat.lanes[0].turret,null);
+  assert.equal(exposed.combat.lanes[0].core,1);
+});
+
+test('spotting is per lane, floors at one power, and excludes hunts and post bids',()=>{
+  const {say,resolve}=match(6);
+  say(2,'!ward mid');
+  const orders=resolve('!cut mid','!push top','!push mid','!push bot','!hunt mid','!claim mid').combat.orders;
+  assert.deepEqual(orders.map(o=>o.spotted),[true,false,false,false,false,false]);
+  assert.equal(orders[0].power,1);
 });
 
 test('the guardian follows the winning hunters to their chosen lane for one horn',()=>{
@@ -374,4 +448,55 @@ test('late advances hit the gate on wave 13 and hit harder on wave 17',()=>{
   assert.equal(surge.towers[1][0],0);
   assert.equal(surge.combat.lanes[0].core,0);
   assert.equal(advance().combat.lanes[0].core,2);
+});
+
+test('the four jungle trails and every objective are selectable from both cameras',()=>{
+  for(const portrait of [false,true]){
+    const viewport=portrait?{w:900,h:1600,portrait}:{w:1200,h:675,portrait};
+    const front=[2,0,-2],field=riftMap(viewport,front);
+    const pick=([x,y],from=0)=>pickRift(x/viewport.w,y/viewport.h,portrait,front,from);
+    assert.equal(field.trails.length,4);
+    for(const {team,gap,path} of field.trails){
+      const node=path[Math.floor(path.length/2)];
+      assert.deepEqual(pick(node,gap),{kind:'jungle',team,lane:gap+1});
+      assert.deepEqual(pick(node,gap+1),{kind:'jungle',team,lane:gap});
+    }
+    for(const team of [0,1]){
+      const route=jungleRoute(field.trails,team,0,2);
+      assert.equal(route.length,11);
+      assert.deepEqual(route,jungleRoute(field.trails,team,2,0).reverse());
+      assert.deepEqual(jungleRoute(field.trails,team,0,0),[]);
+      assert.equal(pick(field.cores[team]).kind,'core');
+      assert.equal(pick(field.wards[team]).kind,'ward');
+      assert.equal(pick(field.forges[team]).kind,'forge');
+      for(const [l,lane] of field.lanes.entries()){
+        assert.deepEqual(pick(lane.gates[team]),{kind:'gate',team,lane:l});
+        assert.deepEqual(pick(lane.post),{kind:'post',team:-1,lane:l});
+        assert.deepEqual(pick(lane.point),{kind:'lane',team:-1,lane:l});
+      }
+    }
+    assert.equal(pick(field.shrine).kind,'shrine');
+    assert.equal(pick(field.camp).kind,'camp');
+  }
+});
+
+test('the broadcast animates the actual jungle crossings and never previews private orders',()=>{
+  const {view,say,resolve}=match(20);
+  say(1,'!gank bot');
+  say(2,'!guard mid');
+  const before=view();
+  resolve();
+  for(const portrait of [false,true]){
+    const render=snapshot=>design(scenes.rift,broadcastScene(snapshot,portrait));
+    const hidden=render(before);
+    assert.deepEqual(hidden.encounter.selected,[]);
+    assert.ok(hidden.units.every(m=>!m.motion.order));
+    const live=render({...view(),animating:true});
+    for(const [number,team,to] of [[1,0,2],[2,1,1]]){
+      const item=live.units.find(m=>m.n===number);
+      assert.deepEqual(item.motion.route,jungleRoute(live.encounter.trails,team,0,to));
+      assert.deepEqual(item.motion.target,live.encounter.lanes[to].point);
+    }
+    assert.doesNotMatch(flat(live),/NaN|Infinity|undefined/);
+  }
 });

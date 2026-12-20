@@ -1,5 +1,7 @@
 import * as T from '../vendor/three/three.core.min.js';
-import {sin,cos,pitch,textureFile} from './atlas.js';
+import {carveRift,riftPitch} from './rift-map.js';
+import {coverTrails} from './rift-terrain.js';
+import {sin,pitch as defaultPitch,textureFile} from './atlas.js';
 import {warModel} from './campaign-models.js';
 import {sculpt,figure} from './sculpt.js';
 
@@ -109,6 +111,7 @@ async function floorMap(id,plan){
    const seam=c.createLinearGradient(0,horizon-20,0,horizon+42);
    seam.addColorStop(0,'#13193400');seam.addColorStop(.34,'#14223d7a');seam.addColorStop(1,'#1a322400');c.fillStyle=seam;c.fillRect(0,horizon-20,w,63);
  }
+ if(id==='rift')coverTrails(c,plan);
  const edge=c.createRadialGradient(w*.48,h*.43,48,w*.48,h*.43,Math.hypot(w,h)*.58);
  edge.addColorStop(0,'#ffe29e12');edge.addColorStop(.55,'#00000000');edge.addColorStop(1,'#031021a3');
  c.fillStyle=edge;c.fillRect(0,0,w,h);return texture(c);
@@ -134,10 +137,11 @@ async function engine(){
 }
 const up=new T.Vector3(0,1,0),white=0xffffff;
 const clamp=(v,low,high)=>Math.max(low,Math.min(v,high));
-export async function createWorld(id,lost){
+export async function createWorld(id,lost,labels){
  const renderer=await engine();
  if(!renderer)return null;
  const gpu=renderer.backend?.device,canvas=renderer.domElement;
+ const pitch=id==='rift'?riftPitch:defaultPitch,sin=Math.sin(pitch),cos=Math.cos(pitch);
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,6000);
  camera.position.set(0,sin*3200,cos*3200);camera.lookAt(0,0,0);
  const warm=['train','tavern','party','farm','orchard','food','estate','temple','dungeon'].includes(id);
@@ -163,8 +167,8 @@ export async function createWorld(id,lost){
  const vault=id==='dungeon'?(await import('./dungeon-stage.js')).dungeonStage(scene,
    ...await Promise.all([resource('dungeon-party'),resource('dungeon-vault')]),disk,shadow):null;
  const rift=id==='rift'?(await import('./rift-stage.js')).riftStage(scene,
-   ...await Promise.all([resource('rift-legion.webp'),resource('rift-sites.webp')]),disk,shadow):null;
- const floor=new T.Mesh(new T.PlaneGeometry(),new T.MeshStandardMaterial({roughness:.89,metalness:.01}));
+   ...await Promise.all([resource('rift-legion.webp'),resource('rift-sites.webp')]),disk,shadow,labels):null;
+ const floor=new T.Mesh(rift?new T.PlaneGeometry(1,1,144,144):new T.PlaneGeometry(),new T.MeshStandardMaterial({roughness:.89,metalness:.01}));
  floor.rotation.x=-Math.PI/2;floor.position.y=-.7;floor.receiveShadow=true;scene.add(floor);
  const geo={box:new T.BoxGeometry(),ball:new T.SphereGeometry(1,10,7),gem:new T.DodecahedronGeometry(1),plane:new T.PlaneGeometry(),jewel:new T.OctahedronGeometry(1)};
  const batches=new Map(),tmp=new T.Object3D(),ink=new T.Color(),v=new T.Vector3(),colors=new Map();
@@ -345,7 +349,7 @@ export async function createWorld(id,lost){
    const key=[w,h,next.tile,next.tint,next.sky,next.horizon,JSON.stringify(next.backdrop)].join('|');
    if(mapKey!==key){
     mapKey=key;Object.assign(camera,{top:h/2,bottom:-h/2,left:-w/2,right:w/2});camera.updateProjectionMatrix();
-    floor.scale.set(w+2,h/sin+2,1);
+    if(rift)carveRift(floor.geometry,next);else floor.scale.set(w+2,h/sin+2,1);
     floorMap(id,next).then(tex=>{
       if(dead||mapKey!==key){tex.dispose();return;}
       floor.material.map?.dispose();floor.material.map=tex;floor.material.needsUpdate=true;ready=true;

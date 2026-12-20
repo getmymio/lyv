@@ -1,5 +1,6 @@
 import * as T from '../vendor/three/three.core.min.js';
-import {pitch,sin} from './atlas.js';
+import {riftPitch as pitch} from './rift-map.js';
+const sin=Math.sin(pitch);
 import {sculpt} from './dungeon-heroes.js';
 import {rigLibrary} from './dungeon-rig.js';
 import {frames} from './rift.js';
@@ -46,7 +47,7 @@ function skeleton(key){
  };
 }
 
-export function riftStage(scene,image,sites,disk,shade){
+export function riftStage(scene,image,sites,disk,shade,labels){
  if(!image||!sites)throw Error('Rift artwork unavailable');
  const atlas=new T.Texture(image);
  atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4;atlas.needsUpdate=true;
@@ -67,7 +68,7 @@ export function riftStage(scene,image,sites,disk,shade){
    mesh.frustumCulled=false;mesh.renderOrder=12;mesh.count=0;scene.add(mesh);
    return mesh;
  };
- const glows=group(flat,sprite,192),particles=group(spark,flare,256),circles=group(ring,flare,40);
+ const glows=group(flat,sprite,320),particles=group(spark,flare,640),circles=group(ring,flare,40);
  const layers=[glows,particles,circles],dummy=new T.Object3D(),color=new T.Color();
  const items=new Map();
  let w,h,start=-Infinity,round=-1,frame;
@@ -79,11 +80,26 @@ export function riftStage(scene,image,sites,disk,shade){
    dummy.scale.setScalar(r);
    dummy.updateMatrix();layer.setMatrixAt(i,dummy.matrix);layer.setColorAt(i,color.set(c));layer.count++;
  }
+ // Travel by arc length so short steps and long segments share one speed.
+ function walkPath(path,fraction){
+   const lengths=[];
+   let length=0;
+   for(let i=1;i<path.length;i++){
+     length+=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);
+     lengths.push(length);
+   }
+   const d=fraction*length;
+   const j=lengths.findIndex(b=>b>=d);
+   if(j<0)return path.at(-1);
+   const a=lengths[j-1]||0,r=(d-a)/Math.max(.001,lengths[j]-a);
+   return path[j].map((x,i)=>x+(path[j+1][i]-x)*r);
+ }
  function update(plan,clock){
    const resized=w!==plan.w||h!==plan.h;
    w=plan.w;h=plan.h;frame=plan.encounter;
    if(frame.round!==round){round=frame.round;start=frame.battle?clock:-Infinity}
    const stale=new Set(items.keys());
+   const arrivals=[0,0,0,0,0,0];
    function place(id,type,x,y,height,ctx){
      let obj=items.get(id);
      if(obj&&obj.type!==type){obj.remove();obj=null}
@@ -99,6 +115,19 @@ export function riftStage(scene,image,sites,disk,shade){
        // own line instead of travelling through a different lane's gate.
        obj.from=!resized&&obj.ctx?.lane===ctx.lane?[obj.x,obj.y]:null;
        obj.born=clock;
+     }
+     if(ctx.route?.length){
+       const [u,v]=ctx.target;
+       // Arrivals fan out beside the deployed line, in stable seat order.
+       const q=arrivals[ctx.order.team*3+ctx.order.lane]++;
+       const end=frame.lanes[ctx.order.lane].gates[ctx.order.team];
+       const f=.16+.145*(q%3);
+       const side=(q<3?1:-1)*height*.35;
+       const offset=[h>w?side:0,h>w?0:side];
+       const foot=[u+(end[0]-u)*f+offset[0],v+(end[1]-v)*f+height*.16+offset[1]];
+       ctx.trip=[[x,y],...ctx.route,foot];
+       ctx.stagger=q*.056;
+       ctx.tag=labels?.querySelector('[data-player="'+ctx.order.number+'"]');
      }
      Object.assign(obj,{x,y,height,ctx});
      stale.delete(id);
@@ -125,13 +154,52 @@ export function riftStage(scene,image,sites,disk,shade){
  }
  function render(clock,frozen){
    for(const mesh of layers)mesh.count=0;
-   const battle=frame.battle,time=battle&&!frozen?clock-start:Infinity;
+   const battle=frame.battle,elapsed=battle&&!frozen?clock-start:Infinity;
+   const time=elapsed-1.01,scale=h>w?4/3:1;
+   const targetBySeat=new Map();
+   if(frame.target){
+     const [x,y]=frame.target;
+     effect(circles,x,y,4,scale*(31+4*Math.sin(clock*4)),0xffe9a1);
+   }
+   for(const [l,lane] of frame.lanes.entries()){
+     const [x,y]=lane.post,post=frame.posts[l],c=tones[post?.team]??gold;
+     const rise=(43+2.5*Math.sin(2.6*clock+l))*scale;
+     effect(particles,x,y,rise,scale*9,c,.25*clock);
+     effect(glows,x,y,rise,scale*44,c);
+     const hit=battle?.lanes[l];
+     if(hit?.postBonus)bolt(lane.post,lane.point,(time-.16)/.63,c,4,15);
+     if(hit?.claim?.some(Boolean)){
+       const pulse=peak(time,.75,.9,1.33);
+       if(pulse)effect(circles,x,y,3,scale*(40-18*pulse),gold);
+     }
+   }
+   const selected=frame.selected;
+   if(selected?.length){
+     for(let j=0;j<6;j++){
+       const [x,y]=walkPath(selected,(.52*clock+j/6)%1);
+       effect(particles,x,y,6,3.1,gold,clock);
+       effect(glows,x,y,6,23,gold);
+     }
+   }
    for(const [id,obj] of items){
      const {ctx,mesh,shadow,height:k,phase}=obj;
      const {order,team,lane,wards,core}=ctx;
      const tint=tones[team]??gold;
-     const progress=frozen?1:ease(clock-obj.born,0,.57),walk=(1-progress)*Number(!!obj.from);
+     const progress=frozen?1:ease(clock-obj.born,0,.57);
+     let walk=(1-progress)*Number(!!obj.from);
      let x=obj.x+(obj.from?obj.from[0]-obj.x:0)*walk,y=obj.y+(obj.from?obj.from[1]-obj.y:0)*walk;
+     if(ctx.trip&&battle&&!frozen){
+       const t=ease(elapsed,.035+ctx.stagger,1.12+ctx.stagger*.33);
+       [x,y]=walkPath(ctx.trip,t);
+       walk=t>.01&&t<.99?1:0;
+       for(let j=1;j<=6&&t>0&&elapsed<1.28;j++){
+         const [u,v]=walkPath(ctx.trip,Math.max(0,t-.019*j));
+         effect(glows,u,v,7,scale*(18-2*j),order.spotted?0xffaa43:tint);
+       }
+       effect(circles,x,y,3,k*.42,tint);
+       if(order.spotted&&t>.34&&t<.96)effect(circles,x,y,1,scale*19,0xffb032);
+     }
+     if(order)targetBySeat.set(order.number,[x,y-k*.18]);
      const guard=order?.action==='guard';
      const strike=order&&!guard?peak(time,.12,.43,.84):id==='guardian'&&team>=0?peak(time,.23,.49,.84):0;
      const block=guard?peak(time,.1,.36,1.17):0;
@@ -141,9 +209,13 @@ export function riftStage(scene,image,sites,disk,shade){
        if(guard){
          if(block)effect(circles,x,y,3,k*.56*block,0x6bffda);
        }else{
-         bolt([x,y],ctx.target,(time-.29)/.54,order.action==='hunt'?gold:tint,order.action==='siege'?7:3.8,
+         bolt([x,y],ctx.target,(time-.29)/.54,['claim','hunt'].includes(order.action)?gold:tint,order.action==='siege'?7:3.8,
            order.lane!==lane?Math.sin(phase)*46:0);
        }
+     }
+     if(ctx.tag){
+       if(frozen)ctx.tag.removeAttribute('transform');
+       else ctx.tag.setAttribute('transform','translate('+(x-obj.x)+' '+(y-obj.y)+')');
      }
      if(ctx.used){
        for(let j=0;j<4;j++){
@@ -175,10 +247,32 @@ export function riftStage(scene,image,sites,disk,shade){
      mesh.visible=shadow.visible=!ctx.dead;
      shadow.position.set(x-w/2,.65,(y-h/2)/sin);shadow.scale.set(k*1.26,k*.62,1);
      obj.pose?.(clock,{strike,walk,block,phase});
+     // WebGPU may share one node-frame id across multiple explicit renders.
+     // Keep animated skin matrices in step with the renderer's own clock.
+     if(mesh.isSkinnedMesh){
+       mesh.updateMatrixWorld(true);
+       mesh.skeleton.update();
+     }
    }
    if(battle){
      if(battle.guardian>=0)bolt(frame.shrine,frame.lanes[battle.dragon].point,(time-.24)/.56,gold,8);
      battle.lanes.forEach((lane,i)=>{
+       const shot=lane.turret;
+       if(shot){
+         const gate=frame.lanes[i].gates[shot.team],victim=targetBySeat.get(shot.target)??frame.lanes[i].point;
+         const aimed=[gate[0],gate[1]-24*scale];
+         if(shot.status==='jammed'){
+           bolt(victim,aimed,time/.46,0x7fffc7,5,-12);
+           if(time>.42&&time<1.35)effect(circles,...gate,4,36*scale,0x7fffc7);
+         }else{
+           const heat=peak(time,-.18,.16,.42);
+           if(heat)effect(glows,...aimed,8,heat*105,0xff9d37);
+           bolt(aimed,victim,(time-.16)/.48,0xff8029,8);
+           const shield=shot.status==='guarded';
+           const hit=peak(time,.52,.68,.98);
+           if(hit)effect(circles,...victim,4,(28+(1-hit)*18)*scale,shield?0x76ffdc:0xff9035);
+         }
+       }
        if(lane.winner<0)return;
        const enemy=1-lane.winner,origin=frame.lanes[i].point;
        const target=lane.core?frame.cores[enemy]:frame.lanes[i].gates[enemy];

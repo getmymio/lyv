@@ -37,7 +37,7 @@ export function createScene(root) {
    try{
      const {createWorld}=await import('./world3d.js');
      if(dead)return;
-     const gpu=await createWorld(id,fallback);
+     const gpu=await createWorld(id,fallback,labels);
      if(dead||stopped){gpu?.destroy();return}
      if(!gpu)return fallback();
      driver=gpu;

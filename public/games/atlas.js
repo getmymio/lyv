@@ -50,7 +50,7 @@ export function names(plan){
    const badge=motion?.badge||0,size=soldier?(portrait?18:14):badge?Math.min(usualSize,Math.abs(badge)*.68):usualSize;
    const active=n===focus,txt=active&&!badge&&!soldier&&p?.label?String(n)+' '+Array.from(p.label).slice(0,8).join(''):String(n);
    const b=Math.max(size*1.72,txt.length*size*.57+size),d=size*1.55;
-   const y0=y-z*cos,base=soldier?y0-(badge?k*.5:k+size*.77):badge?y0-heroHeight*k*.5:y0-(kit.startsWith('dungeon:')?heroHeight*k+12:28*k+6);
+   const y0=y-z*cos,base=soldier&&motion?.below?y0+size*1.42:soldier?y0-(badge?k*.5:k+size*.77):badge?y0-heroHeight*k*.5:y0-(kit.startsWith('dungeon:')?heroHeight*k+12:28*k+6);
    let px,py,drift=false;
    for(let j=0;j<49;j++){
      const a=j*2.39996,r=j===0?0:12*Math.sqrt(j);
@@ -59,8 +59,8 @@ export function names(plan){
      if(!intersects(px,py,b,d)){drift=j>0;break;}
    }
    used.push({x:px,y:py,b,d});
-   if(drift)items.unshift(`<path d="M${x} ${y0-(soldier?.55:11)*k}L${px} ${py}" fill="none" stroke="${c}" stroke-opacity=".84" stroke-width="1.35"/>`);
-   if(p?.ready)items.push(`<circle cx="${px+b/2-2}" cy="${py-d/2+1}" r="4" fill="#85ffc5" stroke="#092320" stroke-width="1.5"/>`);
+   if(drift&&!(soldier&&motion?.route?.length))items.unshift(`<path d="M${x} ${y0-(soldier?.55:11)*k}L${px} ${py}" fill="none" stroke="${c}" stroke-opacity=".84" stroke-width="1.35"/>`);
+   if(p?.ready&&!plan.encounter?.battle)items.push(`<circle cx="${px+b/2-2}" cy="${py-d/2+1}" r="4" fill="#85ffc5" stroke="#092320" stroke-width="1.5"/>`);
    items.push(`<g data-player="${n}"><title>${html(p?.label||txt)}</title>${plate(px,py,txt,active?'#ffe079':c,size,true)}</g>`);
  }
  return items.join('');

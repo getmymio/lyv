@@ -1,7 +1,7 @@
 // Classic Rift is a simultaneous duel. Seats deploy in groups of five, but a
 // command can send power to any lane. Only resolved orders enter the scene.
 const teams=['Ruby','Azure'],roles=['Lancer','Ranger','Artificer'],lanes=['Top','Mid','Bot'];
-const commands=['push','cut','guard','siege','hunt','claim'];
+const commands=['push','cut','guard','siege','hunt','claim','gank'];
 const fieldActions=['!ward','!temper'];
 const limit=20,gateHP=3,heartHP=10,spirit=8;
 const postPower=4;
@@ -15,7 +15,7 @@ const moves=[
   action('guard','Defend your half'),action('siege','+1 damage · 2 mana'),action('hunt','Call guardian · +2 mana'),
   action('claim','Watchpost · +4 for two waves')
 ];
-const fields=[action('ward','Blunt one siege'),action('temper','Raise rank · 3 gold')];
+const fields=[action('ward','Spot jungle orders · blunt one siege'),action('temper','Raise rank · 3 gold')];
 const builds=classes.map((c,i)=>action('class '+c,['+2 push','+1 cut · +2 hunt','+2 siege · +1 guard'][i]));
 const zeros=()=>[0,0,0];
 const grid=()=>[zeros(),zeros()];
@@ -29,7 +29,7 @@ export const weight=(n,active)=>active?n:Math.max(1,Math.round(n*.65));
 
 export function basePower(kind,action,level=1){
   const n={push:4+2*Number(kind===0),cut:2+Number(kind===1),guard:3+Number(kind===2),
-    siege:7+2*Number(kind===2),hunt:4+2*Number(kind===1),claim:4};
+    siege:7+2*Number(kind===2),hunt:4+2*Number(kind===1),claim:4,gank:7};
   return n[action]+level-1;
 }
 
@@ -40,7 +40,7 @@ function deploy(s){
   for(let i=0;i<Math.min(s.members.length,15);i++){
     const m=s.members[(s.cursor+i)%s.members.length];
     const lane=i<12?Math.floor(i/2)%3:i-12;
-    m.lane=(lane+Math.floor(s.round/3))%3;
+    m.lane=m.home??(lane+Math.floor(s.round/3))%3;
     m.active=true;
   }
 }
@@ -82,15 +82,19 @@ function forecast(s){
   const defend=danger<0&&(danger===-2||beat%3!==0);
   const lane=s.members.length>1?s.members.findLast(m=>m.team!==team).lane:
     defend?position.indexOf(danger):target>0?position.indexOf(target):(s.seed+Math.floor(s.round/3))%3;
-  const action=defend&&beat%2===0?'guard':bot.mana>=2&&(target===2||beat%2===1)?'siege':
+  const fromLane=bot.home??s.seed%3;
+  const ambush=s.members.length===1&&s.round>=4&&fromLane!==lane&&beat===3;
+  const action=ambush?'gank':defend&&beat%2===0?'guard':bot.mana>=2&&(target===2||beat%2===1)?'siege':
     !defend&&beat===4?'hunt':beat%3===1?'cut':'push';
   // A helper matches the lobby's average rank at the start of the wave.
   // Only the solo opponent buys ranks independently.
   const level=s.members.length===1?bot.level:
     Math.round(sum(s.members.map(m=>m.level-Number(m.job===1)))/s.members.length);
-  return {team,lane,action,kind:bot.kind,level,mana:bot.mana};
+  return {team,lane,fromLane,action,kind:bot.kind,level,mana:bot.mana};
 }
-const parseOrder=text=>/^!(push|cut|guard|siege|hunt|claim)(?: (top|mid|bot))?$/.exec(text);
+const parseOrder=text=>/^!(push|cut|guard|siege|hunt|claim|gank(?= ))(?: (top|mid|bot))?$/.exec(text);
+const battle=verb=>verb!=='hunt'&&verb!=='claim';
+const spot=(power,spotted)=>Math.max(1,power-(spotted?2:0));
 const validTool=text=>/^!(ward(?: (?:top|mid|bot))?|temper|class (?:lancer|ranger|artificer))$/.test(text);
 function field(s,text,{player}){
   if(s.finished||!validTool(text))return {error:'Choose an available field action.'};
@@ -116,17 +120,21 @@ function choices(s,player){
   const m=get(s,player);
   if(!m||s.finished)return [];
   const available=[];
-  for(const [index,move] of moves.entries()){
+  const hostile=wards(s)[1-m.team];
+  for(const [index,move] of [...moves,action('gank','Switch lane and jam turret')].entries()){
     const verb=commands[index],fallback=verb==='siege'&&m.mana<2;
     const power=basePower(m.kind,fallback?'push':verb,m.level);
     const info=fallback?'Push instead · need 2 mana':move.label;
     const label=l=>{
       const defend=verb==='guard'&&s.front[l]*side(m.team)<0;
-      const n=weight(power+(defend?5:0),m.active);
-      const counter=verb==='cut'?' / '+weight(power+6,m.active):'';
-      return n+counter+' · '+info;
+      const spotted=l!==m.lane&&battle(verb)&&hostile[l]>0;
+      const staying=verb==='gank'&&l===m.lane;
+      const n=spot(weight(power+(defend?5:0)-(staying?4:0),m.active),spotted);
+      const counter=verb==='cut'?' / '+spot(weight(power+6,m.active),spotted):'';
+      const detail=staying?'Already here · no jam':spotted&&verb==='gank'?'Switch lane · no jam':info;
+      return n+counter+' · '+(spotted?'Spotted · ':'')+detail;
     };
-    available.push({...move,label:lanes[m.lane]+' · '+label(m.lane)});
+    if(verb!=='gank')available.push({...move,label:lanes[m.lane]+' · '+label(m.lane)});
     for(const [l,lane] of paths.entries())available.push(action(verb+' '+lane,label(l)));
   }
   if(m.job<0){
@@ -142,16 +150,17 @@ function stats(s,player){
   return {personal:{
     Crest:teams[m.team],Assignment:m.active?'Deployed':'Reserve · 65% power',Lane:lanes[m.lane],
     Mana:m.mana,Gold:m.gold,Rank:m.level,Specialty:builds[m.kind].label,
-    'Field action':fields,'Last wave':m.last
+    'Home lane':m.home==null?'Rotating':lanes[m.home],'Field action':fields,'Last wave':m.last
   },shared:{
     Wave:wave(s),Hearts:'Ruby '+s.core[0]+' · Azure '+s.core[1],
     ...Object.fromEntries(lanes.map((name,l)=>[name,'Ruby '+s.towers[0][l]+' · '+frontLabel(s.front[l])+' · Azure '+s.towers[1][l]])),
     Watchposts:s.posts.map(({team,turns},l)=>lanes[l]+' '+(team<0?'neutral':teams[team]+' ×'+turns)).join(' · '),
+    Turrets:lanes.filter((_,l)=>Math.abs(s.front[l])===2&&s.towers[Number(s.front[l]>0)][l]).join(' · ')||'None in range',
     Guardian:support(s),Opponent:bot?teams[bot.team]+' · '+bot.action+' '+lanes[bot.lane]:null
   }};
 }
-const hint='Add top, mid or bot to aim. !cut counters pushes. !guard repels at home. !siege needs 2 mana or pushes instead. !hunt wins +8 next wave. !claim wins a watchpost for +4 over each of the next two waves. Tied claims clear it. One !ward or !temper per wave. Reserves act at 65%.';
-const help='!join · !class lancer / ranger / artificer. !push gains mana, !cut counters a push, !guard repels at home, !siege spends 2 mana for +1 damage. !hunt calls +8 next wave. !claim wins a watchpost for +4 each of the next two waves. Add top, mid or bot to aim. Also !ward mid to blunt a siege or !temper for 3 gold. Break the gate then the heart. Reserves act at 65%.';
+const hint='Add top, mid or bot to aim. !gank mid switches lanes and jams a turret. !ward spots arrivals for −2 power and prevents the jam. !guard absorbs turret fire. !cut counters pushes. !siege needs 2 mana. !hunt wins +8 next wave. !claim adds +4 for two waves. One !ward or !temper per wave.';
+const help='!join · !class lancer / ranger / artificer. Aim top, mid or bot. !push gains mana, !cut counters pushes, !siege costs 2 mana. !gank mid switches lanes and jams a turret. !guard absorbs fire. !ward mid spots arrivals (−2, no jam) or !temper for 3 gold. !hunt +8 next wave. !claim +4 for two waves. Break the gate then the heart. Reserves act at 65%.';
 function view(s){
   const people=deployed(s),cpu=forecast(s);
   const scene={id:'rift',round:s.round,limit:s.limit,people,active:people.map(m=>m.number),
@@ -175,10 +184,10 @@ function gather(s,requests){
     const m=get(s,player);
     const [,verb,target]=parseOrder(cmd);
     const action=verb==='siege'&&m.mana<2?'push':verb;
-    orders.push({number:m.number,team:m.team,lane:target?paths.indexOf(target):m.lane,
+    orders.push({number:m.number,team:m.team,fromLane:m.lane,lane:target?paths.indexOf(target):m.lane,
       action,reserve:!m.active,fallback:verb!==action});
   }
-  if(bot)orders.push({number:0,team:bot.team,lane:bot.lane,action:bot.action,level:bot.level,reserve:false,fallback:false});
+  if(bot)orders.push({number:0,team:bot.team,fromLane:bot.fromLane,lane:bot.lane,action:bot.action,level:bot.level,reserve:false,fallback:false});
   return orders;
 }
 // Claims are resolved separately from bridge orders. A capture affects
@@ -187,7 +196,29 @@ function nextPost(current,[ruby,azure]){
   if(ruby===0&&azure===0)return current.turns>1?{team:current.team,turns:current.turns-1}:neutralPost();
   return ruby===azure?neutralPost():{team:Number(azure>ruby),turns:2};
 }
-function advance(s,lane,wave){
+// Fire against a wave already at the gate. Choose by power then seat
+// number, so a different chat delivery order never changes who gets hit.
+function turretAt(s,lane,wave,power,units){
+  const team=Number(s.front[lane]>0),enemy=1-team;
+  if(Math.abs(s.front[lane])!==2||!wave.towers[team][lane])return null;
+  const attackers=wave.orders.filter(o=>o.team===enemy&&o.lane===lane&&battle(o.action))
+    .sort((a,b)=>b.power-a.power||a.number-b.number);
+  if(!attackers.some(o=>o.action!=='guard'))return null;
+  const jammer=attackers.find(o=>o.action==='gank'&&o.fromLane!==lane&&!o.spotted);
+  if(jammer)return {team,status:'jammed',target:jammer.number};
+  const guard=attackers.find(o=>o.action==='guard');
+  if(guard)return {team,status:'guarded',target:guard.number};
+  power[enemy]=Math.max(0,power[enemy]-3);
+  // Only interrupt mana gained this wave, never charge a siege twice.
+  const shot=attackers.find(o=>o.earnedMana>0)??attackers[0];
+  if(shot.earnedMana>0){
+    const m=shot.number?units.get(shot.number):s.bots[enemy];
+    m.mana--;shot.earnedMana--;
+    shot.manaLost=1;
+  }
+  return {team,status:'fired',target:shot.number};
+}
+function advance(s,lane,wave,units){
   const from=s.front[lane],power=[0,0],sieges=[0,0],offence=[false,false];
   const blocked=[0,0],claim=[0,0],post=wave.posts[lane];
   for(const o of wave.orders){
@@ -210,10 +241,11 @@ function advance(s,lane,wave){
   }
   for(const team of [0,1]){
     blocked[team]=Math.min(wave.wards[1-team][lane],sieges[team]);
-    power[team]-=3*blocked[team];
+    power[team]=Math.max(0,power[team]-3*blocked[team]);
   }
+  const turret=turretAt(s,lane,wave,power,units);
   const winner=power[0]===power[1]?-1:Number(power[0]<power[1]);
-  const fight={from,to:from,power,winner,blocked,gate:0,core:0,claim,postBonus};
+  const fight={from,to:from,power,winner,blocked,gate:0,core:0,claim,postBonus,turret};
   if(winner<0||postBonus&&winner===post.team&&!garrison)return fight;
   const direction=side(winner),enemy=1-winner;
   if(from*direction>=0&&!offence[winner])return fight;
@@ -269,7 +301,12 @@ function report(s,o,fight){
   }
   const result=fight.winner===-1?'Tied':fight.winner!==o.team?'Repelled':
     fight.gate?'Gate −'+fight.gate:fight.core?'Heart −'+fight.core:fight.to===fight.from?'Held':'Advanced';
-  return lanes[o.lane]+' · '+(o.fallback?'Push (low mana)':o.action)+' '+o.power+' · '+result;
+  const route=(o.fromLane!==o.lane?lanes[o.fromLane]+' → ':'')+lanes[o.lane];
+  const verb=o.fallback?'Push (low mana)':o.action==='gank'?'Gank':o.action;
+  const shot=fight.turret;
+  const defense=shot?.target===o.number?({jammed:'Turret jammed',guarded:'Shot absorbed',
+    fired:'Turret −3'+(o.manaLost?' · −1 mana':'')})[shot.status]:'';
+  return [route,verb+' '+o.power,o.spotted?'Spotted':'',defense,result].filter(Boolean).join(' · ');
 }
 function resolve(s,cmd,ctx={}){
   if(s.finished)return {error:'This match has ended.'};
@@ -287,14 +324,18 @@ function resolve(s,cmd,ctx={}){
     const m=o.number?units.get(o.number):s.bots[team];
     const intercept=action==='cut'&&pushes[1-team][lane]>0;
     const defend=action==='guard'&&s.front[lane]*side(team)<0;
-    const power=basePower(m.kind,action,o.level??m.level)+(intercept?6:0)+(defend?5:0);
-    o.power=weight(power,!o.reserve);
-    m.mana=Math.min(5,m.mana+(action==='siege'?-2:action==='hunt'?2:1));
+    const crossing=lane!==o.fromLane;
+    o.spotted=crossing&&battle(action)&&wave.wards[1-team][lane]>0;
+    const power=basePower(m.kind,action,o.level??m.level)+(intercept?6:0)+(defend?5:0)-(action==='gank'&&!crossing?4:0);
+    o.power=spot(weight(power,!o.reserve),o.spotted);
+    if(action==='gank'&&crossing)m.lane=m.home=lane;
+    o.earnedMana=action==='siege'?0:Math.min(5-m.mana,action==='hunt'?2:1);
+    m.mana+=action==='siege'?-2:o.earnedMana;
     m.gold+=action==='cut'||action==='hunt'?2:1;
     m.acted=true;
     if(!o.number&&s.members.length===1&&m.level<4&&m.gold>=3){m.gold-=3;m.level++;}
   }
-  wave.lanes=lanes.map((_,l)=>advance(s,l,wave));
+  wave.lanes=lanes.map((_,l)=>advance(s,l,wave,units));
   s.last=wave.lanes.map(f=>f.to-f.from||side(f.winner)*(f.gate+f.core)||0);
   hunt(s,wave);
   const awards=[];
@@ -317,15 +358,16 @@ function resolve(s,cmd,ctx={}){
     deploy(s);
   }
   const result=wave.lanes.map((f,l)=>{
-    if(!s.last[l])return '';
+    const turret=f.turret?'turret '+f.turret.status:'';
+    if(!s.last[l])return turret?lanes[l]+' '+turret:'';
     const effect=f.gate?' gate −'+f.gate:f.core?' heart −'+f.core:' advances';
-    return teams[f.winner]+' '+lanes[l]+effect;
+    return teams[f.winner]+' '+lanes[l]+effect+(turret?' · '+turret:'');
   }).filter(Boolean);
   if(s.guardian>=0)result.push(support(s));
   for(const [l,f] of wave.lanes.entries())if(sum(f.claim)){
     result.push(lanes[l]+' post · '+(teams[s.posts[l].team]??'Neutral'));
   }
-  return {points:sum(awards.map(a=>a.points)),awards,delay:1.6,
+  return {points:sum(awards.map(a=>a.points)),awards,delay:2.7,
     note:result.join(' · ')||'The lines hold',...ending};
 }
 
