@@ -15,4 +15,14 @@ Open [Games](http://127.0.0.1:8780/#games) for six chat games: Endless Dungeon, 
 
 For the separate fishing lake, open **Fishing** and start a round. Use `!fish` to cast, `!chair` to sit and `!bucket` to check your score. **Copy OBS link** gives you the lake as a separate browser source.
 
-[MIT license](LICENSE)
+## Launchpad on a phone or tablet
+
+Open **Launchpad** in Live or Rehearsal and enable **Phone and tablet Launchpad** on your local network address. Generate a one-time link or code. On a phone or tablet connected to the same local network, open the address Lyv shows and tap **Pair device**. Generate a fresh code for each device. Paired buttons control the mode that enabled device access.
+
+## Trivioza
+
+Open **Quiz → Open Trivioza** for Prize Ladder, Clue Board, Survey Board, Missing Words, Low Score, Price Check and Emoji Decode. Choose your format and language, then start a show. Use **Rehearsal** for test answers and **Live** with Twitch connected for real chat. The OBS link in Trivioza follows the selected mode.
+
+Trivioza uses Python 3.11 or newer and seeds its question bank locally on first use. If Python is installed outside your PATH, set `LYV_PYTHON` to the executable before starting Lyv. Price Check uses the bundled shop-price snapshots. For quiz history and settings backups, keep the `*.trivioza-*.sqlite` files alongside the workspace data while Lyv is closed.
+
+[Lyv license](LICENSE) · [Trivioza license and data credits](vendor/trivioza/ATTRIBUTION.md)

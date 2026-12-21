@@ -126,7 +126,10 @@ function runEditor(quiz, clock, field, mode) {
 export function renderQuiz({room, clock = Date.now(),mode}, field = (_form,_name,value) => value) {
   const quiz = room?.quiz ?? {title:'Quiz night',seconds:25,questions:[],teams:[],game:null,visible:false};
   const playing = Boolean(quiz.game && quiz.game.phase !== 'finished');
-  return `<div class="stack">${runEditor(quiz,clock,field,mode)}${questionBank(quiz,field,playing)}${teamsPanel(quiz,field,playing)}</div>`;
+  const trivioza = section('Trivioza','<p class="muted">Seven ready-to-play formats with their own question bank and OBS output.</p>',{
+    actions:`<a class="button" href="/live/trivioza/?mode=${mode === 'live' ? 'live' : 'rehearsal'}">Open Trivioza</a>`,
+  });
+  return `<div class="stack">${trivioza}${runEditor(quiz,clock,field,mode)}${questionBank(quiz,field,playing)}${teamsPanel(quiz,field,playing)}</div>`;
 }
 
 export function quizFormCommand(key, values) {

@@ -66,6 +66,7 @@ function stopChat(state) {
   const {active, pending} = state;
   state.active = null;
   state.pending = null;
+  state.chatReady = false;
   shutSocket(active);
   shutSocket(pending);
 }
@@ -80,6 +81,7 @@ function stop(state) {
 
 function chatHealth(state, ctx, status, message) {
   if (state.authFailed) return;
+  state.chatReady = status === 'ready' && Boolean(state.active?.accepted);
   health(state, ctx, status, message);
 }
 

@@ -125,6 +125,7 @@ export function createLiveService({providers, request = requestProvider, WebSock
         const slot = sessions.get(key);
         return {key, name:provider.label, fields:provider.fields, label:slot?.label ?? null, status:slot?.status ?? 'disconnected',
           message:slot?.message ?? '', capabilities:slot?.capabilities ?? [], destinations:slot?.destinations ?? [],
+          ...(typeof slot?.chatReady === 'boolean' ? {chatReady:slot.chatReady} : {}),
           pollSettings:provider.pollSettings, webhookUrl:key === 'kick' ? webhookUrl : ''};
       }),
       messages: [...inbox.values()].slice(-240), featured, automationOptIn, recentRules:automation.runs.slice(0, 8),
@@ -190,6 +191,7 @@ export function createLiveService({providers, request = requestProvider, WebSock
     if (closed || sessions.get(key) !== slot || slot.abort.signal.aborted || !event) return;
     if (event.type === 'health') {
       if (statuses.has(event.status)) slot.status = event.status;
+      if (typeof event.chatReady === 'boolean') slot.chatReady = event.chatReady;
       slot.message = clean(event.message, 240);
       if (Array.isArray(event.capabilities)) slot.capabilities = [...new Set(event.capabilities)].filter(value => capabilities.has(value));
       if (Array.isArray(event.destinations)) slot.destinations = event.destinations.slice(0, 100).map(row => ({

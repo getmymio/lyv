@@ -6,6 +6,36 @@ import {join} from 'node:path';
 import test from 'node:test';
 import {createLyvServer} from '../server.mjs';
 
+test('Mymio Launchpad bookmarks and the local pairing page reach the right Lyv listener', async t => {
+  const directory=await mkdtemp(join(tmpdir(),'lyv-pad-routes-'));
+  const app=createLyvServer({file:join(directory,'workspace.json'),providers:{},padAddress:'127.0.0.1',padPort:0});
+  app.server.listen(0,'127.0.0.1');
+  app.pad.server.listen(0,'127.0.0.1');
+  await Promise.all([once(app.server,'listening'),once(app.pad.server,'listening')]);
+  t.after(async()=>{await app.close();await rm(directory,{recursive:true,force:true});});
+  const host='http://127.0.0.1:'+app.server.address().port;
+  const paired='http://127.0.0.1:'+app.pad.server.address().port+'/';
+  for(const [path,target] of [
+    ['/live/launchpad/','/launchpad-popout.html?mode=live'],
+    ['/live/launchpad/board/','/?mode=live#launchpad'],
+    ['/pad.html',paired]
+  ]){
+    const response=await fetch(host+path,{redirect:'manual'});
+    assert.equal(response.status,302,path);
+    assert.equal(response.headers.get('location'),target);
+  }
+  const {actionToken}=await (await fetch(host+'/api/session')).json();
+  const pair=mode=>fetch(host+'/api/pad',{method:'POST',headers:{
+    'Content-Type':'application/json','X-Lyv-Action':actionToken,'X-Lyv-Mode':mode
+  },body:JSON.stringify({action:'pair'})});
+  assert.equal((await pair('live')).status,409);
+  assert.equal((await pair('rehearsal')).status,200);
+  const other=await (await fetch(host+'/api/pad?mode=live')).json();
+  assert.equal(other.mode,'rehearsal');
+  assert.equal(other.code,null);
+  assert.equal((await fetch(paired+'api/pad/state')).status,401);
+});
+
 test('only a successful Live Launchpad sequence clears the featured chat overlay',async t => {
   const directory = await mkdtemp(join(tmpdir(),'lyv-live-pad-'));
   let emit;

@@ -75,12 +75,13 @@ export function health(state, ctx, status, message) {
   if (state.closed || ctx.signal?.aborted) return;
   const destinations = state.destination && typeof state.live === 'boolean'
     ? [{...state.destination, status: state.live ? 'live' : 'offline'}] : [];
-  const key = JSON.stringify([status, message, destinations, state.capabilities]);
+  const key = JSON.stringify([status, message, destinations, state.capabilities, state.chatReady]);
   if (key === state.healthKey) return;
   state.healthKey = key;
   state.healthStatus = status;
   state.healthMessage = message;
   ctx.emit({type: 'health', status, message, live: state.live, destinations,
+    ...(typeof state.chatReady === 'boolean' ? {chatReady:state.chatReady} : {}),
     ...(state.capabilities ? {capabilities: state.capabilities} : {})});
 }
 

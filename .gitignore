@@ -8,6 +8,9 @@
 !/README.md
 *.html
 !/public/*.html
+!/public/trivioza/*.html
+!/vendor/trivioza/ATTRIBUTION.md
+/vendor/trivioza/__pycache__/
 node_modules/
 coverage/
 test-results/

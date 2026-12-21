@@ -63,8 +63,8 @@ export function mountPadSetup(container, {json,session,mode = 'rehearsal'}) {
     const differentMode = info.mode && info.mode !== mode;
     const invitation = new URL(info.url);
     if (info.code) invitation.hash = new URLSearchParams({pair:info.code});
-    panel.innerHTML = section('Phone and tablet Launchpad',`<p>On a device connected to your Wi-Fi, open <a href="${html(info.url)}" target="_blank" rel="noopener">${html(info.url)}</a>.</p>
-      ${differentMode ? `<p class="muted">This listener controls ${html(title(info.mode))}. Turn off device access before pairing ${html(title(mode))} controls.</p>` : ''}
+    panel.innerHTML = section('Phone and tablet Launchpad',`<p>Open <a href="${html(info.url)}" target="_blank" rel="noopener">${html(info.url)}</a> in your phone or tablet browser on the same local network as this computer.</p>
+      ${differentMode ? `<p class="muted">This listener controls ${html(title(info.mode))}. <a href="/?mode=${info.mode==='live'?'live':'rehearsal'}#launchpad">Open ${html(title(info.mode))} Launchpad</a> to pair with it. To pair with ${html(title(mode))}, turn off device access and enable it in this mode.</p>` : ''}
       ${info.code && !differentMode ? `<label>One-time pairing link<input type="text" readonly value="${html(invitation.href)}" data-pad-pair-link></label>
         <div class="actions"><button type="button" class="small" data-copy-pad>Copy pairing link</button>
         <p class="muted">Or enter code <strong>${html(info.code)}</strong> on the device. Code expires at ${html(new Date(info.expiresAt).toLocaleTimeString([],{
