@@ -1,0 +1,4 @@
+interface:
+  display_name: "Book Serif Index"
+  short_description: "Create an archival book-reader design system with serif-led…"
+  default_prompt: "Use $book-serif-index for the following task."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Model Retro Consoles"
+  short_description: "Model a display of vintage consoles, wired controllers and a…"
+  default_prompt: "Use $model-retro-consoles for the following task."

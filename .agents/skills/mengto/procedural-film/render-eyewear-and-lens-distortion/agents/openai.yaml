@@ -1,0 +1,4 @@
+interface:
+  display_name: "Render Eyewear And Lens Distortion"
+  short_description: "Build and animate first-person spectacles, refractive glass and…"
+  default_prompt: "Use $render-eyewear-and-lens-distortion for the following task."

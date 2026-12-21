@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tailwindcss"
+  short_description: "Use when designing/implementing UI with Tailwind CSS (layout,…"
+  default_prompt: "Use $tailwindcss for the following task."

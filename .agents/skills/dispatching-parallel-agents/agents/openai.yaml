@@ -1,0 +1,4 @@
+interface:
+  display_name: "Superpowers · Parallel tasks"
+  short_description: "Separate independent tasks and combine the results."
+  default_prompt: "Use $dispatching-parallel-agents to split this work into independent tasks with clear ownership."

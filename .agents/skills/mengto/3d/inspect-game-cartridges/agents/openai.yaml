@@ -1,0 +1,4 @@
+interface:
+  display_name: "Inspect Game Cartridges"
+  short_description: "Build a collectible game cartridge in Three.js that lifts from…"
+  default_prompt: "Use $inspect-game-cartridges for the following task."

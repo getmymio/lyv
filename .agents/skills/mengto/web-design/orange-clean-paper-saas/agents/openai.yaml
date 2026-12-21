@@ -1,0 +1,4 @@
+interface:
+  display_name: "Orange Clean Paper Saas"
+  short_description: "Create a clean paper-toned SaaS design system with warm…"
+  default_prompt: "Use $orange-clean-paper-saas for the following task."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Genjutsu Scene"
+  short_description: "Make a scene of Meng To himself inside any world, saying his…"
+  default_prompt: "Use $genjutsu-scene for the following task."

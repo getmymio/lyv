@@ -1,0 +1,4 @@
+interface:
+  display_name: "Superpowers · Plan implementation"
+  short_description: "Break agreed requirements into testable steps."
+  default_prompt: "Use $writing-plans to draft an implementation plan with clear acceptance checks."

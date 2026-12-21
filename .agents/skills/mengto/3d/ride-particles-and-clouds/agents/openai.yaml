@@ -1,0 +1,4 @@
+interface:
+  display_name: "Ride Particles And Clouds"
+  short_description: "Use for forward motion through pollen, seeds or rain below…"
+  default_prompt: "Use $ride-particles-and-clouds for the following task."

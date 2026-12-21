@@ -1,0 +1,4 @@
+interface:
+  display_name: "Game Physics"
+  short_description: "Tune timesteps, damping and collision stability"
+  default_prompt: "Use $physics-tuning to stop fast objects from passing through narrow walls."

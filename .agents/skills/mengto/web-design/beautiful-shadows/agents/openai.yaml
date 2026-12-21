@@ -1,0 +1,4 @@
+interface:
+  display_name: "Beautiful Shadows"
+  short_description: "Apply exact Tailwind arbitrary shadow utilities for polished,…"
+  default_prompt: "Use $beautiful-shadows for the following task."

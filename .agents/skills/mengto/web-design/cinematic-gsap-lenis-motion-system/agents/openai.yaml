@@ -1,0 +1,4 @@
+interface:
+  display_name: "Cinematic Gsap Lenis Motion System"
+  short_description: "Create premium cinematic web motion systems with GSAP,…"
+  default_prompt: "Use $cinematic-gsap-lenis-motion-system for the following task."

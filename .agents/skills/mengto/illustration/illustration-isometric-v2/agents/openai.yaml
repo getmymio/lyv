@@ -1,0 +1,4 @@
+interface:
+  display_name: "Illustration Isometric V2"
+  short_description: "Draw original isometric technical cutaways of real mechanisms…"
+  default_prompt: "Use $illustration-isometric-v2 for the following task."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Animate 3D Construction"
+  short_description: "Animate the assembly of placeable structures and upgrades in a…"
+  default_prompt: "Use $animate-3d-construction for the following task."

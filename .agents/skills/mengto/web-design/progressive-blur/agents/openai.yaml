@@ -1,0 +1,4 @@
+interface:
+  display_name: "Progressive Blur"
+  short_description: "Create a layered CSS progressive blur (top or bottom) using…"
+  default_prompt: "Use $progressive-blur for the following task."

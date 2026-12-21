@@ -1,0 +1,4 @@
+interface:
+  display_name: "Cinematic Scroll Storytelling"
+  short_description: "Create cinematic scroll-driven landing pages with Lenis smooth…"
+  default_prompt: "Use $cinematic-scroll-storytelling for the following task."

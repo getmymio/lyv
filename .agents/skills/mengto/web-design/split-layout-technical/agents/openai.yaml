@@ -1,0 +1,4 @@
+interface:
+  display_name: "Split Layout Technical"
+  short_description: "Create a technical split-screen design system with dual panels,…"
+  default_prompt: "Use $split-layout-technical for the following task."

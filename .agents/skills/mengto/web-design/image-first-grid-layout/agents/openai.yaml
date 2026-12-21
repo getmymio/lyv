@@ -1,0 +1,4 @@
+interface:
+  display_name: "Image First Grid Layout"
+  short_description: "Create an image-led grid design system with full-bleed…"
+  default_prompt: "Use $image-first-grid-layout for the following task."

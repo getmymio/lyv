@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Shaders"
+  short_description: "Write GLSL shaders and WebGPU effects with TSL"
+  default_prompt: "Use $threejs-shaders to write GLSL shaders and WebGPU effects with TSL for this project."

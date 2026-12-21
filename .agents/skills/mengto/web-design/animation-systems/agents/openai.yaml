@@ -1,0 +1,4 @@
+interface:
+  display_name: "Animation Systems"
+  short_description: "Use when designing or implementing product-grade web motion…"
+  default_prompt: "Use $animation-systems for the following task."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Superpowers · Delegate implementation"
+  short_description: "Implement and review independent parts of a plan."
+  default_prompt: "Use $subagent-driven-development to carry out the plan with separate implementation and review steps."

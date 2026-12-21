@@ -1,0 +1,4 @@
+interface:
+  display_name: "Project Surface Dot Grids"
+  short_description: "Create perspective-correct dotted scans on windows, walls and…"
+  default_prompt: "Use $project-surface-dot-grids for the following task."

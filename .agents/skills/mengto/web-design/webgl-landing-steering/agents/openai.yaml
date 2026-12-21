@@ -1,0 +1,4 @@
+interface:
+  display_name: "WebGL Landing Steering"
+  short_description: "Use when creating or refining WebGL-heavy landing pages and you…"
+  default_prompt: "Use $webgl-landing-steering for the following task."

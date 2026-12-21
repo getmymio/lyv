@@ -1,0 +1,4 @@
+interface:
+  display_name: "Rapid Game Prototypes"
+  short_description: "Test one mechanic in a small browser prototype"
+  default_prompt: "Use $prototype-fast to test a single mechanic and recommend what to keep."

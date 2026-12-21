@@ -1,0 +1,4 @@
+interface:
+  display_name: "Behavior Trees and Utility AI"
+  short_description: "Build reactive behavior trees and score NPC actions"
+  default_prompt: "Use $ai-behavior-trees-utility-ai to choose between idle and patrol with cooldowns."

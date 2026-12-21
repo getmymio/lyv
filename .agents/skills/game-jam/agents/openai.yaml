@@ -1,0 +1,4 @@
+interface:
+  display_name: "Browser Game Jams"
+  short_description: "Plan a game jam, trim scope and check browser builds"
+  default_prompt: "Use $game-jam to scope a two-day game jam and prepare a local build checklist."

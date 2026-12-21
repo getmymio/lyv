@@ -1,0 +1,4 @@
+interface:
+  display_name: "Game Shader Techniques"
+  short_description: "Build GLSL outlines, dissolve and Fresnel effects"
+  default_prompt: "Use $shader-programming to add a readable rim highlight in the current renderer."

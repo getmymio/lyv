@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mesh Gradient Dark Blue Clean"
+  short_description: "Create a futuristic, premium, clean dark-blue mesh-gradient…"
+  default_prompt: "Use $mesh-gradient-dark-blue-clean for the following task."

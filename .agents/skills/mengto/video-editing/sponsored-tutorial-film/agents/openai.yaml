@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sponsored Tutorial Film"
+  short_description: "Make a long-form sponsored YouTube tutorial (20 to 30 minutes,…"
+  default_prompt: "Use $sponsored-tutorial-film for the following task."

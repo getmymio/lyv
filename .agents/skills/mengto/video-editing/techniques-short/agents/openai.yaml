@@ -1,0 +1,7 @@
+interface:
+  display_name: "Techniques Short"
+  short_description: "Make a 9:16 \"how I made this\" short that shares the techniques…"
+  default_prompt: "Use $techniques-short for the following task."
+
+policy:
+  allow_implicit_invocation: false

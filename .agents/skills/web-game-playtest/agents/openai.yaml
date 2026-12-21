@@ -1,0 +1,5 @@
+# Adapted for local browser game projects.
+interface:
+  display_name: "Browser Game Playtest"
+  short_description: "Verify game input, visible outcomes and replay in a browser"
+  default_prompt: "Use $web-game-playtest to verify touch input and restart in an isolated local build."

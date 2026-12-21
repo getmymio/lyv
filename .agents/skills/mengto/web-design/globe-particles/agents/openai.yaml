@@ -1,0 +1,4 @@
+interface:
+  display_name: "Globe Particles"
+  short_description: "Create a globe-like 3D particle visualization with a dense…"
+  default_prompt: "Use $globe-particles for the following task."

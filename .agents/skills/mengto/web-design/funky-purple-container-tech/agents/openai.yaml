@@ -1,0 +1,4 @@
+interface:
+  display_name: "Funky Purple Container Tech"
+  short_description: "Create a dark container-led technical design system with…"
+  default_prompt: "Use $funky-purple-container-tech for the following task."

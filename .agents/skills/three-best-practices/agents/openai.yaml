@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three Best Practices"
+  short_description: "Review Three.js rendering, resource use and performance"
+  default_prompt: "Use $three-best-practices to review Three.js rendering, resource use and performance for this project."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "CSS Alpha Masking"
+  short_description: "Apply CSS alpha masking with linear-gradient for horizontal or…"
+  default_prompt: "Use $css-alpha-masking for the following task."

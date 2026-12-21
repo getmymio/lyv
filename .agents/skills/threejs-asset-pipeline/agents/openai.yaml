@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Asset Pipeline"
+  short_description: "Compress glTF geometry and textures for faster loading"
+  default_prompt: "Use $threejs-asset-pipeline to compress glTF geometry and textures for faster loading for this project."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Relight Layers In Blender"
+  short_description: "Light and animate camera-projected scene layers in Blender with…"
+  default_prompt: "Use $relight-layers-in-blender for the following task."

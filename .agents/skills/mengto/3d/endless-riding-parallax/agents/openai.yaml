@@ -1,0 +1,4 @@
+interface:
+  display_name: "Endless Riding Parallax"
+  short_description: "Use for motorcycle rides and endless runners that need nearby…"
+  default_prompt: "Use $endless-riding-parallax for the following task."

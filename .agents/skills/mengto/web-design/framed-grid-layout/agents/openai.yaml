@@ -1,0 +1,4 @@
+interface:
+  display_name: "Framed Grid Layout"
+  short_description: "Create minimal framed grid layouts with thin visible boundary…"
+  default_prompt: "Use $framed-grid-layout for the following task."

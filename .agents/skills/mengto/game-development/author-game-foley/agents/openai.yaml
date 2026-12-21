@@ -1,0 +1,4 @@
+interface:
+  display_name: "Author Game Foley"
+  short_description: "Design and integrate short, synchronized gameplay sound effects…"
+  default_prompt: "Use $author-game-foley for the following task."

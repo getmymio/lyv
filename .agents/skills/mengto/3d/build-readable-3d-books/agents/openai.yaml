@@ -1,0 +1,4 @@
+interface:
+  display_name: "Build Readable 3D Books"
+  short_description: "Build an interactive bookshelf in a 3D scene"
+  default_prompt: "Use $build-readable-3d-books for the following task."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Dark Glass Clean Layout"
+  short_description: "Create a dark glass layout system with frosted premium shells,…"
+  default_prompt: "Use $dark-glass-clean-layout for the following task."

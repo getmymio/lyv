@@ -1,0 +1,4 @@
+interface:
+  display_name: "Superpowers · Review changes"
+  short_description: "Review code for bugs, regressions and test gaps."
+  default_prompt: "Use $requesting-code-review to review the current changes and report actionable issues."

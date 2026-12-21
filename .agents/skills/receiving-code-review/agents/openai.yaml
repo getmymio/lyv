@@ -1,0 +1,4 @@
+interface:
+  display_name: "Superpowers · Assess review feedback"
+  short_description: "Check reviewer suggestions against the actual code."
+  default_prompt: "Use $receiving-code-review to assess this feedback and address confirmed issues."

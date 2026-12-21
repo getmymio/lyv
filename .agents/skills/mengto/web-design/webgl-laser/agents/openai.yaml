@@ -1,0 +1,4 @@
+interface:
+  display_name: "WebGL Laser"
+  short_description: "Create a fixed full-screen WebGL laser background effect with a…"
+  default_prompt: "Use $webgl-laser for the following task."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "First-Person Shooters"
+  short_description: "Balance hitscan, projectiles, recoil and falloff"
+  default_prompt: "Use $fps-shooter to compare recoil and time to kill at two distances."

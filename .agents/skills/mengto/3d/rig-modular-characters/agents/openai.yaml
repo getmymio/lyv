@@ -1,0 +1,4 @@
+interface:
+  display_name: "Rig Modular Characters"
+  short_description: "Turn an existing character design into a modular, animated 3D…"
+  default_prompt: "Use $rig-modular-characters for the following task."

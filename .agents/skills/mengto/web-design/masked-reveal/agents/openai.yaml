@@ -1,0 +1,4 @@
+interface:
+  display_name: "Masked Reveal"
+  short_description: "Create masked staggered word reveals on scroll with GSAP…"
+  default_prompt: "Use $masked-reveal for the following task."

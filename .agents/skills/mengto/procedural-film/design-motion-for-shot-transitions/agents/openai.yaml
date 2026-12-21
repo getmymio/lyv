@@ -1,0 +1,4 @@
+interface:
+  display_name: "Design Motion For Shot Transitions"
+  short_description: "Design motion graphics and shot transitions driven by a prop,…"
+  default_prompt: "Use $design-motion-for-shot-transitions for the following task."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roguelikes"
+  short_description: "Design seeded runs, visibility and progression"
+  default_prompt: "Use $roguelike to build a reproducible run with field of view and rewards."

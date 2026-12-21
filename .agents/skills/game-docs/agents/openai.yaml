@@ -1,0 +1,5 @@
+# Adapted for local browser game projects.
+interface:
+  display_name: "Game Design Documentation"
+  short_description: "Keep design and feature notes aligned with the game"
+  default_prompt: "Use $game-docs to update the game design document for the current mechanics."

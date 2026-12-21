@@ -1,0 +1,4 @@
+interface:
+  display_name: "Bright Green Tech System WebGL"
+  short_description: "Create a bright-green technical design system with structured…"
+  default_prompt: "Use $bright-green-tech-system-webgl for the following task."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Dither Laser Dark Mode"
+  short_description: "Create a dark premium design system that combines near-black…"
+  default_prompt: "Use $dither-laser-dark-mode for the following task."

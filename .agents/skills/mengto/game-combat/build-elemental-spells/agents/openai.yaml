@@ -1,0 +1,4 @@
+interface:
+  display_name: "Build Elemental Spells"
+  short_description: "Implement fireballs, chain lightning and frost bolts that hit…"
+  default_prompt: "Use $build-elemental-spells for the following task."

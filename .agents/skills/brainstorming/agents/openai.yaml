@@ -1,0 +1,4 @@
+interface:
+  display_name: "Superpowers · Explore feature ideas"
+  short_description: "Clarify the scope and trade-offs of a new feature."
+  default_prompt: "Use $brainstorming to explore the options and recommend a design for this feature."

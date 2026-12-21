@@ -1,0 +1,4 @@
+interface:
+  display_name: "Atmosphere Background"
+  short_description: "Create a dark atmospheric background with drifting vertical…"
+  default_prompt: "Use $atmosphere-background for the following task."

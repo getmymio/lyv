@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tower Defense"
+  short_description: "Tune wave pacing, pathing, targeting and counters"
+  default_prompt: "Use $tower-defense to test how two tower types handle a mixed wave."

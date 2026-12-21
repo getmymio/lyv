@@ -1,0 +1,4 @@
+interface:
+  display_name: "Blue Laser Clean Glass Layout"
+  short_description: "Create a clean dark glass layout system with a thin blue laser…"
+  default_prompt: "Use $blue-laser-clean-glass-layout for the following task."

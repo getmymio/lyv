@@ -1,0 +1,7 @@
+interface:
+  display_name: "Workflow Threads Manager"
+  short_description: "Oversee the other Claude threads (sessions) working on the same…"
+  default_prompt: "Use $workflow-threads-manager for the following task."
+
+policy:
+  allow_implicit_invocation: false

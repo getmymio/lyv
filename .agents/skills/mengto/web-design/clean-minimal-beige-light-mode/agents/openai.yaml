@@ -1,0 +1,4 @@
+interface:
+  display_name: "Clean Minimal Beige Light Mode"
+  short_description: "Create a clean minimal beige light-mode design system with warm…"
+  default_prompt: "Use $clean-minimal-beige-light-mode for the following task."

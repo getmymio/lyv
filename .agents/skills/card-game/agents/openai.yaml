@@ -1,0 +1,4 @@
+interface:
+  display_name: "Card Games and Deckbuilders"
+  short_description: "Model deck zones, effects and trigger resolution"
+  default_prompt: "Use $card-game to resolve simultaneous card effects deterministically."

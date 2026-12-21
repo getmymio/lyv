@@ -1,0 +1,4 @@
+interface:
+  display_name: "Superpowers · Verify the result"
+  short_description: "Run focused checks and report what they actually prove."
+  default_prompt: "Use $verification-before-completion to check this change and explain any remaining uncertainty."

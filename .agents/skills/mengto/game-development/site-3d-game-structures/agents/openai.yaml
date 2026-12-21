@@ -1,0 +1,4 @@
+interface:
+  display_name: "Site 3D Game Structures"
+  short_description: "Build placeable houses, castles, walls and bridges for a 3D game"
+  default_prompt: "Use $site-3d-game-structures for the following task."

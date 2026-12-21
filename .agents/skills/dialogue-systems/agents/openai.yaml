@@ -1,0 +1,4 @@
+interface:
+  display_name: "Game Dialogue"
+  short_description: "Build branching conversations and quest conditions"
+  default_prompt: "Use $dialogue-systems to let a player revisit an NPC after collecting a quest item."

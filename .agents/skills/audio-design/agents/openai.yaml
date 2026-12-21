@@ -1,0 +1,4 @@
+interface:
+  display_name: "Game Audio Design"
+  short_description: "Balance effects, music, voices and dynamic ducking"
+  default_prompt: "Use $audio-design to balance impacts and ambient sounds in Web Audio."

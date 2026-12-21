@@ -1,0 +1,4 @@
+interface:
+  display_name: "Game Cameras"
+  short_description: "Tune tracking, framing, zoom and camera dead zones"
+  default_prompt: "Use $camera-systems to keep a climbing player visible in both orientations."

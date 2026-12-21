@@ -1,0 +1,4 @@
+interface:
+  display_name: "Superpowers · Execute a plan"
+  short_description: "Carry out an existing plan and verify each step."
+  default_prompt: "Use $executing-plans to work through this implementation plan and verify the results."

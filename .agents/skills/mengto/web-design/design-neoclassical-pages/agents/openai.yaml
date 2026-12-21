@@ -1,0 +1,4 @@
+interface:
+  display_name: "Design Neoclassical Pages"
+  short_description: "Translate painted and engraved references into responsive…"
+  default_prompt: "Use $design-neoclassical-pages for the following task."

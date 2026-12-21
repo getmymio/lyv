@@ -1,0 +1,4 @@
+interface:
+  display_name: "Game Dev Combat Skill Polish"
+  short_description: "Score a game's combat skills and spells out of 10 with blind…"
+  default_prompt: "Use $game-dev-combat-skill-polish for the following task."

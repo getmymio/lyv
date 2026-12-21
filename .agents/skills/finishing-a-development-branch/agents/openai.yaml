@@ -1,0 +1,4 @@
+interface:
+  display_name: "Superpowers · Finish a branch"
+  short_description: "Check integration readiness and remaining branch work."
+  default_prompt: "Use $finishing-a-development-branch to check whether this branch is ready to integrate."

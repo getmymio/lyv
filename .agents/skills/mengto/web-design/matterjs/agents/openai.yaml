@@ -1,0 +1,4 @@
+interface:
+  display_name: "Matterjs"
+  short_description: "Use when implementing 2D physics interactions with Matter.js,…"
+  default_prompt: "Use $matterjs for the following task."

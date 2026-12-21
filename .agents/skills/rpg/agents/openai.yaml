@@ -1,0 +1,4 @@
+interface:
+  display_name: "Role-Playing Games"
+  short_description: "Balance RPG stats, modifiers, equipment and quests"
+  default_prompt: "Use $rpg to tune gear upgrades and an experience curve."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Workflow Progress Screenshots"
+  short_description: "Show the user real screenshots of the work as it progresses,…"
+  default_prompt: "Use $workflow-progress-screenshots for the following task."

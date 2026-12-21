@@ -1,0 +1,4 @@
+interface:
+  display_name: "Globe Gl"
+  short_description: "Use when implementing globe.gl (Globe.GL) for 3D globe data…"
+  default_prompt: "Use $globe-gl for the following task."

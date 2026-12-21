@@ -1,0 +1,4 @@
+interface:
+  display_name: "Room Short 9x16"
+  short_description: "Make a 60-second 9:16 short from a finished long video, set in…"
+  default_prompt: "Use $room-short-9x16 for the following task."

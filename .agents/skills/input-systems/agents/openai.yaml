@@ -1,0 +1,4 @@
+interface:
+  display_name: "Browser Game Input"
+  short_description: "Map actions, buffer input and support remapping"
+  default_prompt: "Use $input-systems to support keyboard, touch and gamepad with the same actions."

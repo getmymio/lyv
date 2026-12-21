@@ -1,0 +1,4 @@
+interface:
+  display_name: "Animate A Station Sign"
+  short_description: "Build an illuminated station sign in a Three.js room with a…"
+  default_prompt: "Use $animate-a-station-sign for the following task."

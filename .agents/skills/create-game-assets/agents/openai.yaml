@@ -1,0 +1,5 @@
+# Adapted for local browser game projects.
+interface:
+  display_name: "Game Assets for the Web"
+  short_description: "Plan coherent sprites, textures and asset checks"
+  default_prompt: "Use $create-game-assets to audit the game’s sprite set for scale, alpha and provenance."

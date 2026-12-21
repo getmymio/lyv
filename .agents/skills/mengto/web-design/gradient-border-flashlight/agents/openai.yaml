@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gradient Border Flashlight"
+  short_description: "Add a pointer-driven flashlight across card groups that lights…"
+  default_prompt: "Use $gradient-border-flashlight for the following task."

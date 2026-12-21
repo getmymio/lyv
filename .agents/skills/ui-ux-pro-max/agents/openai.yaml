@@ -1,0 +1,4 @@
+interface:
+  display_name: "UI/UX Pro Max"
+  short_description: "Review layouts, flows, accessibility and visual design."
+  default_prompt: "Use $ui-ux-pro-max to review this interface in its existing design system and improve usability."

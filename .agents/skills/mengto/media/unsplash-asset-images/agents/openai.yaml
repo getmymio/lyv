@@ -1,0 +1,4 @@
+interface:
+  display_name: "Unsplash Asset Images"
+  short_description: "Use when you need to pick high-quality Unsplash images for…"
+  default_prompt: "Use $unsplash-asset-images for the following task."

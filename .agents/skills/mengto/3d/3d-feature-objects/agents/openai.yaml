@@ -1,0 +1,4 @@
+interface:
+  display_name: "3D Feature Objects"
+  short_description: "Build a responsive feature grid with individual lit 3D objects…"
+  default_prompt: "Use $3d-feature-objects for the following task."

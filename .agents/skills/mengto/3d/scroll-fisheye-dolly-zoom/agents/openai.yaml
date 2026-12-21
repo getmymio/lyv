@@ -1,0 +1,4 @@
+interface:
+  display_name: "Scroll Fisheye Dolly Zoom"
+  short_description: "Use for a scroll or pinch camera that widens from a normal lens…"
+  default_prompt: "Use $scroll-fisheye-dolly-zoom for the following task."

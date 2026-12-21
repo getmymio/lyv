@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Geometry"
+  short_description: "Build shapes, custom meshes and instanced geometry"
+  default_prompt: "Use $threejs-geometry to build shapes, custom meshes and instanced geometry for this project."

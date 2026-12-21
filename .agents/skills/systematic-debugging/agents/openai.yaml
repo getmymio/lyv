@@ -1,0 +1,4 @@
+interface:
+  display_name: "Superpowers · Debug a problem"
+  short_description: "Reproduce a failure and isolate its cause before fixing it."
+  default_prompt: "Use $systematic-debugging to find the root cause of this problem and verify the fix."

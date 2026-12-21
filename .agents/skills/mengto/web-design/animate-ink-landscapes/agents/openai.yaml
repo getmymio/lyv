@@ -1,0 +1,4 @@
+interface:
+  display_name: "Animate Ink Landscapes"
+  short_description: "Reveal a landscape drawing in irregular brush passes on scroll,…"
+  default_prompt: "Use $animate-ink-landscapes for the following task."

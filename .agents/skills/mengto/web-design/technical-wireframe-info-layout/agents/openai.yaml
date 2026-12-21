@@ -1,0 +1,4 @@
+interface:
+  display_name: "Technical Wireframe Info Layout"
+  short_description: "Create a monochrome technical wireframe design system with…"
+  default_prompt: "Use $technical-wireframe-info-layout for the following task."

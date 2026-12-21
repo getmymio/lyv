@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Fundamentals"
+  short_description: "Set up scenes, cameras and renderers"
+  default_prompt: "Use $threejs-fundamentals to set up scenes, cameras and renderers for this project."

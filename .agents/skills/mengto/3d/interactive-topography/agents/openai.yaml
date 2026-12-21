@@ -1,0 +1,4 @@
+interface:
+  display_name: "Interactive Topography"
+  short_description: "Create thin elevation contours for a historical map and a…"
+  default_prompt: "Use $interactive-topography for the following task."

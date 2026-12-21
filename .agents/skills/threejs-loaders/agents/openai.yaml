@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Loaders"
+  short_description: "Load models and compressed textures with progress feedback"
+  default_prompt: "Use $threejs-loaders to load models and compressed textures with progress feedback for this project."

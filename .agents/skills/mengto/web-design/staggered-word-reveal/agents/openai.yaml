@@ -1,0 +1,4 @@
+interface:
+  display_name: "Staggered Word Reveal"
+  short_description: "Create subtle editorial word-by-word text reveal animations…"
+  default_prompt: "Use $staggered-word-reveal for the following task."

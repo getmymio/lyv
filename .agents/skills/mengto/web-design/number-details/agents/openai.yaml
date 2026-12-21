@@ -1,0 +1,4 @@
+interface:
+  display_name: "Number Details"
+  short_description: "Add decorative 01, 02, 03 numeric detail markers"
+  default_prompt: "Use $number-details for the following task."

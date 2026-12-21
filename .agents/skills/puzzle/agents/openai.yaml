@@ -1,0 +1,4 @@
+interface:
+  display_name: "Puzzle Games"
+  short_description: "Design solvable grid puzzles and cascade rules"
+  default_prompt: "Use $puzzle to check that a starting board has a valid solution."

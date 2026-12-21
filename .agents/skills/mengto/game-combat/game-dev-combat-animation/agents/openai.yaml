@@ -1,0 +1,4 @@
+interface:
+  display_name: "Game Dev Combat Animation"
+  short_description: "Build, fix and review character combat animations (melee…"
+  default_prompt: "Use $game-dev-combat-animation for the following task."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Procedural Generation"
+  short_description: "Generate seeded terrain, dungeons and layouts"
+  default_prompt: "Use $procedural-gen to generate and verify a reachable seeded dungeon."

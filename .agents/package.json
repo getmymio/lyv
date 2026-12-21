@@ -1,0 +1,9 @@
+{
+  "name": "local-skill-tools",
+  "private": true,
+  "description": "Browser checks for the Three.js skills",
+  "devDependencies": {
+    "@playwright/test": "1.62.1",
+    "pngjs": "7.0.0"
+  }
+}

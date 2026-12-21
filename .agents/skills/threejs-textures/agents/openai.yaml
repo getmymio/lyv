@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Textures"
+  short_description: "Configure UVs, color space, filtering and texture maps"
+  default_prompt: "Use $threejs-textures to configure UVs, color space, filtering and texture maps for this project."

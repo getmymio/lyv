@@ -1,0 +1,4 @@
+interface:
+  display_name: "Build A Cyberpunk Room"
+  short_description: "Build a compact, explorable cyberpunk room in Three.js with…"
+  default_prompt: "Use $build-a-cyberpunk-room for the following task."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Superpowers · Author a skill"
+  short_description: "Create or revise a reusable Codex skill and test it."
+  default_prompt: "Use $writing-skills to design a reusable skill for the following workflow."

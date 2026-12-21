@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Interaction"
+  short_description: "Pick objects, aim with raycasts and control cameras"
+  default_prompt: "Use $threejs-interaction to pick objects, aim with raycasts and control cameras for this project."

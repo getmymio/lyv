@@ -1,0 +1,4 @@
+interface:
+  display_name: "Design First UI Prompting"
+  short_description: "Use when you need design-first, spec-driven, skimmable prompts…"
+  default_prompt: "Use $design-first-ui-prompting for the following task."

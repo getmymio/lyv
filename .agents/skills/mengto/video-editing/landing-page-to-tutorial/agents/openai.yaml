@@ -1,0 +1,7 @@
+interface:
+  display_name: "Landing Page To Tutorial"
+  short_description: "Run the whole chain for a long YouTube tutorial (15 to 25…"
+  default_prompt: "Use $landing-page-to-tutorial for the following task."
+
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Lighting"
+  short_description: "Light scenes with shadows, HDR and environment maps"
+  default_prompt: "Use $threejs-lighting to light scenes with shadows, HDR and environment maps for this project."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Design Glass Game HUD"
+  short_description: "Design translucent toolbars, anchored inspectors and upgrade…"
+  default_prompt: "Use $design-glass-game-hud for the following task."

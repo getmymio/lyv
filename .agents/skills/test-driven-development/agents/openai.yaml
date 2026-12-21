@@ -1,0 +1,4 @@
+interface:
+  display_name: "Superpowers · Test-driven development"
+  short_description: "Write a failing test and verify the smallest working fix."
+  default_prompt: "Use $test-driven-development to reproduce this behavior with a test and implement the change."

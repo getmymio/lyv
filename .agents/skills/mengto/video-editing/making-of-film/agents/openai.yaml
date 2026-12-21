@@ -1,0 +1,7 @@
+interface:
+  display_name: "Making Of Film"
+  short_description: "Make Meng To's 4–5 minute \"how I made X\" YouTube film from a…"
+  default_prompt: "Use $making-of-film for the following task."
+
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js glTF Models"
+  short_description: "Load GLB assets and animate independent model clones"
+  default_prompt: "Use $threejs-gltf-loading to load a GLB and animate two instances separately."

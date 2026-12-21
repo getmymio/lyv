@@ -1,0 +1,4 @@
+interface:
+  display_name: "Animate Human And Robot Hands"
+  short_description: "Rig and repair believable first-person human, gloved and…"
+  default_prompt: "Use $animate-human-and-robot-hands for the following task."

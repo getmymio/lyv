@@ -1,0 +1,4 @@
+interface:
+  display_name: "Design Spatial AR Readouts"
+  short_description: "Design augmented-reality typography, measurement brackets,…"
+  default_prompt: "Use $design-spatial-ar-readouts for the following task."

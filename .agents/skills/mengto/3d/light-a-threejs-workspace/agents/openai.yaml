@@ -1,0 +1,4 @@
+interface:
+  display_name: "Light A Three.js Workspace"
+  short_description: "Construct a procedural Three.js desk interior with textured…"
+  default_prompt: "Use $light-a-threejs-workspace for the following task."

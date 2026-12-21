@@ -1,0 +1,4 @@
+interface:
+  display_name: "Game Feel"
+  short_description: "Tune hit feedback, timing, easing and movement weight"
+  default_prompt: "Use $game-feel to make impacts more readable without shaking the HUD."

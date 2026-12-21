@@ -1,0 +1,4 @@
+interface:
+  display_name: "CSS Border Gradient"
+  short_description: "Apply subtle gradient-border treatments for premium web surfaces"
+  default_prompt: "Use $css-border-gradient for the following task."

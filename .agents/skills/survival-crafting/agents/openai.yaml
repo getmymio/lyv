@@ -1,0 +1,4 @@
+interface:
+  display_name: "Survival and Crafting"
+  short_description: "Balance gathering, crafting, needs and tech trees"
+  default_prompt: "Use $survival-crafting to balance resource gathering against crafting costs."

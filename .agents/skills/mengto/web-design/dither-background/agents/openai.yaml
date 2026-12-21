@@ -1,0 +1,4 @@
+interface:
+  display_name: "Dither Background"
+  short_description: "Create a dark monochrome procedural background with enlarged…"
+  default_prompt: "Use $dither-background for the following task."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Level Design"
+  short_description: "Plan player routes, pacing, gates and progression"
+  default_prompt: "Use $level-design to check whether a level can be completed after each unlock."

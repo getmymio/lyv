@@ -1,0 +1,4 @@
+interface:
+  display_name: "Superpowers · Isolated worktree"
+  short_description: "Prepare a separate working tree when isolation is needed."
+  default_prompt: "Use $using-git-worktrees to prepare an isolated workspace for this change."

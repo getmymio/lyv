@@ -1,0 +1,4 @@
+interface:
+  display_name: "R3F Best Practices"
+  short_description: "Review React Three Fiber rendering and component lifecycles"
+  default_prompt: "Use $r3f-best-practices to review React Three Fiber rendering and component lifecycles for this project."

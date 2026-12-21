@@ -1,0 +1,7 @@
+interface:
+  display_name: "Short Release"
+  short_description: "Release a finished 9:16 short on Instagram, YouTube Shorts and…"
+  default_prompt: "Use $short-release for the following task."
+
+policy:
+  allow_implicit_invocation: false

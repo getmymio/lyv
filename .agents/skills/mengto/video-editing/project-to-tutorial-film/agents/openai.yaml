@@ -1,0 +1,7 @@
+interface:
+  display_name: "Project To Tutorial Film"
+  short_description: "Turn a finished project (a landing page, game, app, 3D piece,…"
+  default_prompt: "Use $project-to-tutorial-film for the following task."
+
+policy:
+  allow_implicit_invocation: false

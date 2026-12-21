@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Materials and Lighting"
+  short_description: "Tune materials, shadows and HDR environment lighting"
+  default_prompt: "Use $threejs-materials-lighting to diagnose washed-out materials in a Three.js scene."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Glass Dark UI"
+  short_description: "Build dark-mode glassmorphism interfaces with readable…"
+  default_prompt: "Use $glass-dark-ui for the following task."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Refract Liquid Glass"
+  short_description: "Build sharp, draggable liquid-glass panels that bend a live…"
+  default_prompt: "Use $refract-liquid-glass for the following task."

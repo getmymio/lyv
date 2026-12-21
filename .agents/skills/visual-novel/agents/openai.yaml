@@ -1,0 +1,4 @@
+interface:
+  display_name: "Visual Novels"
+  short_description: "Plan story routes, flags, backlog and endings"
+  default_prompt: "Use $visual-novel to track branching story flags through saves and replays."

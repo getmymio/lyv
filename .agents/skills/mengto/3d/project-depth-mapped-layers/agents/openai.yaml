@@ -1,0 +1,4 @@
+interface:
+  display_name: "Project Depth Mapped Layers"
+  short_description: "Build a camera-projected 2.5D scene from a still and registered…"
+  default_prompt: "Use $project-depth-mapped-layers for the following task."

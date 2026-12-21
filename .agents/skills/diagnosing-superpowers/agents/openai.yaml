@@ -1,0 +1,7 @@
+interface:
+  display_name: "Superpowers · Diagnose a session"
+  short_description: "Inspect a requested workflow issue in a previous session."
+  default_prompt: "Use $diagnosing-superpowers to examine the session I specify for missed steps or unnecessary work."
+
+policy:
+  allow_implicit_invocation: false

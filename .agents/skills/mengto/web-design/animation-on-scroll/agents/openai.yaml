@@ -1,0 +1,4 @@
+interface:
+  display_name: "Animation On Scroll"
+  short_description: "Create an on-scroll animation trigger using…"
+  default_prompt: "Use $animation-on-scroll for the following task."

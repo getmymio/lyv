@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Scene Setup"
+  short_description: "Set up cameras and a responsive WebGL or WebGPU scene"
+  default_prompt: "Use $threejs-scene-setup to check camera sizing and the Three.js render loop."

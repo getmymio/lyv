@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gooey Blob System"
+  short_description: "Create a gooey blob system using SVG filters where multiple…"
+  default_prompt: "Use $gooey-blob-system for the following task."

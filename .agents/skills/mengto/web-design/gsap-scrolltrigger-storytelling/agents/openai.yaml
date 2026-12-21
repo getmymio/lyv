@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gsap Scrolltrigger Storytelling"
+  short_description: "Build cinematic sticky product storytelling with GSAP…"
+  default_prompt: "Use $gsap-scrolltrigger-storytelling for the following task."

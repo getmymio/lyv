@@ -1,0 +1,4 @@
+interface:
+  display_name: "Design An Environmental Mystery"
+  short_description: "Design and implement a fair exploration puzzle whose physical…"
+  default_prompt: "Use $design-an-environmental-mystery for the following task."

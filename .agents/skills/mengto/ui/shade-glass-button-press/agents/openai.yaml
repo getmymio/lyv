@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shade Glass Button Press"
+  short_description: "Add fingertip-local press deformation and a refractive release…"
+  default_prompt: "Use $shade-glass-button-press for the following task."

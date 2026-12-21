@@ -1,0 +1,4 @@
+interface:
+  display_name: "Texture 3D Game Landscapes"
+  short_description: "Texture navigable 3D landscapes with grounded transitions…"
+  default_prompt: "Use $texture-3d-game-landscapes for the following task."

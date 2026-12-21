@@ -1,0 +1,4 @@
+interface:
+  display_name: "Blue Cloudy Clean Modern"
+  short_description: "Create a clean modern design system with a luminous blue sky…"
+  default_prompt: "Use $blue-cloudy-clean-modern for the following task."

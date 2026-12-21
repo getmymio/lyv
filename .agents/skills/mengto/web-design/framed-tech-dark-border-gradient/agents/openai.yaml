@@ -1,0 +1,4 @@
+interface:
+  display_name: "Framed Tech Dark Border Gradient"
+  short_description: "Create a framed dark technical design system with border-…"
+  default_prompt: "Use $framed-tech-dark-border-gradient for the following task."

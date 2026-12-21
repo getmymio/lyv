@@ -1,0 +1,4 @@
+interface:
+  display_name: "Editorial Tech"
+  short_description: "Blend editorial magazine composition with precision product-…"
+  default_prompt: "Use $editorial-tech for the following task."

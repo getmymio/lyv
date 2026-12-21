@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js React Three Fiber"
+  short_description: "Build interactive Three.js scenes in React"
+  default_prompt: "Use $threejs-react-three-fiber to build interactive Three.js scenes in React for this project."

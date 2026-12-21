@@ -1,0 +1,4 @@
+interface:
+  display_name: "WebGL 3D Object"
+  short_description: "Create a real 3D WebGL object with geometric mesh depth,…"
+  default_prompt: "Use $webgl-3d-object for the following task."

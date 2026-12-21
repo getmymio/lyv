@@ -1,0 +1,4 @@
+interface:
+  display_name: "Company Logos"
+  short_description: "Use Iconify Simple Icons logos (64x64) instead of text logos"
+  default_prompt: "Use $company-logos for the following task."

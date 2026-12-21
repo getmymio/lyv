@@ -1,0 +1,4 @@
+interface:
+  display_name: "Cobejs"
+  short_description: "Use when adding a lightweight interactive globe with cobe…"
+  default_prompt: "Use $cobejs for the following task."

@@ -1,0 +1,5 @@
+# Adapted for local browser game projects.
+interface:
+  display_name: "Game Visuals"
+  short_description: "Choose lighting, materials and atmospheric effects"
+  default_prompt: "Use $game-visuals to give this scene a misty dawn look that runs on mobile."

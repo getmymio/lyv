@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Postprocessing"
+  short_description: "Combine postprocessing passes and screen effects"
+  default_prompt: "Use $threejs-postprocessing to combine postprocessing passes and screen effects for this project."

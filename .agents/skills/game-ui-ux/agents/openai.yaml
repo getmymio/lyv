@@ -1,0 +1,4 @@
+interface:
+  display_name: "Game Interface and Navigation"
+  short_description: "Design responsive HUDs and accessible menus"
+  default_prompt: "Use $game-ui-ux to check menu navigation and HUD readability on phones."

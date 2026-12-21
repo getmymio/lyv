@@ -1,0 +1,4 @@
+interface:
+  display_name: "Dark Blue Contrasting Clean"
+  short_description: "Create a dark-blue clean design system with strong contrast,…"
+  default_prompt: "Use $dark-blue-contrasting-clean for the following task."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Pricing Page"
+  short_description: "Use when designing or rewriting a high-converting SaaS pricing…"
+  default_prompt: "Use $pricing-page for the following task."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agency Grid Layout Minimal"
+  short_description: "Create a minimal agency design system with a disciplined…"
+  default_prompt: "Use $agency-grid-layout-minimal for the following task."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "PixiJS Rendering"
+  short_description: "Build interactive PixiJS scenes with asset loading"
+  default_prompt: "Use $pixijs-rendering to fix pointer dragging in a PixiJS scene."

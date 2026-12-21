@@ -1,0 +1,4 @@
+interface:
+  display_name: "Corner Lasers"
+  short_description: "Create a corner-anchored laser composition with thin beams, a…"
+  default_prompt: "Use $corner-lasers for the following task."

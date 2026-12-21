@@ -1,0 +1,4 @@
+interface:
+  display_name: "Container Lines"
+  short_description: "Add vertical container-size guide lines with mini corner…"
+  default_prompt: "Use $container-lines for the following task."

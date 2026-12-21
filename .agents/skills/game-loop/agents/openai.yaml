@@ -1,0 +1,5 @@
+# Adapted for local browser game projects.
+interface:
+  display_name: "Browser Game Loop"
+  short_description: "Build and refine a playable game through testing"
+  default_prompt: "Use $game-loop to iterate on a playable browser game using local playtests."

@@ -1,0 +1,7 @@
+interface:
+  display_name: "Workflow Ship Change"
+  short_description: "Ship every change the way the user requires, with the guardrails"
+  default_prompt: "Use $workflow-ship-change for the following task."
+
+policy:
+  allow_implicit_invocation: false

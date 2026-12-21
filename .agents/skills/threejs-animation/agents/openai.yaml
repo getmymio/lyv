@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Animation"
+  short_description: "Blend clips, pose bones and animate morph targets"
+  default_prompt: "Use $threejs-animation to blend clips, pose bones and animate morph targets for this project."

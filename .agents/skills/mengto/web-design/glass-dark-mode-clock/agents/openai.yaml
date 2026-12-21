@@ -1,0 +1,4 @@
+interface:
+  display_name: "Glass Dark Mode Clock"
+  short_description: "Create a dark glass design system with frosted shells, soft…"
+  default_prompt: "Use $glass-dark-mode-clock for the following task."

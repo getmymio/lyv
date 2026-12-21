@@ -1,0 +1,4 @@
+interface:
+  display_name: "Skeuomorphic UI"
+  short_description: "Create skeuomorphic web UI surfaces with layered gradients,…"
+  default_prompt: "Use $skeuomorphic-ui for the following task."

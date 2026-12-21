@@ -1,0 +1,4 @@
+interface:
+  display_name: "Hover Particle Dissolve"
+  short_description: "Make a hovered 3D surface break into grains around the actual…"
+  default_prompt: "Use $hover-particle-dissolve for the following task."

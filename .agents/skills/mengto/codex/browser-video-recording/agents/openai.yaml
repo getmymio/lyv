@@ -1,0 +1,4 @@
+interface:
+  display_name: "Browser Video Recording"
+  short_description: "Create polished 60 fps 4:3 4K browser screen-recording style…"
+  default_prompt: "Use $browser-video-recording for the following task."

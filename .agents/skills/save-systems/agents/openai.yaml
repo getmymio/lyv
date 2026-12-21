@@ -1,0 +1,4 @@
+interface:
+  display_name: "Browser Game Saves"
+  short_description: "Design autosave, save slots and schema migration"
+  default_prompt: "Use $save-systems to migrate an existing game save without losing progress."

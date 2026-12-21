@@ -1,0 +1,7 @@
+interface:
+  display_name: "Short Twin Camera"
+  short_description: "Recut a finished vertical short with the creator’s trained…"
+  default_prompt: "Use $short-twin-camera for the following task."
+
+policy:
+  allow_implicit_invocation: false

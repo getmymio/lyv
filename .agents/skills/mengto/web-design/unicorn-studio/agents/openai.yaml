@@ -1,0 +1,4 @@
+interface:
+  display_name: "Unicorn Studio"
+  short_description: "Use when embedding and customizing Unicorn Studio interactive…"
+  default_prompt: "Use $unicorn-studio for the following task."

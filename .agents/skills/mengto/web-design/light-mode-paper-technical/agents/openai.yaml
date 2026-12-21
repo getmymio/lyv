@@ -1,0 +1,4 @@
+interface:
+  display_name: "Light Mode Paper Technical"
+  short_description: "Create a light-mode technical design system with warm paper…"
+  default_prompt: "Use $light-mode-paper-technical for the following task."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Phaser Arcade Physics"
+  short_description: "Tune Phaser movement, collisions and object pools"
+  default_prompt: "Use $phaser-arcade-physics to diagnose a missed collision in this Phaser scene."

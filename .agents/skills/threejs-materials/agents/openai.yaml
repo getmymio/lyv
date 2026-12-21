@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Materials"
+  short_description: "Choose and tune surface materials"
+  default_prompt: "Use $threejs-materials to choose and tune surface materials for this project."

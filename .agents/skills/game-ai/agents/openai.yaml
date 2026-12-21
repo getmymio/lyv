@@ -1,0 +1,4 @@
+interface:
+  display_name: "Game AI"
+  short_description: "Plan NPC states, perception and bounded movement"
+  default_prompt: "Use $game-ai to limit villagers to idle movement near their own stalls."

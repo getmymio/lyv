@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js"
+  short_description: "Use when building or debugging interactive 3D scenes on the web…"
+  default_prompt: "Use $threejs for the following task."

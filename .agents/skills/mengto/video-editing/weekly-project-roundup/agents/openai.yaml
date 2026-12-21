@@ -1,0 +1,4 @@
+interface:
+  display_name: "Weekly Project Roundup"
+  short_description: "Turn four projects from the past week into a single social post…"
+  default_prompt: "Use $weekly-project-roundup for the following task."

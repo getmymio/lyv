@@ -1,0 +1,4 @@
+interface:
+  display_name: "Aura Asset Images"
+  short_description: "Use when you need high-quality stock-style images from Aura…"
+  default_prompt: "Use $aura-asset-images for the following task."

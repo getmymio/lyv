@@ -1,0 +1,4 @@
+interface:
+  display_name: "Marquee Loop"
+  short_description: "Apply seamless infinite marquee loops using duplicated items"
+  default_prompt: "Use $marquee-loop for the following task."

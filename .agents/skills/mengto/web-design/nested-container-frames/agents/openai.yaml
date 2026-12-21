@@ -1,0 +1,4 @@
+interface:
+  display_name: "Nested Container Frames"
+  short_description: "Create a container-in-container layout system using nested…"
+  default_prompt: "Use $nested-container-frames for the following task."

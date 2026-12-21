@@ -1,0 +1,4 @@
+interface:
+  display_name: "Platformers"
+  short_description: "Tune jumps, movement assists and checkpoint spacing"
+  default_prompt: "Use $platformer to check jump reach and recovery for a vertical platformer."

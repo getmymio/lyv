@@ -1,0 +1,4 @@
+interface:
+  display_name: "High Contrast Skeuomorphic Clean"
+  short_description: "Create a high-contrast clean skeuomorphic design system with…"
+  default_prompt: "Use $high-contrast-skeuomorphic-clean for the following task."

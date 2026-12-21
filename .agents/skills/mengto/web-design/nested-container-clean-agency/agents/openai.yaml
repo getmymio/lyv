@@ -1,0 +1,4 @@
+interface:
+  display_name: "Nested Container Clean Agency"
+  short_description: "Create a clean agency design system built from nested…"
+  default_prompt: "Use $nested-container-clean-agency for the following task."

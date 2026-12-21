@@ -1,0 +1,7 @@
+interface:
+  display_name: "Workflow Score To Target"
+  short_description: "Score work out of 10 against a clear rubric, then improve it…"
+  default_prompt: "Use $workflow-score-to-target for the following task."
+
+policy:
+  allow_implicit_invocation: false

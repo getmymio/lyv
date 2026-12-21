@@ -1,0 +1,4 @@
+interface:
+  display_name: "Gsap"
+  short_description: "Use when you need to add or debug professional web animations…"
+  default_prompt: "Use $gsap for the following task."

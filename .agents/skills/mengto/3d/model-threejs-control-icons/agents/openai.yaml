@@ -1,0 +1,4 @@
+interface:
+  display_name: "Model Three.js Control Icons"
+  short_description: "Model and light detailed Three.js icons for small interface…"
+  default_prompt: "Use $model-threejs-control-icons for the following task."

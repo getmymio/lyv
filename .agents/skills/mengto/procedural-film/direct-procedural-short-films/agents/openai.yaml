@@ -1,0 +1,4 @@
+interface:
+  display_name: "Direct Procedural Short Films"
+  short_description: "Plan and edit a code-rendered 3D short around character intent,…"
+  default_prompt: "Use $direct-procedural-short-films for the following task."

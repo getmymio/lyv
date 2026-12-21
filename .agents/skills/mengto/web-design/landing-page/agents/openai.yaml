@@ -1,0 +1,4 @@
+interface:
+  display_name: "Landing Page"
+  short_description: "Use when designing or rewriting a high-converting landing page…"
+  default_prompt: "Use $landing-page for the following task."

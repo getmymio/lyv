@@ -1,0 +1,4 @@
+interface:
+  display_name: "Game Dev Character Model"
+  short_description: "Create a realistic, AAA-looking 3D character model for a game…"
+  default_prompt: "Use $game-dev-character-model for the following task."

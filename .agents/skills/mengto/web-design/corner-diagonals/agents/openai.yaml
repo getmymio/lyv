@@ -1,0 +1,4 @@
+interface:
+  display_name: "Corner Diagonals"
+  short_description: "Apply diagonal-cut corners and chamfered edges to buttons,…"
+  default_prompt: "Use $corner-diagonals for the following task."

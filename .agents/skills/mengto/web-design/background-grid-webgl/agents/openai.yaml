@@ -1,0 +1,4 @@
+interface:
+  display_name: "Background Grid WebGL"
+  short_description: "Create a perspective WebGL background grid with fading lines,…"
+  default_prompt: "Use $background-grid-webgl for the following task."

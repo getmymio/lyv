@@ -1,0 +1,4 @@
+interface:
+  display_name: "Reveal Ink On Hover"
+  short_description: "Build a local ink-proof reveal under the pointer on a painting…"
+  default_prompt: "Use $reveal-ink-on-hover for the following task."

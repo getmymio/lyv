@@ -1,0 +1,4 @@
+interface:
+  display_name: "Light Photorealistic Three.js Sets"
+  short_description: "Bring a Three.js film set toward photographic realism through…"
+  default_prompt: "Use $light-photorealistic-threejs-sets for the following task."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tech Green Dark Mode Modern"
+  short_description: "Create a modern dark-mode technical design system with matte-…"
+  default_prompt: "Use $tech-green-dark-mode-modern for the following task."

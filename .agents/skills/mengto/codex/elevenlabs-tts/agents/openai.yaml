@@ -1,0 +1,7 @@
+interface:
+  display_name: "Elevenlabs TTS"
+  short_description: "Generate ElevenLabs text-to-speech audio from scripts or inline…"
+  default_prompt: "Use $elevenlabs-tts for the following task."
+
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Solar Duotone Bold"
+  short_description: "Use Iconify Solar Duotone Bold icon style"
+  default_prompt: "Use $solar-duotone-bold for the following task."

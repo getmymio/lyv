@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Performance"
+  short_description: "Measure draw calls, frame time and memory usage"
+  default_prompt: "Use $threejs-performance to measure draw calls, frame time and memory usage for this project."

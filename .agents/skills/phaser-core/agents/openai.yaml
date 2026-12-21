@@ -1,0 +1,4 @@
+interface:
+  display_name: "Phaser Scenes"
+  short_description: "Set up Phaser scenes, assets and transitions"
+  default_prompt: "Use $phaser-core to debug a blank Phaser scene and its loading sequence."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Block First Person Camera Motion"
+  short_description: "Animate a first-person Three.js camera for motivated head…"
+  default_prompt: "Use $block-first-person-camera-motion for the following task."

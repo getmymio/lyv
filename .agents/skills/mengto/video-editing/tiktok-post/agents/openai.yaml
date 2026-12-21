@@ -1,0 +1,7 @@
+interface:
+  display_name: "Tiktok Post"
+  short_description: "Post or schedule a video on TikTok through TikTok Studio on the…"
+  default_prompt: "Use $tiktok-post for the following task."
+
+policy:
+  allow_implicit_invocation: false
