@@ -1,4 +1,4 @@
-import {riftMap,jungleRoute} from './rift-map.js';
+import {riftMap,jungleRoute,lineOffset} from './rift-map.js';
 // One world in two orientations. The horizontal coordinate runs from
 // Ruby to Azure. The vertical coordinate selects top, middle or bottom.
 const colors=['#ff8778','#68d6ff'],team=['Ruby','Azure'],roads=['Top','Mid','Bot'];
@@ -8,7 +8,10 @@ export const frames=[
  [0,396,417,790],[417,396,826,789],[843,438,1246,783],
  [8,792,360,1245],[399,790,749,1245],[755,785,1254,1254],
  [19,0,498,506],[558,0,978,505],[1038,0,1517,505],
- [19,514,498,1019],[558,514,978,1019],[1038,514,1517,1019]
+ [19,514,498,1019],[558,514,978,1019],[1038,514,1517,1019],
+ [16,12,416,401],[424,8,838,401],[843,61,1249,402],
+ [16,428,416,821],[423,425,838,821],[842,478,1249,823],
+ [34,880,411,1196],[442,878,810,1198],[854,844,1228,1219]
 ];
 const file=name=>'/games/'+name;
 export function riftField({w,h,backdrop,encounter}){
@@ -17,12 +20,12 @@ export function riftField({w,h,backdrop,encounter}){
 }
 export function riftImage(type,x,y,height){
  const [,i,flip]=type.split(':'),[u,v,r,b]=frames[i];
- const width=height*(r-u)/(b-v),site=Number(i)>=9;
+ const width=height*(r-u)/(b-v),newArt=Number(i)>=15,site=Number(i)>=9&&!newArt;
  return `<g transform="translate(${x} ${y}) scale(${flip?-1:1} 1)"><ellipse rx="${width*.45}" ry="${height*.09}" fill="#05151799"/>
  <svg x="${-width/2}" y="${-height}" width="${width}" height="${height}" viewBox="${u} ${v} ${r-u} ${b-v}" overflow="hidden">
- <image width="${site?1536:1254}" height="${site?1024:1254}" href="${file(site?'rift-sites.webp':'rift-legion.webp')}"/></svg></g>`;
+ <image width="${site?1536:1254}" height="${site?1024:1254}" href="${file(newArt?'rift-specialists.webp':site?'rift-sites.webp':'rift-legion.webp')}"/></svg></g>`;
 }
-const body=(kind,side)=>'rift:'+(kind+side*3)+(side?':flip':'');
+const body=(kind,side)=>'rift:'+(kind<3?kind+side*3:15+kind-3+side*3)+(side?':flip':'');
 const unit=(p)=>body(p.kind??p.unit??0,p.team);
 const hpLine=(a,x,y,w,h,n,cap,col)=>{
  a.box(x,y,w+3,h+3,1,'#071722',2);
@@ -46,25 +49,80 @@ function watchtower(a,x,y,scale,c,selected){
  }
  a.glow(x,y,37*scale,c,34*scale);
 }
+// Pack the resolved line independently of the starting line. Players staying
+// on their bridge hold the front. Reinforcements fill in behind them.
+function position({at,front},team,i,count,portrait){
+ // Leave space for the turret behind the defenders. They form shorter
+ // ranks at the gate while attackers keep the full length of the lane.
+ const defending=front===(team?2:-2);
+ const twoRows=count>5,slots=twoRows?Math.ceil(count/2):Math.max(3,count);
+ if(defending){
+   const ranks=Math.ceil(count/3),rank=Math.floor(i/3),size=Math.min(count-3*rank,3);
+   const height=(portrait?53:40)*(ranks>1?.7:size>1?.86:1);
+   const [x,y]=at((team?1:-1)*(.766+(rank-(ranks-1)/2)*.096));
+   const shift=(i%3-(size-1)/2)*height*1.13;
+   const badge=portrait?(size===3&&shift===0?0:shift>0?-height*.94:height*.94):
+     (team?-1:1)*(ranks>1&&rank===0?-30:34);
+   return {frontRow:false,u:x+(portrait?shift:0),v:y+(portrait?0:shift)+height*.28,height,badge,below:false};
+ }
+ const rear=twoRows&&i>=slots;
+ const height=(portrait?60:45)*(twoRows?.66:count===5?.69:count===4?.82:1);
+ const along=lineOffset(front)+(team?1:-1)*(.121+(i%slots)*.36/(slots-1));
+ const shift=twoRows?(rear?1:-1)*(portrait?29:20):0;
+ const [x,y]=at(along);
+ return {frontRow:i===0,u:x+(portrait?shift:0),v:y+(portrait?0:shift)+height*.28,height,
+   badge:portrait?(twoRows?(rear?-38:38):43):0,below:!portrait&&rear};
+}
+
+function destinations(people,orders,lanes,portrait){
+ const rows=Array.from({length:6},()=>[]),slots=new Map();
+ // A viewer who skipped this wave still occupies their old lane.
+ for(const player of [...people,...(orders.has(0)?[{number:0}]:[])]){
+   const o=orders.get(player.number)??{...player,fromLane:player.lane};
+   const dest=['claim','hunt'].includes(o.action)?o.fromLane:o.lane;
+   rows[o.team*3+dest].push(o);
+ }
+ for(const [row,party] of rows.entries()){
+   const lane=row%3;
+   party.sort((a,b)=>Number(a.fromLane!==lane)-Number(b.fromLane!==lane)||a.number-b.number);
+   party.forEach((o,i)=>slots.set(o.number,position(lanes[lane],o.team,i,party.length,portrait)));
+ }
+ return slots;
+}
+
 export function rift(a,s){
  const {w,h,portrait:p}=s.viewport;
- const battle=s.present&&s.combat?.round===s.round?s.combat:null;
- const board=battle||s,people=board.people,active=new Set(people.map(o=>o.number));
+ const live=s.realtime;
+ // Real-time orders overlap. Draw the current positions and structures,
+ // using the recent action stream only for poses, damage and projectiles.
+ const battle=live?(s.recent?.length&&s.combat?{...s.combat,orders:s.recent}:null):
+   s.present&&s.combat?.round===s.round?s.combat:null;
+ const board=live?s:battle||s,people=board.people,active=new Set(people.map(o=>o.number));
  const reserves=s.crew.filter(m=>!active.has(m.number)&&m.team!=null);
  const orders=new Map(battle?.orders.map(o=>[o.number,o]));
- const front=battle?battle.lanes.map(l=>l.from):s.front;
+ if(live)for(const o of battle?.orders||[]){
+   orders.set(o.number,o);
+   for(const hit of o.reactions)orders.set(hit.number,{...hit,at:o.at,seq:o.seq});
+ }
+ const front=battle&&!live?battle.lanes.map(l=>l.from):s.front;
  const {cores,shrine,lanes,camp,wards:totems,forges,trails}=riftMap(s.viewport,front);
  const scale=p?4/3:1,posts=board.posts||[];
- const intent=!battle&&s.intent,choice=lanes[s.target];
+ const arrivals=battle&&!live?destinations(people,orders,lanes,p):new Map();
+ const intent=(live||!battle)&&s.intent,choice=lanes[s.target];
  const destination=(o,l)=>o?.action==='hunt'?shrine:o?.action==='claim'?lanes[o.lane].post:lanes[o?.lane??l].point;
  const route=(o)=>!o||['hunt','claim'].includes(o.action)?[]:jungleRoute(trails,o.team,o.fromLane,o.lane);
  const focus=s.crew.find(m=>m.number===s.focus);
+ const enemy=1-(focus?.team??0);
+ const canStrike=choice&&focus?.lane===s.target&&choice.front===(enemy?2:-2)&&
+   people.some(m=>m.number===focus.number&&m.mana>=2);
+ const breach=canStrike&&(intent==='siege'||intent==='skill'&&focus.unit===2);
  const selected=focus&&intent?route({action:intent,fromLane:focus.lane,team:focus.team,lane:s.target}):[];
  const target=choice&&intent?(intent==='hunt'?shrine:intent==='claim'?choice.post:
-   intent==='siege'?choice.gates[1]:intent==='guard'?choice.gates[0]:choice.point):null;
+   breach?(board.towers[enemy][s.target]?choice.gates[enemy]:cores[enemy]):
+   intent==='guard'?choice.gates[1-enemy]:choice.point):null;
  a.ground('grass','#214039');
  a.backdrop(p?'rift-heights-tall.webp':'rift-heights.webp',1,1,0,'stretch');
- a.encounter({id:'rift',cores,shrine,lanes:lanes.map(({at,...lane})=>lane),battle,round:s.round,posts,target,trails,selected});
+ a.encounter({id:'rift',realtime:live,now:s.now,cores,shrine,lanes:lanes.map(({at,...lane})=>lane),battle,round:s.round,posts,target,trails,selected,spark:board.spark});
  // Carved steps, lit rune stones and torch sconces mark real traversal paths.
  for(const {team:t,gap,path} of trails){
    const highlighted=selected.includes(path[1]);
@@ -118,19 +176,25 @@ export function rift(a,s){
    const c=front?colors[Number(front<0)]:stone,beat=battle?.lanes[l];
    const [fx,fy]=point,side=Number(front<0);
    const result=beat?.core?'Heart −'+beat.core:beat?.gate?'Gate −'+beat.gate:
-     beat?beat.power.join(' / '):Math.abs(front)===2?
-       team[1-side]+(board.towers[1-side][l]?' gate':' heart'):front?team[side]+' +1':'Even';
-   const accent=beat?(beat.winner<0?stone:colors[beat.winner]):c;
+     beat&&!live?beat.power.join(' / '):Math.abs(front)===2?
+       team[side]+(board.towers[1-side][l]?' at gate':' at heart'):front?team[side]+' +1':'Even';
+   const accent=beat&&!live?(beat.winner<0?stone:colors[beat.winner]):c;
    const [lx,ly]=(p?[[110,307],[435,224],[791,198]]:[[122,126],[101,373],[1068,540]])[l];
-   a.label(lx,ly,roads[l]+'  ·  '+result,accent,p?17:14,p?162:122);
+   const charged=board.spark===l;
+   if(charged){
+     a.glow(fx,fy,scale*46,gold,3);
+     a.prop('rift:23',fx,fy+scale*12,scale*26,gold,0,0,{id:'spark',spark:true});
+   }
+   a.label(lx,ly,(charged?'★ ':'')+roads[l]+'  ·  '+result,charged?gold:accent,p?17:14,p?162:122);
    const owner=posts[l]?.team??-1,crest=colors[owner]||gold;
    watchtower(a,...post,scale,crest,target===post);
    const calls=beat?.claim;
-   const state=calls?.some(Boolean)?calls.join(' / '):owner<0?'!claim':team[owner]+' ×'+posts[l].turns;
+   const state=live?(owner<0?'!claim':team[owner]+' +4'):
+     calls?.some(Boolean)?calls.join(' / '):owner<0?'!claim':team[owner]+' ×'+posts[l].turns;
    a.label(post[0],post[1]+scale*24,roads[l]+' · '+state,crest,p?15:12);
    // Ground pips follow the lane even where it bends at the bridge.
    for(let i=-2;i<=2;i++){
-     const [u,v]=at(i*.151),x=u+(p?51:0),y=v+(p?0:33);
+     const [u,v]=at(lineOffset(i)),x=u+(p?51:0),y=v+(p?0:33);
      a.cyl(x,y,front===i?5:2.8,1.8,front===i?c:'#252e34',1,8);
      if(front===i)a.ring(x,y,7,gold,3,1.6);
    }
@@ -140,7 +204,7 @@ export function rift(a,s){
      const wards=board.wards?.[t]?.[l]||0,size=p?75:59;
      if(hp){
        if(front===(t?2:-2)){
-         const [endX,endY]=at(t?.3:-.3);
+         const [endX,endY]=at(lineOffset(front));
          const status=beat?.turret?.team===t?beat.turret.status:null;
          const tone=status==='jammed'?mint:color;
          // Marks the threatened end of a lane before an order is locked.
@@ -149,8 +213,9 @@ export function rift(a,s){
            a.line(x+(endX-x)*f,y+(endY-y)*f,x+(endX-x)*F,y+(endY-y)*F,3,tone,2,2);
          }
          const nearForge=!p&&l===2&&!t;
-         const caption=status?status.toUpperCase():'IN RANGE';
-         a.label(nearForge?x-93:x,nearForge?y-23:y-size*.88,caption,tone,p?14:11);
+         const caption=status?status.toUpperCase():live&&s.readyAt[l]>s.now?'RECOVERING':'IN RANGE';
+         const bottomGate=p&&t===0;
+         a.label(nearForge?x-93:x,bottomGate?y+size*.8:nearForge?y-23:y-size*.88,caption,tone,p?14:11);
        }
        a.ring(x,y,size*.43,wards?mint:color,2,2);
        a.prop('rift:'+(6+t),x,y+size*.33,size,color,0,0,{id:'gate'+t+l,team:t,lane:l,wards});
@@ -161,33 +226,29 @@ export function rift(a,s){
      }
      const blocks=beat?.blocked[1-t]||0;
      if(wards)a.label(x+(p?(t?-46:46):t?46:-46),y,blocks?'−'+blocks+'◆':'◆'+wards,mint,p?15:12);
-     const cpu=battle?orders.get(0):s.cpu;
+     const cpu=battle&&!live?orders.get(0):s.cpu;
      const squad=people.filter(o=>o.team===t&&o.lane===l);
-     if(cpu?.team===t&&(cpu.fromLane??cpu.lane)===l)squad.push({bot:true,kind:cpu.kind??1});
-     const dir=t?1:-1;
-     const count=Math.max(1,squad.length);
+     if(cpu?.team===t&&(cpu.fromLane??cpu.lane)===l)squad.push({...cpu,bot:true,kind:cpu.kind??1});
+     const count=squad.length;
      for(let i=0;i<count;i++){
-       const m=squad[i],twoRows=count>5,slots=twoRows?Math.ceil(count/2):Math.max(3,count);
-       const rear=twoRows&&i>=slots;
-       const height=(p?60:45)*(twoRows?.66:count===5?.69:count===4?.82:1)*(m?1:.84);
-       const along=front*.151+dir*(.121+(i%slots)*.36/(slots-1));
-       const shift=twoRows?(rear?1:-1)*(p?24:17):0;
-       const [ax,ay]=at(along);
-       const u=ax+(p?shift:0),v=ay+(p?0:shift)+height*.28;
-       if(!m||m.bot){
-         const order=m&&orders.get(0);
+       const m=squad[i];
+       const {u,v,height,badge,below}=position(lanes[l],t,i,count,p);
+       const arrival=arrivals.get(m.bot?0:m.number);
+       if(m.bot){
+         const order=orders.get(0);
          a.prop(body(m?.kind??l%3,t),u,v,height,color,0,0,{id:'escort'+l+t,team:t,lane:l,
+           seat:0,hp:order?.hp??m.hp,maxHp:m.maxHp,recovering:m.recovering,arrival,
            order,route:route(order),target:destination(order,l)});
-         if(m)a.label(p?u-48:u,p?v-height*.48:v-height-10,'CPU',color,p?15:12);
          continue;
        }
        const action=orders.get(m.number);
        a.actor(m.number,u,v,height,color,unit(m),0,{team:t,lane:l,order:action,route:route(action),target:destination(action,l),
-         badge:p?(twoRows?(rear?-38:38):43):0,below:!p&&rear});
-       if(action&&route(action).length)continue;
+         hp:action?.hp??m.hp,maxHp:m.maxHp,recovering:m.recovering,seat:m.number,
+         badge,below,arrival});
+       if(arrival)continue;
        a.ring(u,v,height*.39,m.number===s.focus?gold:color,2,m.number===s.focus?3:1.6);
        if(m.job>=0)a.glow(u,v,height*.68,m.job===0?mint:gold,1);
-       hpLine(a,u,v+height*.17,height*.61,3,m.mana,5,'#53eeff');
+       if(m.recovering)a.glow(u,v,scale*26,'#ffac57',5);
      }
    }
  });
@@ -205,9 +266,9 @@ export function rift(a,s){
      const d=(i-(queue.length-1)/2)*scale*39;
      const x=cx+(p?.22*d:d),y=cy+(p?d:-.23*d);
      const size=scale*29,order=orders.get(m.number);
-     a.prop(unit(m),x,y+size*.45,size,colors[m.team],0,0,{id:'reserve'+m.number,team:m.team,order,
+     a.prop(unit(m),x,y+size*.45,size,colors[m.team],0,0,{id:'reserve'+m.number,team:m.team,order,seat:m.number,
+       hp:order?.hp??m.hp,maxHp:m.maxHp,recovering:m.recovering,
        target:destination(order,m.lane??1)});
-     a.label(x+(p?37:0),y+(p?0:23),'#'+m.number,colors[m.team],p?15:11);
    });
    a.label(cx,cy-(p?queue.length*26+4:29),'Reserve · '+reserves.length,gold,p?15:12);
  }

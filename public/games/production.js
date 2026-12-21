@@ -6,20 +6,47 @@ import {scenes as boards} from './boards.js';
 import {scenes as mysteries} from './mysteries.js';
 export const scenes={...settlements,...conflicts,...journeys,...legends,...boards,...mysteries};
 import {design,flat,names} from './atlas.js';
+import {createFarmWalks} from './farm-walk.js';
 export function createScene(root) {
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
  root.innerHTML='<svg class="gm-artwork" aria-hidden="true"></svg><svg class="gm-labels"></svg>';
  const [art,labels]=root.children;
  let plan,driver,stopped=false,started=false,dead=false,pause=true;
+ let walks,frame,last;
+ function flatWalk(time){
+   if(dead||driver||!walks)return;
+   const paused=pause||reduce.matches||document.hidden;
+   const active=walks.advance(paused?0:Math.min(.085,Math.max(0,(time-last)/1000)));
+   last=time;
+   for(const {x,y,n,walk} of plan.units){
+     const delta=`translate(${walk.x-x} ${walk.y-y})`;
+     art.querySelector(`[data-worker="${n}"]`)?.setAttribute('transform',delta);
+   }
+   if(active&&!paused)frame=requestAnimationFrame(flatWalk);
+ }
+ function flatView(){
+   art.innerHTML=flat(plan,true);
+   if(walks){
+     cancelAnimationFrame(frame);
+     last=performance.now();flatWalk(last);
+   }
+ }
  function fallback(){
    stopped=true;
    root.dataset.gpu='browser';
    root.classList.remove('gm-solid');
-   if(plan)art.innerHTML=flat(plan,true);
    driver?.destroy();
    driver=null;
+   if(plan)flatView();
  }
- const motion=()=>driver?.motion(pause||reduce.matches||document.hidden);
+ const motion=()=>{
+   if(dead)return;
+   if(driver)driver.motion(pause||reduce.matches||document.hidden);
+   else if(walks){
+     cancelAnimationFrame(frame);
+     last=performance.now();flatWalk(last);
+   }
+ };
  function resize(){
    const rect=root.getBoundingClientRect(),scale=Math.min(devicePixelRatio||1,1920/Math.max(rect.width,rect.height,1));
    driver?.resize(Math.round(rect.width*scale),Math.round(rect.height*scale));
@@ -50,18 +77,33 @@ export function createScene(root) {
  document.addEventListener('visibilitychange',motion);
  return {
    update(v,changed){
-     pause=v.phase==='paused'||(v.phase==='ended'&&!(['dungeon','rift'].includes(v.id)&&v.animating));
+     const finishJump=v.id==='climber'&&v.scene.finish&&v.scene.replay;
+     const finishFarm=v.id==='farm'&&v.phase==='ended'&&v.end==='won';
+     if(finishFarm&&!changed)return;
+     pause=v.phase==='paused'||(v.phase==='ended'&&!finishFarm&&!finishJump&&!(['dungeon','rift','climber'].includes(v.id)&&v.animating));
      motion();
      if(!changed)return;
      plan=design(scenes[v.id],v.scene);
+     if(v.id==='farm'){
+       walks??=createFarmWalks();
+       // Let the winning errand reach its gate, then stop rendering.
+       // Defer the pause until this frame has finished drawing.
+       walks.update(plan,reduce.matches,v.round,finishFarm?()=>{
+         pause=true;
+         queueMicrotask(motion);
+       }:null);
+       plan.walks=walks;
+     }
      for(const element of [art,labels])element.setAttribute('viewBox',`0 0 ${plan.w} ${plan.h}`);
      labels.innerHTML=names(plan);
-     if(!driver)art.innerHTML=flat(plan,true);
-     if(!started){started=true;void init(v.id)}
+     walks?.mount(labels);
+     if(!driver)flatView();
+     if(!started){started=true;void init(v.scene.league?'league':v.id)}
      else if(driver)try{driver.update(plan)}catch{fallback()}
    },
    destroy(){
      dead=true;
+     cancelAnimationFrame(frame);
      ready.disconnect();observer.disconnect();
      reduce.removeEventListener('change',motion);
      document.removeEventListener('visibilitychange',motion);

@@ -1,77 +1,5 @@
-import {color} from './atlas.js';
+import {climber} from './climb-map.js';
 
-const rock=['#455063','#2a3a52','#585168','#787184'];
-const tops={stone:'#998781',camp:'#e9b968',spring:'#84d979',ice:'#78dcff',crystal:'#ee93fd'};
-const fx={ice:'Ice',spring:'Spring',crystal:'Shard',camp:'Camp'};
-function climber(a,s){
- const {w,h,portrait:tall}=s.viewport;
- a.ground('snow','#223248');
- const stride=(h-(tall?265:148))/8,foot=h-(tall?138:78);
- for(let row=0;row<9;row++){
-   const n=s.cut+row;if(n>s.summit)continue;
-   const y=foot-row*stride;
-   a.label(w/2,y-8,''+n,s.high===n?'#ffe280':'#dbf7ff',tall?19:15);
-   for(const side of [0,1]){
-     const type=s.ledges[row][side],skew=Math.cos(n*2.3+side*4);
-     const here=s.units.filter(m=>m.level===n&&m.side===side);
-     const x=w*(side?.724:.276)+skew*w*.095;
-     const b=w*(here.length?Math.min(.345,.17+here.length*.021):.087+.059*(1+Math.sin(n*1.7+side*4.3)));
-     const d=tall?41:23,cap=tops[type];
-     const blocks=Math.max(2,Math.ceil(b/39));
-     const sign=side?1:-1;
-     const outer=sign<0?x-b/2:w-x-b/2;
-     const cantilever=outer<w*.13;
-     const col=type==='ice'?'#90dfff':type==='spring'?'#75b359':'#ad9477';
-     // An interlocking layer of stone and a few anchored spans create a
-     // silhouette that varies by landing without moving a platform on input.
-     if(cantilever){
-       const span=outer+b*.18,edge=side?w:0;
-       a.box(edge-sign*span/2,y+3,span+2,d,14,'#45536a',8);
-       for(let j=0;j<4;j++){
-         const xx=edge-sign*j*span*.25;
-         a.prop('rock',xx,y+5,1.03+(j%2)*.35,rock[j%4],6,j*.57);
-       }
-       a.prop('pine',edge-sign*outer*.39,y-9,1.1,'#335146',24);
-     }
-     for(let j=0;j<blocks;j++){
-       const off=(j+.5-blocks/2)*b/blocks;
-       const shade=(n+j*7+side)%4,drop=(tall?17:7)+shade*(tall?8:2.5);
-       const px=x+off;
-       a.prop('rock',px,y+5,Math.min(1.27,b/blocks/28),rock[shade],12,Math.cos(j*5+n));
-       a.cyl(px,y+6,Math.min(b/blocks*.73,24),drop,rock[(shade+1)%4],Math.max(0,26-drop),6,Math.min(14,b/blocks*.39));
-       a.box(px,y,b/blocks-.7,d,6,col,25,.025*Math.cos(n*4+j*1.7));
-       a.box(px,y-1,b/blocks-.4,d-2,2.5,type==='ice'?'#deffff':type==='stone'?'#c6b7a7':cap,31);
-       if(tall||shade===1)a.cyl(px-2,y+8,1,20+shade*6,type==='ice'?'#83c1de':rock[shade],0,6,7);
-       if(type==='spring')for(let k=0;k<3;k++)a.ball(px-9+k*8,y+8,3+shade*.5,k%2?'#69a554':'#a7cb59',30);
-     }
-     const tip=x+sign*(b*.5-15);
-     if(type!=='stone')a.prop(type==='camp'?'flag':type==='spring'?'pine':'crystal',tip,y,.69,cap,32);
-     if(type!=='stone'){
-       a.glow(tip,y,34,cap,39);
-       a.label(tip,y+(tall?26:10),n===s.summit?'Summit':fx[type],cap,tall?16:12);
-     }
-     if(type==='camp')for(const edge of [-1,1]){
-       const x1=x+edge*(b*.5-9);
-       a.cyl(x1,y,3,16,'#e1ba76',30);
-       if(n%3===0)a.glow(x1,y,15,'#ffac5c',44);
-     }
-     const cols=Math.min(here.length,Math.max(5,Math.floor((b-30)/30)));
-     const rows=Math.ceil(here.length/cols);
-     here.forEach(({n,gear,energy},j)=>{
-       const r=Math.floor(j/cols),cnt=Math.min(cols,here.length-r*cols);
-       const u=x+(j%cols-(cnt-1)/2)*Math.min(42,(b-45)/cols);
-       const v=y+(r-(rows-1)/2)*(tall?25:Math.min(16,40/rows));
-       const k=Math.min(tall?1.35:1.12,(b-45)/cols/25,3.1/rows);
-       a.actor(n,u,v,k,color(n),gear?'miner':'archer',32);
-       a.box(u,v+10,18,3,1,'#192436',33);
-       if(energy)a.box(u-(6-energy)*1.5,v+10,energy*3,3,1,energy>=2?'#c8ff68':'#ff5b57',34);
-     });
-   }
- }
- a.line(0,foot+25,w,foot+25,4,'#fc5038',2);
- for(let j=1;j<36;j++)a.glow(j*w/36,foot+25,25,'#ed2718',7);
- a.label(w/2,foot+22,'Fall line','#ff978c',tall?17:13);
-}
 function monster(a,x,y,kind,tint,size,meta){
  const radius=size*.48;
  a.glow(x,y,radius*1.5,tint,7);
@@ -82,6 +10,7 @@ const classes=['Warden','Seeker','Mender','Ranger'];
 const abilities=['Shield bash','Snare','Bloom','Volley'];
 const tones=['#ffb85e','#7affde','#df9bff','#99d5ff'];
 const gold='#ffce72',aqua='#92efd2',red='#ff825b';
+const runes={sun:{name:'Sun',color:'#ffe27b'},moon:{name:'Moon',color:'#9feaff'}};
 // Leave an open centre for the monster. Seats retain their place as long
 // as the same party holds a room, even when their orders change.
 function formation(x,y,tall,party){
@@ -110,6 +39,7 @@ function formation(x,y,tall,party){
 }
 function adventurer(a,m,u,v,k,focus,target,threat,turn,badge){
  const {n,action,job,hp,stance,path}=m,c=tones[job],skill=action==='skill';
+ const flare=runes[m.flare],carried=runes[m.rune];
  const ink=stance==='bold'?red:stance==='safe'?'#8cddff':'#f2deac';
  if(n===focus||stance!=='steady')a.ring(u,v,17*k,n===focus?gold:ink,2,n===focus?2.6:1.3);
  if(action==='break'){
@@ -123,6 +53,7 @@ function adventurer(a,m,u,v,k,focus,target,threat,turn,badge){
  if(threat&&(action==='cast'||skill&&job!==2||action==='revenge'||action==='break')){
    a.line(u,v,...target,1.6,action==='cast'?gold:c,19);
  }
+ if(flare&&threat)a.line(u,v,...target,3,flare.color,19);
  if(action==='heal'||action==='revive'||skill&&job===2){
    a.glow(u+14*k,v,23,'#6ff6b9',32);
    for(const [b,d] of [[3,13],[17,3]])a.box(u+15*k,v,b,d,2,'#83ffc9',27*k);
@@ -133,12 +64,16 @@ function adventurer(a,m,u,v,k,focus,target,threat,turn,badge){
  const kit='dungeon:'+classes[job].toLowerCase()+':'+path+(u<target[0]?':right':'');
  a.actor(n,u,v,hp?k:k*.82,hp?c:'#697278',kit,0,{turn,slot:m.slot,job,
    action,badge,ally:m.ally,down:!hp,hurt:m.hurt||0,blocked:m.blocked||0,healed:m.healed||0,
-   revived:!!m.revived,dealt:m.dealt||0,threat,target});
+   revived:!!m.revived,dealt:m.dealt||0,threat,target,rune:m.rune,flare:m.flare,foundRune:m.foundRune});
  if(!hp){
    a.ring(u,v,14*k,'#ff3548',2,3);
    a.label(u,v+13,'Down',red,12);return;
  }
  const w=22*k,bar=v+8*k;
+ if(carried){
+   a.box(u-w/2-5,bar+1,6,6,1,carried.color,4,Math.PI/4);
+   a.glow(u-w/2-5,bar+1,8,carried.color,5);
+ }
  a.box(u,bar,w+2,5,1,'#291e31',3);
  a.box(u-(10-hp)*w/20,bar,w*hp/10,3.5,1,hp<=3?red:'#90f384',5);
  for(let i=0;i<3;i++)a.box(u+(i-1)*w/3,bar+4,w*.29,2.6,1,i<m.focus?'#79dbff':'#32334a',4);
@@ -152,7 +87,7 @@ function dungeon(a,state){
  // seal already opened the next floor on the server.
  const replay=state.present&&state.combat?.turn===state.t?state.combat:null;
  const outcomes=new Map(replay?.units.map(u=>[u.n,u]));
- const s=replay?{...state,floor:replay.floor,boss:replay.boss,dragon:replay.dragon,
+ const s=replay?{...state,floor:replay.floor,boss:replay.boss,dragon:replay.dragon,enraged:replay.enraged,
     rooms:state.rooms.map((r,i)=>({...r,...replay.rooms[i]})),
     units:state.units.map(m=>({...m,...outcomes.get(m.n),casting:true}))}:state;
  const victory=state.outcome==='won'&&!replay;
@@ -196,11 +131,13 @@ function dungeon(a,state){
      a.ring(bx,by,32,tint,3,2);
      a.prop('dungeon:crystal',bx,by+13,tall?75:52,tint,3,0,{index:i});a.glow(bx,by,53,tint,23);
    }
-   const chestX=x-sign*(tall?118:87),chestY=y-(tall?123:45);
+   const chestX=x-sign*(tall?118:77),chestY=y-(tall?123:45);
    places.push({x:bx,y:by,chestX,chestY});
    if(r.cache&&!s.boss){
-     a.prop(r.cache===2?'dungeon:chest':'dungeon:loot',chestX,chestY,tall?55:38,gold,2,0,{index:i,open:!!r.searched});
-     a.glow(chestX,chestY,24,'#ffb848',12);
+     const rune=runes[r.rune];
+     a.prop(r.cache===2?'dungeon:chest':'dungeon:loot',chestX,chestY,tall?55:38,gold,2,0,{index:i,open:!!r.searched,rune:r.rune});
+     a.glow(chestX,chestY,24,rune?.color??'#ffb848',12);
+     if(rune)a.label(chestX,chestY-(tall?64:41),rune.name,rune.color,tall?18:13);
    }
    const lineup=formation(x,y,tall,party);
    for(const [m,u,v,k,badge] of lineup){
@@ -211,9 +148,9 @@ function dungeon(a,state){
  }
  const active=s.rooms.filter(r=>!r.hp).length;
  if(s.boss&&!victory){
-   monster(a,cx,cy,'Dragon',red,tall?186:144,{index:4,danger:true,dead:state.outcome==='won',
+   monster(a,cx,cy,'Dragon',red,tall?186:144,{index:4,danger:true,enraged:s.enraged,dead:state.outcome==='won',
      hit:s.rooms.reduce((n,r)=>n+(r.hit||0),0),attack:Math.max(...s.rooms.map(r=>r.attack||0)),blocked:s.rooms.some(r=>r.blocked)});
-   a.label(cx,cy+(tall?68:55),s.dragon+' HP',red,18);
+   a.label(cx,cy+(tall?68:55),(s.enraged?'Fury · ':'')+s.dragon+' HP',red,18);
  }
  else {
    a.prop('dungeon:portal',cx,cy+31,tall?121:91,gold,1);
@@ -230,20 +167,21 @@ function dungeon(a,state){
  const m=s.units.find(m=>m.n===s.focus);
  if(m){
    const status='#'+m.n+'  '+classes[m.job]+'  L'+m.level+'  ·  '+m.hp+' HP  ·  '+m.focus+' focus  ·  '+m.loot+' relic'+(m.loot===1?'':'s');
-   const build=[m.hp?abilities[m.job]:'!rally or !revenge',m.stance,m.gear||'no gear',m.path!=='base'?m.path:'',m.effect].filter(Boolean).join('  ·  ');
+   const ready=m.hp&&runes[m.rune],art=m.hp?(ready?ready.name+' !flare':abilities[m.job]):'!rally or !revenge';
+   const build=[art,m.stance,m.gear||'no gear',m.path!=='base'?m.path:'',m.effect].filter(Boolean).join('  ·  ');
    if(tall){
      // Keep the central gate free even with the dragon's wings extended.
      const left=['#'+m.n+'  '+classes[m.job]+'  L'+m.level,m.hp+' HP · '+m.focus+' focus · '+m.loot+' relic'+(m.loot===1?'':'s')];
-     const right=[(m.hp?abilities[m.job]:'!rally or !revenge')+' · '+m.stance,
+     const right=[art+' · '+m.stance,
        [m.gear||'No gear',m.path!=='base'?m.path:'',m.effect].filter(Boolean).join(' · ')];
      for(let i=0;i<2;i++){
        const size=Math.min(i?18:20,314/(Math.max(left[i].length,right[i].length)*.57+1.1));
        a.label(w*.2,cy-19+38*i,left[i],tones[m.job],size,316);
-       a.label(w*.8,cy-19+38*i,right[i],gold,size,316);
+       a.label(w*.8,cy-19+38*i,right[i],i?gold:ready?.color??gold,size,316);
      }
    }else{
      a.label(w*.24,cy,status,tones[m.job],14);
-     a.label(w*.76,cy,build,gold,14);
+     a.label(w*.76,cy,build,ready?.color??gold,14);
    }
  }
 }

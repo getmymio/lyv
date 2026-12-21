@@ -21,7 +21,11 @@ const floors=[
 ];
 // The dragon replaces the last guardian encounter and its floor bonus.
 const finale={floorName:floors.at(-1).floorName,floorHint:'!dodge or !break Inferno'};
-const encounter=s=>s.boss?finale:floors[s.floor-1];
+const enraged=s=>!!(s.boss&&s.dragon>0&&s.dragon*2<=s.dragonMax);
+const encounter=s=>!s.boss?floors[s.floor-1]:enraged(s)?
+ {...finale,floorHint:'Two Infernos · !dodge or !break'}:finale;
+const flare=rune=>({cmd:'!flare',label:rune==='moon'?'Moon · 6 power and 4 room shield':'Sun · 13 power'});
+const canClaim=(s,m,r)=>!s.boss&&r.cache>0&&!!r.rune&&!m.rune&&m.runeFloor!==s.floor;
 function orderLabel(s,o){
  if(s.boss)return o;
  if(s.floor===4&&o.cmd==='!cast')return command('cast','1 relic · 9 power and 1 room shield');
@@ -36,7 +40,7 @@ const command=(cmd,label)=>({cmd:'!'+cmd,label});
 const orders=[
  command('strike','Attack · gain focus'),command('guard','Shield your room'),command('search','Recover relics'),
  command('heal','Mend yourself'),command('cast','Spend a relic for 6 power'),command('skill','Use your class ability'),
- command('dodge','Evade and counter')
+ command('dodge','Evade · counter hits of 4+')
 ];
 const interrupt=command('break','Spend 1 relic to cancel a hit and armour for the room');
 const fallen=[command('rally','Stand with 7 HP and a shield'),command('revenge','Stand with 3 HP and hit for 7')];
@@ -53,24 +57,36 @@ const level=m=>1+Math.min(4,Math.floor(m.xp/4));
 // A solo run needs eighteen separate room clears. A party can fight on four
 // fronts at once. Match each floor once, to the heroes who actually act.
 const strength=n=>1+.78*Math.sqrt(Math.max(0,n-4));
-const dragonHealth=n=>13+Math.round(15*(Math.sqrt(Math.max(1,n))-1)+30*Math.sqrt(Math.max(0,n-4)));
+const dragonHealth=n=>23+Math.round(18*(Math.sqrt(Math.max(1,n))-1)+38*Math.sqrt(Math.max(0,n-4)));
 function chamberView(s,r,n){
  if(s.matched||s.boss||r.hp!==r.max)return r;
  const hp=Math.round(r.max*strength(n));
  return {...r,hp,max:hp};
 }
 const preview=(s,r)=>chamberView(s,r,heroList(s).length);
-const chamber=(s,i)=>{
- const kind=(i+s.seed+s.floor)%4;
+// Independent permutations keep the guardian and cache routes reproducible
+// even when earlier turns use different orders or a different party size.
+function shuffleFloor(s,salt){
+ let x=(s.runSeed^Math.imul(s.floor,0x9e3779b1)^salt)>>>0;
+ const slots=[0,1,2,3];
+ for(let i=3;i>0;i--){
+   x=(Math.imul(x,1664525)+1013904223)>>>0;
+   const j=Math.floor(x/4294967296*(i+1));
+   [slots[i],slots[j]]=[slots[j],slots[i]];
+ }
+ return slots;
+}
+const chamber=(s,i,kind,rune)=>{
  // The final three floors add tactical bonuses instead of longer fights.
  const hp=[8,10,11,9][kind]+Math.min(s.floor-1,2)*3;
- return {name:rooms[i],enemy:['Arachnid','Wyrm','Golem','Wraith'][kind],kind,hp,max:hp,cache:2,ward:0,mark:false};
+ return {name:rooms[i],rune,enemy:['Arachnid','Wyrm','Golem','Wraith'][kind],kind,hp,max:hp,cache:2,ward:0,mark:false};
 };
 function intent(s,i){
  const r=s.rooms[i];
  if(!s.boss&&!r.hp)return {name:'Safe',hit:0,armor:0};
- const step=(s.t+i+s.floor)%4;
+ const step=(s.t+i+s.floor+s.intentOffset)%4;
  if(s.boss){
+   if(step===1&&enraged(s))return {name:'Inferno',hit:7};
    return [{name:'Inferno',hit:7},{name:'Roar',hit:2,drain:true},{name:'Scales',hit:2,armor:3},{name:'Wind-up',hit:0}][step];
  }
  if(step===3)return {name:'Wind-up',hit:0};
@@ -79,12 +95,18 @@ function intent(s,i){
  return {name:'Claw',hit:1+Number(s.floor>=3)};
 }
 function enterFloor(s){
- s.matched=false;s.floor++;s.rooms=rooms.map((_,i)=>chamber(s,i));
+ s.matched=false;s.floor++;
+ const chests=shuffleFloor(s,0x6e921e91),guardians=shuffleFloor(s,0x1acda53e);
+ // Frost Gallery opens with a guaranteed armoured Golem, so the
+ // newly unlocked interrupt has a clear target. Only the tell rotates.
+ s.intentOffset=s.floor===3?(1-s.t-s.floor-guardians.indexOf(2))&3:0;
+ s.rooms=rooms.map((_,i)=>chamber(s,i,s.floor===1?(i+s.seed+1)%4:guardians[i],
+   i===chests[0]?'sun':i===chests[1]?'moon':''));
  for(const [,m] of heroList(s)){m.action=null;m.ally=null;}
 }
 function hero(s,key){
  return {slot:(+key-1)%4,job:(Math.floor((+key-1)/4)+s.seed)%4,hp:maxHP,loot:1,focus:2,
-   xp:0,acted:0,path:'base',gear:'',stance:'steady',action:null,damage:0,saved:0,healed:0,
+   xp:0,acted:0,rune:'',runeFloor:0,dodges:0,path:'base',gear:'',stance:'steady',action:null,damage:0,saved:0,healed:0,
    last:'Ready. Choose your class before your first turn.',effect:''};
 }
 function setupOpen(s,m){return m.acted!==s.floor}
@@ -98,11 +120,25 @@ function targetOK(s,m,other,verb,slot){
  if(verb==='revive')return !other.hp&&m.loot>0;
  return verb==='heal'&&other.hp>0;
 }
-const orderPattern=/^!(strike|guard|search|cast|dodge|skill|break|heal|revive|give|forge|rally|revenge)(?: (?:#?([1-9]\d{0,7})|(blade|charm|ward)))?(?: in ([1-4]))?$/;
+const orderPattern=/^!(flare|strike|guard|search|cast|dodge|skill|break|heal|revive|give|forge|rally|revenge)(?: (?:#?([1-9]\d{0,7})|(blade|charm|ward)))?(?: in ([1-4]))?$/;
+function weakest(s){
+ return s.rooms.reduce((best,r,i)=>r.hp&&(best<0||r.hp<s.rooms[best].hp)?i:best,-1);
+}
+function destination(s,m,verb,room){
+ if(room)return Number(room)-1;
+ // An explicit destination always wins, including resting at a broken seal.
+ if(!s.boss&&!s.rooms[m.slot].hp&&(['strike','cast','flare','revenge','break'].includes(verb)||
+     (verb==='skill'&&m.job!==2&&m.path!=='grace'))){
+   const target=weakest(s);
+   if(target>=0)return target;
+ }
+ return m.slot;
+}
 function readOrder(s,m,cmd){
  const parsed=orderPattern.exec(cmd);
  if(!parsed)return null;
- const [,verb,key,item,room]=parsed,slot=room?Number(room)-1:m.slot;
+ const [,verb,key,item,room]=parsed,slot=destination(s,m,verb,room);
+ if(verb==='flare'&&(!m.rune||(!s.boss&&!s.rooms[slot].hp)))return null;
  if((verb==='forge')!==!!item||(!m.hp&&!['rally','revenge'].includes(verb))||(m.hp&&['rally','revenge'].includes(verb)))return null;
  if(verb==='forge'&&(!m.loot||item===m.gear))return null;
  if(verb==='skill'&&m.focus<2)return null;
@@ -125,9 +161,11 @@ function settingsAction(s,cmd,p){
 function unlockedOrders(s,m){
  if(!m.hp)return fallen;
  const result=orders.filter(o=>o.cmd!=='!skill'||m.focus>=2).map(o=>
+    o.cmd==='!dodge'&&m.dodges>=2?command('dodge','Evade only · use another action to reset your counter'):
     o.cmd==='!cast'&&!m.loot?command('cast','No relics · normal strike'):
     orderLabel(s,o.cmd==='!skill'?command('skill',arts[m.job]+' · 2 focus'):o));
  if(m.loot&&s.floor>=3)result.unshift(interrupt);
+ if(m.rune)result.unshift(flare(m.rune));
  if(m.loot)result.push(...smith.filter(o=>o.cmd!=='!forge '+m.gear));
  return result;
 }
@@ -146,12 +184,50 @@ function allyCommands(s,m){
  }
  return result;
 }
+// The same legal orders drive practice, !scout, the paired pass and local
+// rehearsal. This reads the public forecast; it never sees pending orders.
+function next(s,p,preferred){
+ const m=s.members[p.key];
+ if(!m)return null;
+ const pick=(verb,i,label)=>command(verb+' in '+(i+1),label);
+ const forced=Number.isInteger(preferred)&&preferred>=0&&preferred<4;
+ let slot=forced?preferred:m.slot;
+ if(!forced&&!s.boss&&!s.rooms[slot].hp)slot=weakest(s);
+ if(slot<0)return null;
+ const r=s.rooms[slot],hit=intent(s,slot);
+ const order=(verb,label)=>pick(verb,slot,label);
+ if(!m.hp)return order('rally','Stand up with 7 HP and evade');
+ if(!s.boss&&!r.hp){
+   if(canClaim(s,m,r))return order('search','Collect the '+title(r.rune)+' rune safely');
+   return order(m.hp<maxHP?'heal':'strike','Stay here and rest. Pick a guardian to attack.');
+ }
+ if(m.rune==='moon'&&hit.hit>=4)return order('flare','Protect everyone here and deal 6 power');
+ if(hit.hit>=4){
+   if(s.floor>=3&&m.loot&&heroList(s).some(([,a])=>a!==m&&a.slot===slot&&a.hp))
+     return order('break','Cancel '+hit.name+' for this room');
+   if(m.dodges>=2){
+     if(s.floor>=3&&m.loot)return order('break','Interrupt and restore your counter');
+     return order('guard','Guard to restore your counter');
+   }
+   return order('dodge','Evade '+hit.name+' and counter for 5 power');
+ }
+ if(m.rune)return order('flare',flare(m.rune).label);
+ if(s.floor===1&&m.job===2&&!m.gear&&m.loot&&heroList(s).length===1)
+   return order('forge blade','Give your solo Mender stronger strikes');
+ if(m.hp<=3)return order('heal','Recover before the next heavy hit');
+ if(canClaim(s,m,r)&&!hit.hit)return order('search','Take the '+title(r.rune)+' rune during wind-up');
+ if(m.focus>=2&&(m.job!==2||m.hp<=6||m.path==='force'||heroList(s).some(([,a])=>a.slot===slot&&a.hp<=5)))
+   return order('skill',arts[m.job]);
+ if(m.loot&&(s.floor===4||hit.armor||!s.boss&&r.hp>4))return order('cast','Spend a relic to pierce armour');
+ return order('strike','Attack and build focus');
+}
 const dungeon={
- individual:true,verbs:[...new Set([...verbs,'give','revive'])],
+ individual:true,keepProgress:true,readySeconds:4,verbs:['scout','flare',...new Set([...verbs,'give','revive'])],
  personalVerbs:['room','class','path','hero','bold','safe','steady'],
  interactions:[...doors,...classes,...stances].map(c=>c.cmd),
  create({random=Math.random}={}){
-   const s={members:{},floor:0,seed:Math.floor(random()*4),t:0,boss:false,dragon:0,forge:0};
+   const runSeed=Math.floor(random()*4294967296)>>>0;
+   const s={members:{},floor:0,runSeed,seed:runSeed>>>30,t:0,boss:false,dragon:0,dragonMax:0,forge:0};
    enterFloor(s);return s;
  },
  join(s,p,{returning}={}){s.members[p.key]=returning??hero(s,p.key)},
@@ -159,8 +235,18 @@ const dungeon={
  leave(s,k){delete s.members[k]},
  validPersonal:(s,cmd)=>tactics.has(cmd),
  personal(s,cmd,{player}){return settingsAction(s,cmd,player)},
- parse(s,text,{player}){
-   const m=s.members[player.key]??hero(s,player.key);
+ next,
+ destination(s,p,text){
+   const m=s.members[p.key];
+   return readOrder(s,m,text)?.slot??m.slot;
+ },
+ query(s,player,text){
+   if(text!=='!scout')return null;
+   const tip=player&&next(s,player);
+   return tip?'#'+player.key+' · '+tip.cmd+' · '+tip.label:'Join with !join and send !scout for a suggested order.';
+ },
+ parse(s,text,{player,returning}){
+   const m=s.members[player.key]??returning??hero(s,player.key);
    return readOrder(s,m,text)?text.replace('#',''):null;
  },
  playerChoices(s,p){
@@ -172,18 +258,20 @@ const dungeon={
    return {role:roles[m.job],level:level(m),detail:line(m)};
  },
  stats(s,p){
-   const m=s.members[p.key],next=intent(s,m.slot);
+   const m=s.members[p.key],danger=intent(s,m.slot),tip=next(s,p);
    return {personal:{
      Health:m.hp+'/10',Focus:m.focus+'/3',Relics:m.loot+'/5',Level:level(m)+' · '+m.xp+' XP',
+     Rune:m.rune?flare(m.rune).label+' · !flare':m.runeFloor===s.floor?'Spent this floor':s.boss?'None':'Search a Sun or Moon chest',
+     'Suggested order':tip?tip.cmd+' · '+tip.label:null,
      'Last turn':m.last,Special:arts[m.job]+' · 2 focus · '+detail[m.job],
      Stance:title(m.stance),Equipment:gear[m.gear]??'Forge an item for 1 relic',
      Path:m.path==='base'?(s.floor===1?'Choose on floor 2':'Choose Force or Grace'):title(m.path),
      Class:setupOpen(s,m)?'Can change before your next move':'Locked until next floor',
      Impact:m.damage+' damage · '+m.healed+' healed · '+m.saved+' blocked'},
      shared:{Floor:encounter(s).floorName+' · '+encounter(s).floorHint,
-       Danger:next.name+' · '+next.hit+' damage'+(next.armor?' · armour '+next.armor:'')+(next.drain?' · steals focus':''),
+       Danger:danger.name+' · '+danger.hit+' damage'+(danger.armor?' · armour '+danger.armor:'')+(danger.drain?' · steals focus':''),
        Objective:s.boss?'Dragon · '+s.dragon+' HP':s.rooms.filter(r=>!r.hp).length+'/3 seals · floor '+s.floor,
-       ...Object.fromEntries(s.rooms.map((r,i)=>[(i+1)+' '+r.name,(s.boss?'Portal':r.hp?r.enemy+' '+preview(s,r).hp+' HP':'Clear')+' · '+intent(s,i).name+' '+intent(s,i).hit])),
+       ...Object.fromEntries(s.rooms.map((r,i)=>[(i+1)+' '+r.name,(s.boss?'Portal':r.hp?r.enemy+' '+preview(s,r).hp+' HP':'Clear')+' · '+intent(s,i).name+' '+intent(s,i).hit+(canClaim(s,m,r)?' · '+title(r.rune):'')])),
        'Turns remaining':limit-s.t}};
  },
  view(s){
@@ -191,14 +279,16 @@ const dungeon={
    const {floorName,floorHint}=encounter(s);
    const goal=s.boss?'Defeat the dragon. Dodge Inferno or spend a relic on !break to protect your room.':'Break three seals on each of '+floors.length+' floors and defeat the dragon by turn '+limit+'.';
    const choices=[...orders.map(o=>orderLabel(s,o)),...(s.floor>=3?[interrupt]:[]),...(heroList(s).some(([,m])=>!m.hp)?fallen:[])];
+   if(heroList(s).some(([,m])=>m.hp&&m.rune))choices.push(command('flare','Release your stored rune'));
    const actions=[...doors,...classes,...stances,...smith,...(s.floor>1?paths:[]),settings.at(-1)];
    const tip=floorName+' · '+floorHint+'. ';
-   const hint=tip+'Use !strike in 2 to move and attack. Build focus for !skill. !heal 7 or !give 7 targets seat 7. !forge blade, ward or charm spends 1 relic. !hero shows your build.';
-   const help=tip+'!join · !class warden / seeker / mender / ranger. 3 seals per floor, '+floors.length+' floors, then dragon. !strike !guard !search !dodge !heal !cast !skill (2 focus). Add “in 2” to move and act. Target #7 with !heal 7, !give 7 or !revive 7. !forge blade / ward / charm (1 relic). !safe !steady !bold. Floor 2 · !path force / grace. Floor 3 · !break stops a hit. Down? !rally or !revenge. !hero for stats.';
+   const hint=tip+'!scout suggests an order. !search a Sun or Moon chest to charge !flare. Use !strike in 2 to move and attack. Build focus for !skill. !heal 7 or !give 7 targets seat 7. !forge blade, ward or charm spends 1 relic. !hero shows your build.';
+   const help=tip+'!join then !scout for a tip. Clear 3 rooms per floor, then kill the dragon. !strike in 2 moves and attacks. !search in a Sun or Moon room charges !flare (13 power or 6 + 4 shield). !guard !dodge !heal !skill !cast. !class warden / seeker / mender / ranger. !rally when down. !hero for stats.';
    return {help,scene:{floorName,floorHint,floorCount:floors.length,turnLimit:limit,
-     combat:s.combat??null,rooms:s.rooms.map((r,i)=>({...preview(s,r),intent:intent(s,i),prize:spoils[i]})),boss:s.boss,dragon:s.dragon,t:s.t,floor:s.floor,forge:s.forge,
+     combat:s.combat??null,runSeed:s.runSeed,enraged:enraged(s),dragonMax:s.dragonMax,
+     rooms:s.rooms.map((r,i)=>({...preview(s,r),rune:s.boss||!r.cache?'':r.rune,intent:intent(s,i),prize:spoils[i]})),boss:s.boss,dragon:s.dragon,t:s.t,floor:s.floor,forge:s.forge,
      units:heroList(s).map(([n,m])=>({n:+n,slot:m.slot,job:m.job,hp:m.hp,focus:m.focus,loot:m.loot,
-       gear:m.gear,stance:m.stance,path:m.path,level:level(m),action:m.action,ally:m.ally,effect:m.effect,canChoose:setupOpen(s,m)}))},
+       gear:m.gear,stance:m.stance,path:m.path,rune:m.rune,runeFloor:m.runeFloor,level:level(m),action:m.action,ally:m.ally,effect:m.effect,canChoose:setupOpen(s,m)}))},
      prompt:goal,hint,seconds:26,choices,actions,
      stats:['Depth '+s.floor+'/'+floors.length,'Turn '+Math.min(limit,s.t+(s.boss&&!s.dragon?0:1))+'/'+limit,s.boss?'Dragon '+s.dragon+' HP':'Seals '+clear+'/3']};
  },
@@ -229,9 +319,9 @@ function resolve(s,responses){
    s.matched=true;
  }
  const squads=s.rooms.map((r,i)=>({r,i,hit:intent(s,i),orders:turns.filter(o=>o.slot===i),shields:[],heal:[],mark:false,
-   before:{enemy:r.enemy,hp:r.hp,cache:r.cache},dealt:0,searched:false}));
- if(s.boss&&!s.engaged){s.engaged=true;s.dragon=dragonHealth(turns.length)}
- const dragon=s.dragon;
+   before:{enemy:r.enemy,hp:r.hp,cache:r.cache,rune:s.boss||!r.cache?'':r.rune},dealt:0,searched:false}));
+ if(s.boss&&!s.engaged){s.engaged=true;s.dragon=s.dragonMax=dragonHealth(turns.length)}
+ const dragon=s.dragon,angry=enraged(s),floorInfo=encounter(s);
  // Snapshot targets after moves and before the first exchange. A relic can
  // never cross multiple inventories in a single resolution.
  const free=new Map(heroList(s).map(([id,m])=>[id,5-m.loot]));
@@ -277,11 +367,16 @@ function resolve(s,responses){
      m.action=verb;
      if(target)m.ally=+key;
      if(o.failed)log('Order changed · took cover');
+     if(verb!=='dodge')m.dodges=0;
      if(verb==='rally'||verb==='revenge'){
        m.hp=verb==='rally'?7:3;log('Stood up with '+m.hp+' HP');
        if(verb==='rally')o.evade=true;else o.power=7;
      }else if(verb==='break'){
        m.loot--;o.power=3;log('Broke '+hit.name+' · spent 1 relic');
+     }else if(verb==='flare'){
+       o.flare=m.rune;m.rune='';
+       if(o.flare==='sun'){o.power=13;log('Sun flare');}
+       else{o.power=6;shield(4);log('Moon flare · room shield +4');}
      }else if(verb==='skill'){
        const starfall=!s.boss&&s.floor===6&&m.focus===3;
        m.focus-=2;log(arts[m.job]);
@@ -308,10 +403,20 @@ function resolve(s,responses){
        shield(m.job===0?5:3);log('Room guard');
        if(!s.boss&&s.floor===5&&hit.hit){o.power=4;log('Ember counter');}
      }else if(verb==='dodge'){
-       o.evade=true;o.power=hit.hit>=4?5:1;log(hit.hit>=4?'Counter':'Evade');
+       o.evade=true;
+       o.power=hit.hit>=4&&m.dodges<2?5:0;
+       m.dodges=Math.min(2,m.dodges+1);
+       log(o.power?'Counter':'Evade');
+       if(m.dodges===2)log('Use another action to reset counter');
      }else if(verb==='search'){
        const amount=Math.min(5-m.loot,(r.cache?2:1)+Number(m.job===1));
-       m.loot+=amount;group.searched=true;o.points=amount;log('Found '+amount+' relics');
+       m.loot+=amount;o.points=amount;
+       if(canClaim(s,m,r)){
+         m.rune=o.foundRune=r.rune;m.runeFloor=s.floor;
+         log(title(r.rune)+' rune · !flare ready');o.points++;
+       }
+       if(amount||o.foundRune)group.searched=true;
+       log(amount?'Found '+amount+' relic'+(amount>1?'s':''):'Pack full');
        if(m.job===1)group.mark=true;
      }else if(verb==='cast'){
        m.loot--;o.power=6;log('Cast · spent 1 relic');
@@ -421,7 +526,7 @@ function resolve(s,responses){
  // Save only public outcomes before the portal replaces the guardians and
  // resets actions. Never rebuild this frame from pending chat orders.
  s.combat={
-   turn:s.t,floor:s.floor,...encounter(s),boss:s.boss,dragon,
+   turn:s.t,floor:s.floor,...floorInfo,boss:s.boss,dragon,enraged:angry,
    rooms:squads.map(({before,dealt,searched,retaliation,breaker,r})=>({
      ...before,hit:dealt,attack:breaker?0:retaliation,blocked:!!(retaliation&&breaker),
      cleared:before.hp>0&&!r.hp,searched
@@ -429,7 +534,7 @@ function resolve(s,responses){
    units:heroList(s).map(([id,m])=>{
      const order=plans.get(id);
      return {n:+id,slot:m.slot,action:m.action,ally:m.ally,hurt:order?.loss??0,
-       revived:reviving.has(id),dealt:order?.damage??0,healed:order?.healed??0,blocked:order?.blocked??0};
+       revived:reviving.has(id),flare:order?.flare??'',foundRune:order?.foundRune??'',dealt:order?.damage??0,healed:order?.healed??0,blocked:order?.blocked??0};
    })
  };
  const slain=s.boss&&!s.dragon;
@@ -446,7 +551,7 @@ function resolve(s,responses){
    const reward=spoils.filter((_,i)=>cleared[i]).join(' · ');
    notes.length=0;
    if(s.floor===floors.length){
-     s.boss=true;s.dragon=dragonHealth(turns.length);
+     s.boss=true;s.dragon=s.dragonMax=dragonHealth(turns.length);
      for(const r of s.rooms){r.mark=false;r.ward=0}
      for(const [,m] of heroList(s)){m.action=null;m.ally=null;}
      notes.push('Dragon awake',reward);

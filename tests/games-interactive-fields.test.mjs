@@ -5,8 +5,31 @@ import {games as classic} from './classic-games.mjs';
 const seats=Array.from({length:50},(_,i)=>({label:'Pawn '+(i+1),key:String(i+1)}));
 const options={random:()=>.23,legacy:{}};
 
-for(const id of ['rift','aram','corners','doom','battler','party','estate','regiment','raid','arena','horde']){
-  test(id+' supports fifty field actions without taking away fifty main orders',()=>{
+test('estate supports fifty revisions, each settling exactly one individual order',()=>{
+  const room=createGameRoom({clock:()=>100,random:options.random});
+  room.control({action:'start',id:'estate',pace:'manual'});
+  for(const [i,p] of seats.entries()){
+    const say=text=>room.receive({name:p.label,platform:'local',text,at:100});
+    say('!work 3');
+    say('!buy '+(i%6+1));
+  }
+  const before=room.snapshot(true);
+  assert.equal(before.votes,50);
+  assert.deepEqual(before.counts,[]);
+  assert.ok(before.crew.every(p=>p.score===0&&p.ready));
+  room.control({action:'resolve'});
+  const {scene,turn}=room.snapshot(true);
+  assert.equal(turn,1);
+  assert.equal(scene.seats.length,50);
+  for(const u of scene.seats){
+    const district=(u.number-1)%6;
+    assert.equal(u.levels[district],1);
+    assert.equal(u.cash,13-before.scene.buy+before.scene.districts[district].rent);
+  }
+});
+
+for(const id of ['rift','aram','corners','doom','battler','party','regiment','raid','arena','horde']){
+  test(id+' supports fifty field actions and fifty main orders',()=>{
     let now=100;
     const room=createGameRoom({clock:()=>now,random:options.random});
     room.control({action:'start',id,pace:'manual'});
@@ -19,8 +42,19 @@ for(const id of ['rift','aram','corners','doom','battler','party','estate','regi
     }
     const before=room.snapshot();
     assert.equal(before.crew.length,50);
+    if(id==='rift'){
+      assert.equal(before.votes,0);
+      assert.equal(before.turn,50);
+      assert.ok(before.scene.heroes.every(h=>h.mode==='push'&&!h.shield));
+      now+=800;
+      for(const p of seats)say(p,'!guard');
+      const after=room.snapshot();
+      assert.equal(after.turn,100);
+      assert.equal(after.scene.heroes.filter(h=>h.shield>0).length,50);
+      return;
+    }
     assert.equal(before.votes,50);
-    const board=id==='party'||id==='estate';
+    const board=id==='party';
     assert.ok(before.crew.every(p=>p.score===(board?0:1)&&(!before.individual||p.ready)));
     // A board action locks a choice. The game awards its score on resolve.
     if(board) for(const p of before.crew){

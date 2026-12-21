@@ -1,4 +1,6 @@
-import {rift} from './rift.js';
+import {rift as classicRift} from './rift.js';
+import {leagueBoard} from './league-map.js';
+const rift=(a,s)=>s.league?leagueBoard(a,s):classicRift(a,s);
 // A plan is rebuilt at the horn or when a viewer acts. Only the current
 // deployment gets actor meshes. Reserve orders still affect the simulation.
 const banners=['#ff7569','#58c9ff','#69efaf','#cb92ff'];
@@ -25,7 +27,16 @@ function layout(a,s){
    const n=people.filter(m=>m.lane===l).length;
    a.label(x,y,squads[l]+' '+n+'/5'+caption,c,p?18:14);
  }
- const reserve=()=>a.label(w*.5,h*(p?.067:.092),'Next wave · '+s.reserve+' in reserve',gold,p?18:14);
+ const reserve=(x=w*.5,y=h*(p?.067:.092),caption='Next wave · '+s.reserve+' in reserve',tint=gold)=>{
+   a.label(x,y,caption,tint,p?18:14);
+   if(s.reserve){
+     const deployed=new Set(people.map(m=>m.number));
+     const rest=s.crew.filter(m=>!deployed.has(m.number));
+     const first=rest.slice(0,5),recent=rest.find(m=>m.number===s.focus);
+     if(recent&&!first.includes(recent))first[first.length-1]=recent;
+     a.waiting(first,x,y);
+   }
+ };
  return {w,h,p,people,actor,banner,reserve};
 }
 // Centre partially filled rows so that a small party stays on the objective.
@@ -102,7 +113,7 @@ function aram(a,s){
  reserve();
 }
 function doom(a,s){
- const {w,h,p,people,actor,banner}=layout(a,s);
+ const {w,h,p,people,actor,banner,reserve}=layout(a,s);
  a.ground('stone','#411739');
  if(p)a.backdrop('campaigns-tall',2,2,0,'cover');
  else a.backdrop('campaigns-bosses',2,2,0,'stretch');
@@ -136,7 +147,7 @@ function doom(a,s){
  a.glow(...boss,82,hazard,61);
  citadel(a,...base,gem[0],s.beacon);
  a.label(base[0],base[1]+37,'Beacon '+s.beacon,gem[0]);
- a.label(w*.748,h*.122,s.reserve+' reserve · Eye '+s.hp,hazard,p?19:15);
+ reserve();
 }
 function corners(a,s){
  const {w,h,p,actor,people}=layout(a,s);

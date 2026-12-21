@@ -5,7 +5,7 @@ import {sin,pitch as defaultPitch,textureFile} from './atlas.js';
 import {warModel} from './campaign-models.js';
 import {sculpt,figure} from './sculpt.js';
 
-const env={horde:2,climber:5,aram:0,doom:1,arena:1,raid:1,dungeon:2,merchant:2,aquarium:3,rift:4};
+const env={horde:2,aram:0,doom:1,arena:1,raid:1,dungeon:2,merchant:2,aquarium:3,rift:4};
 const materials=['grass','earth','water','snow','wood','stone','paving','metal','marble'];
 const sheets=new Map();
 function resource(name){
@@ -46,7 +46,7 @@ function patina(){
 async function floorMap(id,plan){
  const {tile,tint,w,h,sky,horizon,backdrop}=plan;
  const atlas=env[id];
- const [img,sunset]=await Promise.all([resource(backdrop?.name??(atlas===5?'ascent':atlas===4?'rift-field':atlas!=null?'arenas':'surfaces')),sky&&!backdrop?resource('skylines'):null]);
+ const [img,sunset]=await Promise.all([resource(backdrop?.name??(atlas===4?'rift-field':atlas!=null?'arenas':'surfaces')),sky&&!backdrop?resource('skylines'):null]);
  const c=surface(w*2,h*2);c.scale(2,2);
  c.fillStyle='#294454';c.fillRect(0,0,w,h);
  if(img&&backdrop){
@@ -140,12 +140,36 @@ const clamp=(v,low,high)=>Math.max(low,Math.min(v,high));
 export async function createWorld(id,lost,labels){
  const renderer=await engine();
  if(!renderer)return null;
+ if(id==='league'){
+   try{
+     const [{leagueWorld},wide,tall]=await Promise.all([import('./league-world.js'),
+       resource('league-grove.webp'),resource('league-grove-tall.webp')]);
+     if(!wide||!tall)throw Error('League maps unavailable');
+     return leagueWorld(T,renderer,[wide,tall],lightDisk(),labels,lost);
+   }catch(e){renderer.dispose();throw e}
+ }
+ if(id==='village'){
+   try{
+     const [{winterWorld},wide,tall]=await Promise.all([import('./village-world.js'),
+       resource('winter-pass.webp'),resource('winter-pass-tall.webp')]);
+     if(!wide||!tall)throw Error('Winter maps unavailable');
+     return winterWorld(T,renderer,[wide,tall],lightDisk(),labels,lost);
+   }catch(e){renderer.dispose();throw e}
+ }
+ if(id==='climber'){
+   try{
+     const [{createClimbWorld},...assets]=await Promise.all([import('./climb-stage.js'),
+       ...['valley','heights','guardians','stone'].map(key=>resource('climb-'+key+'.webp'))]);
+     if(assets.some(img=>!img))throw new Error('Climber artwork unavailable');
+     return createClimbWorld(renderer,assets,lightDisk(),labels,lost);
+   }catch(e){renderer.dispose();throw e}
+ }
  const gpu=renderer.backend?.device,canvas=renderer.domElement;
  const pitch=id==='rift'?riftPitch:defaultPitch,sin=Math.sin(pitch),cos=Math.cos(pitch);
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,6000);
  camera.position.set(0,sin*3200,cos*3200);camera.lookAt(0,0,0);
  const warm=['train','tavern','party','farm','orchard','food','estate','temple','dungeon'].includes(id);
- const winter=['climber','cart','village','aram'].includes(id);
+ const winter=['cart','village','aram'].includes(id);
  const sun=new T.DirectionalLight(warm?0xffe1b6:winter?0xfff6ee:0xffefcf,2.23);
  sun.position.set(-720,1280,470);
  const fill=new T.DirectionalLight(winter?0x6ffaff:0x92baff,1.07);
@@ -167,7 +191,7 @@ export async function createWorld(id,lost,labels){
  const vault=id==='dungeon'?(await import('./dungeon-stage.js')).dungeonStage(scene,
    ...await Promise.all([resource('dungeon-party'),resource('dungeon-vault')]),disk,shadow):null;
  const rift=id==='rift'?(await import('./rift-stage.js')).riftStage(scene,
-   ...await Promise.all([resource('rift-legion.webp'),resource('rift-sites.webp')]),disk,shadow,labels):null;
+   ...await Promise.all([resource('rift-legion.webp'),resource('rift-sites.webp'),resource('rift-specialists.webp')]),disk,shadow,labels):null;
  const floor=new T.Mesh(rift?new T.PlaneGeometry(1,1,144,144):new T.PlaneGeometry(),new T.MeshStandardMaterial({roughness:.89,metalness:.01}));
  floor.rotation.x=-Math.PI/2;floor.position.y=-.7;floor.receiveShadow=true;scene.add(floor);
  const geo={box:new T.BoxGeometry(),ball:new T.SphereGeometry(1,10,7),gem:new T.DodecahedronGeometry(1),plane:new T.PlaneGeometry(),jewel:new T.OctahedronGeometry(1)};
@@ -178,7 +202,16 @@ export async function createWorld(id,lost,labels){
    return colors.get(c);
  };
  const cache=(name,make)=>{if(!geo[name])geo[name]=make();return name};
- let actor=null,limb=0;
+ let actor=null,limb=0,life=null;
+ const animated=[];
+ const farm=id==='farm'?(await import('./farm-models.js')).farmModels({
+   local,cylinder,blob,beam,diskAt,limb:side=>{limb=side},
+   motion(kind,phase,fn){
+     const prior=life;
+     life={kind,phase};
+     try{fn()}finally{life=prior}
+   }
+ }):null;
  function push(shape,material,c){
    const key=shape+'_'+material.id;
    if(!batches.has(key))batches.set(key,{shape,material,list:[],mesh:null});
@@ -187,6 +220,7 @@ export async function createWorld(id,lost,labels){
    const item={mat:tmp.matrix.clone(),c:tint(c),index:bucket.list.length,actor,bucket,limb};
    bucket.list.push(item);
    if(actor)moving.push(item);
+   if(life){item.life=life;animated.push(item)}
  }
  function local(shape,x,y,z,sx,sy,sz,c,material=standard,yaw=0){
    tmp.position.set(x-w/2,z,(y-h/2)/sin);
@@ -208,7 +242,11 @@ export async function createWorld(id,lost,labels){
  }
  function diskAt(x,y,z,r,c){local('plane',x,y,z,r*2,r*2,1,c,flare)}
  function blob(x,y,z,r){local('plane',x,y,z+.7,r*2.3,r*1.76,1,white,shadow)}
- function model(x,y,z,k,r,c,type,n=0){
+ function model(x,y,z,k,r,c,type,n=0,meta=null){
+   if(farm&&type.startsWith('farm:')){
+     farm(type,x,y,k,c,z,r,meta||{});
+     return;
+   }
    const u=k*Math.cos(r),v=k*Math.sin(r);
    const X=(a,b)=>x+a*u-b*v,Y=(a,b)=>y+(a*v+b*u)*sin,Z=t=>z+t*k;
    blob(x,y,z,(n?17:28)*k);
@@ -228,7 +266,7 @@ export async function createWorld(id,lost,labels){
  function mark(m){
    const {kind,x,y,z,b,c,d,h,k,r,u,v}=m;
    switch(kind){
-    case 'prop':if(!vault&&!m.type.startsWith('rift:'))model(x,y,z,k,r,c,m.type);break;
+    case 'prop':if(!vault&&!m.type.startsWith('rift:'))model(x,y,z,k,r,c,m.type,0,m.meta);break;
     case 'box':local('box',x,y,z+h*.5,b,h,d/sin,c,b>24||d>24?worn:standard,r);break;
     case 'cyl':cylinder(x,y,z,b,h,c,m.sides,m.top);break;
     case 'ball':local('ball',x,y,z,b,b*k,b,c);break;
@@ -246,16 +284,25 @@ export async function createWorld(id,lost,labels){
  function build(next){
   for(const group of batches.values())group.list.length=0;
   moving=[];
+  animated.length=0;
   for(const m of next.marks)mark(m);
   const seats=new Map();
   if(vault)vault.update(next,angle);
   else if(rift)rift.update(next,angle);
-  else for(const p of next.units){
-    const old=roster.get(p.n);
+  else for(const p of next.encounter?.hands?[...next.encounter.hands,...next.units]:next.units){
+    // Trades have stable string keys. They never occupy numbered chat seats.
+    const key=p.trade??p.n;
+    const old=roster.get(key);
     const same=old&&old.x===p.x&&old.y===p.y&&old.z===p.z&&old.k===p.k;
     actor=same?old:{...p,from:old?{x:old.x,y:old.y,z:old.z}:null,start:angle};
-    seats.set(p.n,actor);
-    model(p.x,p.y,p.z,p.k,Math.sin(p.n*1.77)*.49,p.c,p.kit,p.n);
+    if(farm){
+      actor.walk=p.walk;
+      if(!same&&old?.drawX!=null)actor.from={x:old.drawX,y:old.drawY,z:old.z};
+      actor.tag=p.trade?labels.querySelector(`[data-farm-npc="${p.trade}"]`):null;
+      actor.motion=p.motion;
+    }
+    seats.set(key,actor);
+    model(p.x,p.y,p.z,p.k,p.walk?0:Math.sin(p.n*1.77)*.49,p.c,p.kit,p.n,farm?{n:p.n,trade:p.trade,place:p.motion?.place,action:p.motion?.action}:null);
     actor=null;
   }
   roster=seats;
@@ -303,19 +350,79 @@ export async function createWorld(id,lost,labels){
  const moteShape=new T.OctahedronGeometry(1),moteMat=new T.MeshBasicMaterial({color:winter?0xd7edff:0xffda8c,transparent:true,opacity:.77});
  const motes=new T.InstancedMesh(moteShape,moteMat,winter?154:68);
  motes.frustumCulled=false;scene.add(motes);
+ let walkedAt=0;
+ // Rotate each part about the worker's feet. Hats and tools follow the
+ // same turn as the body, with an alternating stride on opposite limbs.
+ function walkPart(m,p){
+   const w=p.walk,arr=m.bucket.mesh.instanceMatrix.array,j=m.index*16,e=m.mat.elements;
+   const c=w.cos,s=w.sin;
+   for(let i=0;i<12;i+=4){
+     arr[j+i]=c*e[i]+s*e[i+2];
+     arr[j+i+2]=c*e[i+2]-s*e[i];
+   }
+   const step=m.limb*w.step;
+   const x=e[12]-p.x+plan.w/2,z=e[14]-(p.y-h/2)/sin+4.4*step;
+   arr[j+12]=w.x-plan.w/2+c*x+s*z;
+   arr[j+13]=e[13]+w.z-p.z+(m.bucket.material===shadow?0:w.bob+Math.max(0,step*2.5));
+   arr[j+14]=(w.y-h/2)/sin+c*z-s*x;
+ }
  function render(){
    if(dead||!ready||!plan)return;
    const moves=new Set();
+   plan.walks?.advance(angle-walkedAt);
+   walkedAt=angle;
+   if(farm)for(const p of roster.values()){
+     if(p.walk){
+       p.walk.cos=Math.cos(p.walk.yaw);p.walk.sin=Math.sin(p.walk.yaw);
+       continue;
+     }else{
+       // Local NPCs only take short idle steps in their own yard.
+       const t=p.from?clamp(angle-p.start,0,1):1;
+       const u=t*t*(3-2*t),src=p.from||p;
+       p.drawX=p.x+(src.x-p.x)*(1-u);p.drawY=p.y+(src.y-p.y)*(1-u);
+       p.travel=1-t;p.blend=1-u;
+     }
+     const dx=p.drawX-p.x,dy=p.drawY-p.y;
+     if(p.tag&&(dx||dy||!p.still)){
+       p.tag.setAttribute('transform',`translate(${dx.toFixed(1)} ${dy.toFixed(1)})`);
+       p.still=!dx&&!dy;
+     }
+   }
    for(const m of moving){
      const p=m.actor,src=p.from;
-     const f=src&&!frozen?Math.max(0,1-(angle-p.start)/.8):0;
-     const a=f*f*(3-2*f);
+     if(p.walk){
+       walkPart(m,p);
+       moves.add(m.bucket.mesh);
+       continue;
+     }
+     const f=farm?p.travel:src&&!frozen?Math.max(0,1-(angle-p.start)/.8):0;
+     const a=farm?p.blend:f*f*(3-2*f);
      const {elements:e}=m.mat;
-     const step=a&&m.limb?Math.sin(f*6*Math.PI)*Math.sin(f*Math.PI)*p.k*m.limb:0;
+     const step=a&&m.limb?Math.sin(f*(p.trade?4:6)*Math.PI)*Math.sin(f*Math.PI)*p.k*m.limb:0;
      const arr=m.bucket.mesh.instanceMatrix.array,j=m.index*16;
      arr[j+12]=e[12]+(a?(src.x-p.x)*a:0);
-     arr[j+13]=e[13]+Math.max(0,step*2.5)+(a?(src.z-p.z)*a+Math.sin(f*Math.PI)*(id==='climber'?58:8):0)+Math.sin(p.n+angle*3.6)*.6;
+     const lift=a?(src.z-p.z)*a+Math.sin(f*Math.PI)*(p.trade?1.5:8):0;
+     const bob=p.trade?0:Math.sin(p.n+angle*3.6)*.6;
+     arr[j+13]=e[13]+Math.max(0,step*2.5)+lift+bob;
      arr[j+14]=e[14]+3.1*step+(a?(src.y-p.y)*a/sin:0);
+     moves.add(m.bucket.mesh);
+   }
+   for(const m of animated){
+     const {kind,phase}=m.life,t=angle+phase,q=Math.sin(t*3.4);
+     const arr=m.bucket.mesh.instanceMatrix.array,j=m.index*16,e=m.mat.elements;
+     if(!m.actor){arr[j+12]=e[12];arr[j+13]=e[13];arr[j+14]=e[14]}
+     switch(kind){
+       case 'sway': arr[j+12]+=.53*Math.sin(t*2.8);break;
+       case 'peck': arr[j+13]-=3.1*Math.pow(Math.max(0,Math.sin(t*4)),4);break;
+       case 'tail': arr[j+14]+=1.9*Math.sin(t*5);break;
+       case 'step': {
+         // Villagers relax their arms at rest. Player tools still follow the grip.
+         const swing=m.actor?.walk?.route||m.actor?.trade&&!m.actor.travel?0:q;
+         arr[j+13]+=1.6*Math.max(swing,0);arr[j+14]+=.62*swing;break;
+       }
+       case 'wing': arr[j+13]+=1.3*Math.sin(t*19);break;
+       default: arr[j+13]+=.8*q;
+     }
      moves.add(m.bucket.mesh);
    }
    for(const m of moves)m.instanceMatrix.needsUpdate=true;
@@ -340,6 +447,7 @@ export async function createWorld(id,lost,labels){
    frame=requestAnimationFrame(loop);
  }
  function update(next){
+   if(farm&&w!==next.w)roster.clear();
    plan=next;w=next.w;h=next.h;
    if(vault){
      const depth=next.encounter.floor;

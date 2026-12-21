@@ -9,6 +9,8 @@ const roads=[
 const watch=[[.332,.374],[.602,.295],[.665,.62]];
 export const riftPitch=Math.atan(1/Math.sqrt(2));
 const midpoint=([x,y],[u,v],a)=>[x+(u-x)*a,y+(v-y)*a];
+// Two wins carry the front off the bridge and onto the enemy approach.
+export const lineOffset=front=>front*.33;
 export function riftMap({w,h,portrait},front=[0,0,0]){
  const xy=([x,y])=>portrait?[w*y,h*(1-x)]:[w*x,h*y];
  const cores=base.map(xy);
@@ -18,7 +20,7 @@ export function riftMap({w,h,portrait},front=[0,0,0]){
    const path=[cores[0],gates[0],at(0),gates[1],cores[1]];
    if(i===0){path.splice(1,0,xy([.055,.51]),xy([.073,.355]));path.splice(-1,0,xy([.815,.15]));}
    if(i===2){path.splice(1,0,xy([.185,.85]));path.splice(-1,0,xy([.927,.645]),xy([.945,.49]));}
-   return {front:front[i],point:at(front[i]*.151),post,gates,path,at};
+   return {front:front[i],point:at(lineOffset(front[i])),post,gates,path,at};
  });
  // Each side has a sheltered path on its own bank, with two entrances
  // on Mid. The orthographic projection and the hit boxes share every turn.

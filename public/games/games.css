@@ -1,3 +1,4 @@
+@import url('./port.css');
 /* The host preview and OBS sources use a common container-relative HUD. */
 .display-stage.gm-output {
   display: block; width: min(100vw,177.77778vh); margin: auto; padding: 0;
@@ -68,6 +69,19 @@
 .gm-check input { margin: 0; }
 .gm-preview { overflow: hidden; border-radius: var(--radius); outline: 1px solid var(--line); }
 .gm-instructions { gap: .28rem; }
+.gm-audio { container-type: inline-size; }
+.gm-audio-levels { display: grid; grid-template-columns: 1.4fr 1.05fr 1fr 1fr; gap: .9rem; }
+@container (max-width: 48rem) {
+  .gm-audio-levels { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container (max-width: 28rem) {
+  .gm-audio-levels { grid-template-columns: 1fr; }
+}
+.gm-audio-levels label { display: grid; font-size: .87rem; min-width: 0; }
+.gm-audio-levels label span { display: flex; justify-content: space-between; align-items: baseline; gap: .35rem; }
+.gm-audio-levels b { font-variant-numeric: tabular-nums; color: var(--accent); }
+.gm-audio-levels input[type=range] { width: 100%; min-width: 0; accent-color: var(--accent); cursor: pointer; padding: 0; margin: 0; }
+.gm-audio-levels select { font-size: .87rem; min-width: 0; min-height: 44px; }
 .gm-instructions p,.gm-explain,.gm-results li { font-size: .9rem; color: #c0cbca; }
 .gm-controls { display: flex; gap: .5rem; }
 .gm-controls button { flex: auto; }
@@ -176,3 +190,29 @@
   .gm-actor { animation:gm-work 2.7s ease-in-out infinite; }
 }
 @keyframes gm-work { 0%,45%,100% { transform:translateY(0); } 52% { transform:translateY(-2px); } 60% { transform:translateY(0); } }
+/* The finish fits within the command strip, below the last safe ledge. */
+.gm-screen[data-game="climber"][data-phase="ended"] .gm-notice {
+  bottom:.45cqw; padding:.2em .9em; font-size:1.36cqw;
+  background:linear-gradient(115deg,#463116,#221c23);
+  border:1px solid #e9bc70; color:#ffdf98; letter-spacing:.02em;
+}
+.gm-vertical .gm-screen[data-game="climber"][data-phase="ended"] .gm-notice {
+  bottom:1.7cqw; font-size:2.65cqw;
+}
+.gm-screen[data-game="farm"] {--tone:#ffdb7b}
+.gm-screen[data-game="village"] :is(.gm-head,.gm-options){display:none}
+.gm-screen[data-game="village"] .gm-notice{top:7%;bottom:auto;background:#0b1b2bf2;color:#fff4cf;font-size:1.2cqw;max-width:74%;border:1px solid #ffdb7b78}
+.gm-vertical .gm-screen[data-game="village"] .gm-notice{top:7.2%;font-size:2.05cqw}
+.gm-screen[data-game="village"]:is([data-phase="paused"],[data-phase="ended"]) .gm-notice{top:49%;bottom:auto;font-size:1.6cqw}
+.gm-vertical .gm-screen[data-game="village"]:is([data-phase="paused"],[data-phase="ended"]) .gm-notice{font-size:2.7cqw}
+.gm-screen[data-game="farm"] :is(.gm-head,.gm-options,.gm-notice){--glass:#102c26eb;}
+.gm-screen[data-game="farm"] .gm-alt{color:#ffdf83}
+.gm-screen[data-game="farm"] .gm-head span:nth-child(2){color:#ffe3a4}
+.gm-screen[data-game="farm"] .gm-farm [data-farm-place]{pointer-events:all;cursor:pointer}
+.gm-screen[data-game="farm"] .gm-farm g[data-farm-place]:hover{filter:brightness(1.15)}
+.gm-vertical .gm-screen[data-game="farm"] .gm-options{max-width:95cqw;margin:auto}
+.gm-screen.gm-league :is(.gm-head,.gm-options){display:none}
+.gm-screen.gm-league .gm-notice{top:7%;bottom:auto;max-width:72%;font-size:1.14cqw;background:#07172af2;color:#fff6dc;border:1px solid #e0c183}
+.gm-vertical .gm-screen.gm-league .gm-notice{top:5%;font-size:1.87cqw}
+.gm-screen.gm-league:is([data-phase="ended"],[data-phase="paused"]) .gm-notice{top:49%;font-size:1.7cqw}
+.gm-vertical .gm-screen.gm-league:is([data-phase="ended"],[data-phase="paused"]) .gm-notice{font-size:3.1cqw}

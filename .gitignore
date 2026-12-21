@@ -20,3 +20,10 @@ playwright-report/
 *.key
 .DS_Store
 Thumbs.db
+
+# Project skill instructions, guides and bundled templates
+!/AGENTS.md
+!/.agents/**/*.md
+!/.agents/skills/**/*.html
+/.agents/**/__pycache__/
+/.agents/**/*.pyc

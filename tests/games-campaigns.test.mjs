@@ -15,18 +15,19 @@ function setup(id,n,seed=32) {
   for(let i=0;i<n;i++)tell(i,'!join');
   const read=()=>room.snapshot();
   function next(){
-    room.control({action:'resolve'});
-    now+=9000;
+    if(!games[id].realtime)room.control({action:'resolve'});
+    now+=games[id].realtime?(id==='rift'?6000:800):9000;
     room.tick();
     return read();
   }
-  return {read,tell,next,room};
+  return {read,tell,next,room,wait:ms=>{now+=ms;room.tick()}};
 }
 test('all launchers, scenes and game rules share the same 34 IDs',()=>{
   assert.equal(Object.keys(games).length,34);
   for(const list of [scenes,catalogue])assert.deepEqual(Object.keys(games).sort(),Object.keys(list).sort());
 });
-const waves=['aram','rift','doom'];
+const waves=['aram','doom'];
+const liveOpener={rift:'!guard',climber:'!hop',farm:'!sow carrot',village:'!fell'};
 for(const id of Object.keys(games)){
   test(id+' accepts simultaneous orders and provides both layouts and personal reports',()=>{
     for(const count of [1,20,50,80]){
@@ -35,12 +36,13 @@ for(const id of Object.keys(games)){
       assert.equal(v.players,count);
       for(let i=0;i<count;i++){
         const job=v.actions[i%v.actions.length];
-        if(job)assert.ok(tell(i,job.cmd),job.cmd);
-        assert.ok(tell(i,v.choices[i%v.choices.length].cmd));
+        if(job&&!v.realtime)assert.ok(tell(i,job.cmd),job.cmd);
+        const cmd=v.realtime?liveOpener[id]:v.choices[i%v.choices.length].cmd;
+        assert.ok(tell(i,cmd),id+' opening action '+cmd);
       }
-      assert.equal(read().votes,count,id+' votes');
+      assert.equal(read().votes,v.realtime?0:count,id+' votes');
       const snap=next();
-      assert.equal(snap.turn,1);
+      assert.equal(snap.turn,v.realtime?count:1);
       for(const i of [1,count]){
         const p=room.profile(v.round,String(i));
         assert.ok(p.personal.length&&p.shared.length);
@@ -57,6 +59,17 @@ for(const id of Object.keys(games)){
     }
   });
 }
+test('league deploys every chatter at once and gives each army three squads of five',()=>{
+  for(const size of [20,50,80]){
+    const {read}=setup('rift',size);
+    const {heroes,minions}=read().scene;
+    assert.equal(new Set(heroes.map(m=>m.n)).size,size);
+    for(const team of [0,1])for(const lane of [0,1,2]){
+      assert.equal(minions.filter(m=>m.lane===lane&&m.team===team).length,5);
+      assert.ok(heroes.some(m=>m.lane===lane&&m.team===team));
+    }
+  }
+});
 for(const id of waves)test(id+' gives every seat time on the field',()=>{
   for(const n of [20,50,80]){
     const {read,tell,next}=setup(id,n);
@@ -73,9 +86,9 @@ for(const id of waves)test(id+' gives every seat time on the field',()=>{
   }
 });
 test('scrolling removes idle climbers and a rejoin cannot escape elimination',()=>{
- const {next,tell,read}=setup('climber',2);
+ const {next,tell,read,wait}=setup('climber',2);
  let v=read();
- tell(0,'!spikes');
+ tell(0,'!spikes');wait(800);
  for(let t=0;t<9;t++){tell(0,'!hop');v=next();}
  assert.ok(v.scene.cut>0);
  assert.equal(v.scene.units.length,1);
@@ -86,7 +99,7 @@ test('scrolling removes idle climbers and a rejoin cannot escape elimination',()
 test('a solo climber and dungeon party can complete their missions',()=>{
   for(let seed=1;seed<=20;seed++){
     let game=setup('climber',1,seed),v=game.read();
-    game.tell(0,'!spikes');
+    game.tell(0,'!spikes');game.wait(800);
     for(let t=0;t<32&&!v.end;t++){
       game.tell(0,'!hop');v=game.next();
     }

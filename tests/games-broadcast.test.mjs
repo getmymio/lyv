@@ -41,7 +41,8 @@ test('only rehearsal can fill seats, without sending whispers or replacing a loc
 
 test('default rehearsal crowd can use side actions and then submit independent orders',()=>{
   for(const id of Object.keys(games)){
-    const room=createGameRoom({random:()=>.42,onAccess:()=>assert.fail('Crowd requested private access')});
+    let now=1000;
+    const room=createGameRoom({clock:()=>now,random:()=>.42,onAccess:()=>assert.fail('Crowd requested private access')});
     room.control({action:'start',id,pace:'manual'});
     room.control({action:'crowd',turn:0});
     const joined=room.snapshot();
@@ -50,11 +51,12 @@ test('default rehearsal crowd can use side actions and then submit independent o
     const ready=room.snapshot();
     assert.ok(ready.revision>joined.revision,id);
     assert.equal(ready.votes,0,id);
-    room.control({action:'crowd',turn:0});
-    assert.equal(room.snapshot().votes,20,id);
-    room.control({action:'resolve',turn:0});
+    now+=800;
+    room.control({action:'crowd',turn:ready.turn});
+    assert.equal(room.snapshot().votes,ready.realtime?0:20,id);
+    if(!ready.realtime)room.control({action:'resolve',turn:0});
     const result=room.snapshot(true);
-    assert.equal(result.turn,1,id);
+    assert.equal(result.turn,ready.realtime?ready.turn+20:1,id);
     assert.doesNotMatch(JSON.stringify(result),/rehearsal-crowd|authorId|simulated/,id);
   }
 });
@@ -79,7 +81,7 @@ test('all 34 rooms fill and act, with stable seat numbers and both broadcast asp
       assert.deepEqual([plan.w,plan.h],vertical?[900,1600]:[1200,675],id);
       assert.doesNotMatch(names(plan)+flat(plan,true),/undefined|NaN|Infinity/,id);
       const seats=new Set(plan.units.map(unit=>unit.n));
-      assert.equal(seats.size,['aram','doom','rift'].includes(id)?15:50,id);
+      assert.equal(seats.size,['aram','doom'].includes(id)?15:50,id);
     }
   }
 });

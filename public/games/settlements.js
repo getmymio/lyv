@@ -1,3 +1,5 @@
+import {farmBoard} from './farm-map.js';
+import {winterBoard} from './village-map.js';
 // Each board has a distinct painted landscape with a corresponding region
 // of buildable terrain. World units remain stable when viewers change jobs.
 const tau=Math.PI*2,gold='#ffdb80',ice='#8af4ff',butter='#ffeecb',red='#fc7660',oak='#a26338',ink='#1a2034',green='#a5ed7b';
@@ -51,6 +53,7 @@ function spiral(w,h,cx,cy,rx,ry,index,n,twist=0){
  return [w*(cx+Math.cos(t)*rx),h*(cy+Math.sin(t)*ry),t];
 }
 function farm(a,s){
+ if(s.realtime)return farmBoard(a,s);
  const {w,h,v,n,p}=profile(a,s,0,'grass','#63834a');
  const {slots,k}=allot('farm',s,n,(u,t)=>v?t>.185&&t<.857&&u>.107&&u<.89:
    t>.29&&t<.865&&u>.252-.028*Math.sin(t*5)&&u<.861-t*.03&&(u<.64||t<.79)&&(u>.29||t<.76));
@@ -89,6 +92,7 @@ function farm(a,s){
  marker(a,s,s.weather+'   ·   '+s.report[0]);
 }
 function village(a,s){
+ if(s.realtime)return winterBoard(a,s);
  const {w,h,v,n,p}=profile(a,s,1,'snow','#53729b');
  const cx=.508,cy=v?.442:.453;
  const shells=n<=23?[8,15]:n<=54?[10,19,25]:[12,20,27,Math.max(32,n-59)];

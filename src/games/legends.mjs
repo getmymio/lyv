@@ -1,107 +1,421 @@
+import {actionMs} from './live-time.mjs';
 import {dungeon} from './dungeon.mjs';
-// The ascent resolves everyone together, then moves the kill plane once.
-// Never eliminate a trailing climber before their own jump has landed.
-const pick=(cmd,label)=>({cmd:'!'+cmd,label});
-const total=items=>items.reduce((n,p)=>n+p.points,0);
-const entries=s=>Object.entries(s.members);
-const list=(s,p,{choices,actions})=>[...choices,...actions];
-const summit=28;
-const trail=(n,side,seed)=>{
- if(n<=0||n>=summit)return 'camp';
- const m=(n*13+Math.floor(n/3)*7+side*5+seed)%11;
- return m<3?'ice':m<5?'spring':m===5?'camp':m===6?'crystal':'stone';
-};
-const wind=(s,t=s.t)=>[0,1,0,-1,-1,0,1,0,-1,1][(s.seed+t)%10];
-const levelInfo=(s,n)=>[trail(n,0,s.seed),trail(n,1,s.seed)];
-const tools=['!rope','!spikes'];
-const climbs=[pick('hop','+1'),pick('vault','+2 costs 2'),pick('dash','+3 costs 4'),pick('turn','Swap and hop'),pick('rest','Recover 4')];
-const hiking=[pick('rope','Catch a slip'),pick('spikes','Grip ice')];
-const climber={
- individual:true,verbs:['hop','vault','dash','turn','rest','jump'],personalVerbs:['rope','spikes'],
- interactions:tools,playerChoices:list,
- create({random}){return {members:{},t:0,seed:Math.floor(10*random()),high:0,cut:0,falls:0}},
- join(s,p,{returning}={}){
-   const start=Math.max(0,s.high-3);
-   const m=returning||{level:start,energy:5,side:(+p.key-1)%2,gear:0,shards:0,out:false};
-   s.members[p.key]=m;
-   if(m.level<s.cut)m.out=true;
 
- },
- checkout:(s,p)=>s.members[p.key],
- leave(s,k){
-   delete s.members[k];
-   const crew=entries(s);
-   if(crew.length&&crew.every(([,m])=>m.out))return {end:'lost',note:'The last climber left the ridge.'};
- },
- canMove:(s,p)=>!s.members[p.key]?.out,
- validPersonal:(s,cmd)=>tools.includes(cmd),
- personal(s,cmd,{player:p}){
-   const m=s.members[p.key];m.gear=tools.indexOf(cmd);
-   return {note:`#${p.key} equipped ${cmd.slice(1)}.`}
- },
- parse(s,cmd){
-   if(/^!(hop|vault|dash)( (left|right))?$|^!(turn|rest)$/.test(cmd))return cmd;
-   const match=/^!jump (\d{1,2}) (\d{1,3})$/.exec(cmd);
-   if(match&&+match[1]>=20&&+match[1]<=89&&+match[2]>0&&+match[2]<=100)return cmd;
- },
- member(s,p){
-   const m=s.members[p.key]; if(!m)return;
-   return {role:m.out?'Fallen':m.side?'East ridge':'West ridge',level:m.level+1,detail:`Ledge ${m.level} · ${m.energy} stamina · ${m.gear?'spikes':'rope'}`};
- },
- stats(s,p){
-   const m=s.members[p.key];
-   return {personal:{Ledge:m.level,Stamina:m.energy,Crystals:m.shards,'Next three on your side':[1,2,3].map(n=>levelInfo(s,m.level+n)[m.side]).join(' / ')},
-     shared:{Highest:s.high,'Lowest safe':s.cut,Wind:['West','Still','East'][wind(s)+1]}};
- },
- view(s){
-   return {scene:{high:s.high,cut:s.cut,wind:wind(s),summit,
-     ledges:Array.from({length:9},(_,i)=>levelInfo(s,i+s.cut)),
-     units:entries(s).filter(([,p])=>!p.out).map(([n,m])=>({n:+n,level:m.level,side:m.side,gear:m.gear,energy:m.energy}))},
-     prompt:'First to ledge 28 wins. The leader raises the red line. Below it, you fall out.',
-     stats:['Peak '+s.high+'/'+summit,'Wind '+['←','·','→'][wind(s)+1],'Out '+s.falls],
-     seconds:15,choices:climbs,actions:hiking,
-     hint:'Add left or right to a jump. Hop +1, vault +2 for 2 stamina, dash +3 for 4. Dashes drift in wind. Spikes grip ice. Rope catches a slide. !jump 70 85 aims right at high power.'};
- },
- act(s,cmd,{responses}){
-   const awards=[],landed=[];
-   for(const {player,cmd:order} of responses){
-     const m=s.members[player.key];if(!m||m.out)continue;
-     let [move,dir,power]=order.split(' ');
-     if(move==='!jump'){
-       move=+power>=80?'!dash':+power>=45?'!vault':'!hop';
-       dir=+dir<55?'left':'right';
-     }
-     const cost=move==='!dash'?4:move==='!vault'?2:0;
-     if(move==='!rest'||cost>m.energy){m.energy=Math.min(6,m.energy+4);continue;}
-     m.side=move==='!turn'?1-m.side:dir?Number(dir==='right'):m.side;
-     if(move==='!dash'&&wind(s))m.side=Number(wind(s)>0);
-     const old=m.level;
-     m.level+=1+cost/2;
-     m.energy=Math.min(6,m.energy-cost+Number(!cost));
-     const tile=trail(m.level,m.side,s.seed);
-     if(tile==='ice'&&!m.gear)m.level--;
-     if(tile==='spring')m.level++;
-     if(tile==='crystal'){m.shards++;m.energy=Math.min(6,m.energy+2)}
-     if(tile==='camp')m.energy=6;
-     // A rope also anchors the climber on the exposed final approaches.
-     if(wind(s)&&cost===4&&m.gear&&tile!=='ice'&&m.level<summit)m.level--;
-     m.level=Math.min(summit,m.level);
-     s.high=Math.max(m.level,s.high);
-     if(m.level===summit)landed.push(player.key);
-     awards.push({key:player.key,points:Math.max(0,m.level-old)+Number(tile==='crystal')*3});
-   }
-   s.t++;s.cut=Math.max(0,s.high-7);
-   let fell=0;
-   for(const [,m] of entries(s))if(!m.out&&m.level<s.cut){m.out=true;fell++;}
-   s.falls+=fell;
-   const alive=entries(s).filter(([,m])=>!m.out);
-   if(s.t>=32&&!landed.length&&alive.length>1){
-     const best=Math.max(...alive.map(([,m])=>m.level));
-     landed.push(...alive.filter(([,m])=>m.level===best).map(([n])=>n));
-   }
-   const end=landed.length?'won':s.t>=32||!alive.length?'lost':undefined;
-   return {points:total(awards),awards,delay:1.15,end,winners:landed,
-     note:landed.length?'Summit leaders '+landed.map(n=>'#'+n).join(' · '):end?'Storm closed the summit.':`Ledge ${s.high} · ${fell} fallen · safe from ${s.cut}`};
- }
+// Live races resolve each command on arrival. Archived turn replays
+// still use their shared starting positions and simultaneous landings.
+const summit=28,limit=32;
+const pick=(cmd,label)=>({cmd:'!'+cmd,label});
+const entries=s=>Object.entries(s.members);
+const trail=(n,side,seed)=>{
+  if(n<=0||n>=summit)return 'camp';
+  const m=(n*13+Math.floor(n/3)*7+side*5+seed)%11;
+  return m<3?'ice':m<5?'spring':m===5?'camp':m===6?'crystal':'stone';
+};
+const wind=(s,t=s.realtime?Math.floor((s.now-(s.startedAt??s.now))/6000):s.t)=>[0,1,0,-1,-1,0,1,0,-1,1][(s.seed+t)%10];
+const tile=(s,n,side)=>trail(n,side,s.seed);
+const ledges=s=>Array.from({length:11},(_,i)=>[tile(s,s.cut+i,0),tile(s,s.cut+i,1)]);
+const tools=['!rope','!spikes'];
+const climbs=[pick('hop','+1 · gain 1'),pick('vault','+2 · costs 2'),pick('dash','+3 · costs 4'),
+  pick('turn','Dodge and swap ridges'),pick('rest','Recover 4'),pick('brace','Block, counter · gain 2')];
+const push=pick('push','Shove nearest · costs 2');
+const hiking=[pick('rope','Limit a shove to 1'),pick('spikes','Grip ice')];
+const units=s=>entries(s).filter(([,m])=>!m.out).map(([key,m])=>({
+  n:+key,level:m.level,side:m.side,gear:m.gear,energy:m.energy,shards:m.shards,
+  protected:m.protected,cooldown:m.cooldown,...(s.realtime?{braced:m.braceUntil>s.now,dodging:m.dodgeUntil>s.now}:{})
+}));
+const canReach=(m,t)=>t&&m!==t&&!t.out&&!t.protected&&m.side===t.side&&
+  t.level>=m.level&&t.level<=m.level+1;
+function targets(s,p){
+  const m=s.members[p?.key],n=Number(p?.key);
+  if(!m||m.out||m.cooldown||m.energy<2||s.ended)return [];
+  // Prefer the same ledge. Cycle forward through seat numbers on ties so
+  // a busy starting ledge never directs every automatic push at seat one.
+  return entries(s).filter(([,t])=>canReach(m,t)).sort(([a,x],[b,y])=>
+    x.level-y.level||Number(+a<n)-Number(+b<n)||+a-+b).map(([key])=>+key);
+}
+function syntax(cmd){
+  if(cmd==='!push nearest')return true;
+  if(/^!(hop|vault|dash)( (left|right))?$|^!(turn|rest|brace)$|^!push( #?[1-9]\d*)?$/.test(cmd))return true;
+  const match=/^!jump (\d{1,2}) (\d{1,3})$/.exec(cmd);
+  return !!match&&+match[1]>=20&&+match[1]<=89&&+match[2]>0&&+match[2]<=100;
+}
+function orderError(s,cmd,p){
+  if(s.ended)return 'The climb is over.';
+  if(!syntax(cmd))return 'Try !hop left, !turn, !brace or !push 7.';
+  // A first command can also join. The room checks again after assigning
+  // the new seat and restoring any previous gear and cooldowns.
+  const m=s.members[p?.key];
+  if(!m)return '';
+  if(m.out)return 'You fell below the red line.';
+  if(!cmd.startsWith('!push'))return '';
+  if(m.cooldown)return 'Push is cooling down. Take another action this turn.';
+  if(m.energy<2)return 'Push needs 2 stamina. Try !brace or !rest.';
+  if(cmd==='!push'||cmd==='!push nearest')return targets(s,p).length?'':'No one in reach on your ridge.';
+  const t=s.members[cmd.slice(6).replace('#','')];
+  if(t===m)return 'Choose another climber.';
+  if(!t||t.out)return 'That climber is out of play.';
+  if(t.protected)return s.realtime?'That climber is protected for 1.6s after a hit.':'That climber is protected this turn.';
+  if(!canReach(m,t))return 'Choose your ridge and the same ledge or one above.';
+  return '';
+}
+function parse(s,cmd,{player}={}){
+  return orderError(s,cmd,player)?null:cmd.replace('!push nearest','!push').replace('!push #','!push ');
+}
+
+// Forecast an uncontested landing. Side changes on a turn happen before
+// the hop. An aimed jump is still vulnerable to a shove on its old ridge.
+function landing(s,m,cmd){
+  let [move,dir,power]=cmd.slice(1).split(' ');
+  if(move==='jump'){
+    move=+power>=80?'dash':+power>=45?'vault':'hop';
+    dir=+dir<55?'left':'right';
+  }
+  const cost=move==='dash'?4:move==='vault'||move==='push'?2:0;
+  const start={level:m.level,side:m.side,energy:m.energy,tile:null,move};
+  if(move==='idle')return {...start,result:'idle'};
+  if(move==='push')return {...start,energy:m.energy-2,result:'pushed'};
+  if(move==='brace')return {...start,energy:Math.min(6,m.energy+2),result:'braced'};
+  if(move==='rest'||cost>m.energy)
+    return {...start,energy:Math.min(6,m.energy+4),result:move==='rest'?'rested':'exhausted'};
+  let side=move==='turn'?1-m.side:dir?Number(dir==='right'):m.side;
+  if(move==='dash'&&wind(s))side=Number(wind(s)>0);
+  let level=m.level+1+cost/2;
+  let energy=Math.min(6,m.energy-cost+Number(!cost));
+  const surface=tile(s,level,side);
+  if(surface==='ice'&&!m.gear)level--;
+  if(surface==='spring')level++;
+  if(surface==='crystal')energy=Math.min(6,energy+2);
+  if(surface==='camp')energy=6;
+  if(wind(s)&&move==='dash'&&m.gear&&surface!=='ice'&&level<summit)level--;
+  return {level:Math.min(summit,level),side,energy,tile:surface,move,result:'climbed'};
+}
+function preview(s,cmd,p){
+  const m=s.members[p?.key];
+  return !m||orderError(s,cmd,p)?null:landing(s,m,cmd);
+}
+
+function plan(s,before,orders){
+  const events=before.map(({n,level,side})=>{
+    const cmd=orders.get(n)??'!idle';
+    const target=cmd==='!push'?targets(s,{key:String(n)})[0]:
+      cmd.startsWith('!push ')?Number(cmd.slice(6)):null;
+    return {n,action:cmd.slice(1).split(' ')[0],target,fromLevel:level,fromSide:side,
+      ...landing(s,s.members[n],cmd),out:false,drop:0,hitBy:null,counter:null,pushResult:null};
+  });
+  const bySeat=new Map(events.map(e=>[e.n,e]));
+  // Commit a single strongest impact. Direct shoves take priority over an
+  // equal counter, and seats are processed numerically, never in chat order.
+  const knock=(e,by,amount,kind)=>{
+    if(e.hitBy!==null&&(e.drop>amount||e.drop===amount&&(e.result==='shoved'||kind==='countered')))return;
+    e.drop=amount;e.hitBy=by;e.result=kind;
+  };
+  for(const e of events){
+    if(e.action!=='push')continue;
+    const victim=bySeat.get(e.target);
+    if(victim.action==='turn'){
+      e.pushResult='dodged';victim.result='dodged';
+    }else if(victim.action==='brace'){
+      if(victim.counter===null){
+        victim.counter=e.n;e.pushResult='countered';
+        knock(e,victim.n,1,'countered');
+      }else e.pushResult='blocked';
+    }else{
+      e.pushResult='pushed';
+      knock(victim,e.n,s.members[victim.n].gear?2:1,'shoved');
+    }
+    if(e.hitBy===null)e.result=e.pushResult;
+  }
+  for(const e of events){
+    if(e.hitBy===null)continue;
+    e.level=Math.max(0,e.fromLevel-e.drop);
+    e.drop=e.fromLevel-e.level;
+    e.side=e.fromSide;e.tile=null;
+    // Interrupted jumps spend nothing. A committed shove or rest still
+    // uses its own stamina budget even if its owner was also hit.
+    if(e.action!=='push'&&e.action!=='rest')e.energy=s.members[e.n].energy;
+  }
+  return events;
+}
+function summary(e){
+  const lines=[];
+  if(e.target!==null)lines.push(({pushed:'Pushed',countered:'Countered by',dodged:'Dodged by',blocked:'Blocked by'})[e.pushResult]+' #'+e.target);
+  if(e.result==='shoved')lines.push('Shoved by #'+e.hitBy);
+  if(e.drop)lines.push('−'+e.drop+' ledge'+(e.drop===1?'':'s'));
+  if(e.action==='brace')lines.push(e.counter===null?'Braced':'Countered #'+e.counter);
+  if(e.action==='turn'&&e.result==='dodged')lines.push('Dodged');
+  if(e.result==='exhausted')lines.push('Low stamina · rested');
+  if(e.result==='rested')lines.push('Rested');
+  if(e.tile)lines.push(e.tile);
+  lines.push('Ledge '+e.level,e.out?'Out':e.energy+' stamina');
+  return lines.join(' · ');
+}
+function act(s,cmd,{responses,player,now}={}){
+  if(s.realtime)return liveMove(s,cmd,{player,now});
+  const orders=new Map();
+  for(const r of responses??[{player,cmd}]){
+    const n=Number(r.player?.key);
+    if(!s.members[n]||orders.has(n))return {error:'Send one order per climber.'};
+    const order=parse(s,r.cmd,{player:r.player});
+    if(!order)return {error:orderError(s,r.cmd,r.player)};
+    orders.set(n,order);
+  }
+  if(!orders.size)return {error:'Waiting for a climbing order.'};
+  const before=units(s),events=plan(s,before,orders);
+  s.replay={turn:s.t+1,cut:s.cut,wind:wind(s),ledges:ledges(s),before,events};
+  s.t++;
+  for(const e of events)s.high=Math.max(s.high,e.level);
+  s.cut=Math.max(0,s.high-7);
+  const awards=[],landed=[],alive=[];
+  let fell=0,shoves=0;
+  for(const e of events){
+    const key=String(e.n),m=s.members[key];
+    m.level=e.level;m.side=e.side;m.energy=e.energy;
+    m.cooldown=Number(e.action==='push');
+    m.protected=e.hitBy!==null;
+    m.lastTurn=s.t;
+    if(e.tile==='crystal')m.shards++;
+    e.out=m.out=m.level<s.cut;
+    if(m.out)fell++;
+    else alive.push(e);
+    if(e.result==='shoved')shoves++;
+    if(m.level===summit)landed.push(key);
+    if(orders.has(e.n))awards.push({key,points:Math.max(0,m.level-e.fromLevel)+Number(e.tile==='crystal')*3});
+    m.last=summary(e);
+  }
+  s.falls+=fell;
+  if(s.t>=limit&&!landed.length&&alive.length>1){
+    const best=Math.max(...alive.map(e=>e.level));
+    landed.push(...alive.filter(e=>e.level===best).map(e=>String(e.n)));
+  }
+  const end=landed.length?'won':s.t>=limit||!alive.length?'lost':undefined;
+  s.ended=!!end;
+  return {points:awards.reduce((n,a)=>n+a.points,0),awards,delay:2.35,end,winners:landed,
+    note:landed.length?'Summit leaders '+landed.map(n=>'#'+n).join(' · '):end?'Storm closed the summit.':
+      'Ledge '+s.high+' · '+shoves+' shoved · '+fell+' fallen · safe from '+s.cut};
+}
+// Live play uses a single room clock. Only wind and defenses depend on
+// elapsed time. Another viewer acting never advances your timers.
+function tick(s,{now=s.now}={}){
+  if(!s.realtime||s.ended)return null;
+  const priorWind=wind(s);
+  s.now=Math.max(now,s.now);
+  let dirty=wind(s)!==priorWind;
+  for(const m of Object.values(s.members)){
+    for(const key of ['braceUntil','dodgeUntil','protectedUntil']){
+      if(m[key]&&m[key]<=s.now){
+        m[key]=0;
+        dirty=true;
+      }
+    }
+    m.protected=m.protectedUntil>s.now;
+  }
+  if(s.replay?.events.some(e=>s.now-e.at>=actionMs)){
+    pruneReplay(s);
+    dirty=true;
+  }
+  return dirty?{}:null;
+}
+
+function pruneReplay(s){
+  if(!s.realtime||!s.replay)return;
+  const events=s.replay.events.filter(e=>s.members[e.n]&&s.now-e.at<actionMs);
+  if(!events.length){s.replay=null;return;}
+  const moving=new Set(events.map(e=>e.n));
+  const before=s.replay.before.filter(u=>moving.has(u.n));
+  for(const u of units(s))if(!moving.has(u.n))before.push(u);
+  s.replay={...s.replay,before,events};
+}
+
+// Equal heights share a place. Fallen climbers follow the survivors, in
+// reverse order of elimination. A shared fall is broken by landing height.
+function standings(s){
+  const compare=(a,b)=>Number(a.out)-Number(b.out)||
+    (a.out?(b.fellAt??0)-(a.fellAt??0):0)||b.level-a.level;
+  const rows=entries(s).map(([key,m])=>({n:+key,level:m.level,out:m.out,fellAt:m.fellAt})).sort(compare);
+  rows.forEach((row,i)=>{row.rank=i&&!compare(row,rows[i-1])?rows[i-1].rank:i+1});
+  return rows;
+}
+function liveMove(s,cmd,{player,now}){
+  if(cmd==='!push nearest')cmd='!push';
+  tick(s,{now});
+  const m=s.members[player?.key];
+  const error=orderError(s,cmd,player);
+  if(error||!m)return {error:error||'Join the climb first.'};
+  s.startedAt??=s.now;
+  const n=Number(player.key),before=units(s),cut=s.cut;
+  const event=(id,action)=> {
+    const p=s.members[id];
+    return {n:id,action,fromLevel:p.level,fromSide:p.side,level:p.level,side:p.side,
+      energy:p.energy,drop:0,target:null,counter:null,hitBy:null,tile:null,at:s.now,seq:s.t+1};
+  };
+  const e=Object.assign(event(n,cmd.slice(1).split(' ')[0]),landing(s,m,cmd));
+  const changed=new Map([[n,e]]);
+  m.braceUntil=m.dodgeUntil=0;
+  if(e.action==='brace'){
+    m.braceUntil=s.now+2*actionMs;
+    m.counterReady=true;
+  }
+  if(e.action==='turn')m.dodgeUntil=s.now+actionMs;
+  const knock=(target,by,amount,kind)=>{
+    const victim=s.members[target.n];
+    target.hitBy=by;
+    target.drop=Math.min(amount,target.level);
+    target.level-=target.drop;
+    target.result=kind;
+    if(amount&&target.level<s.cut)s.members[by].knockouts++;
+    victim.protected=true;
+    victim.protectedUntil=s.now+2*actionMs;
+  };
+  if(e.action==='push'){
+    e.target=cmd==='!push'?targets(s,player)[0]:Number(cmd.slice(6).replace('#',''));
+    const rival=s.members[e.target];
+    const victim=event(e.target,'idle');
+    changed.set(victim.n,victim);
+    if(rival.dodgeUntil>s.now){
+      victim.action='turn';
+      victim.result=e.pushResult='dodged';
+      rival.dodges++;
+    }else if(rival.braceUntil>s.now){
+      victim.action='brace';
+      victim.result='braced';
+      e.pushResult='blocked';
+      if(rival.counterReady&&!m.protected){
+        rival.counterReady=false;
+        rival.counters++;
+        victim.counter=n;
+        e.pushResult='countered';
+        knock(e,victim.n,1,'countered');
+      }
+    }else{
+      e.pushResult='pushed';
+      knock(victim,n,rival.gear?2:1,'shoved');
+      if(victim.drop)m.shoves++;
+    }
+    e.result=e.pushResult;
+  }
+  s.t++;
+  m.best=Math.max(m.best,e.level);
+  s.high=Math.max(s.high,e.level);
+  s.cut=Math.max(0,s.high-7);
+  if(e.tile==='crystal')m.shards++;
+  for(const {n:id} of before){
+    const p=s.members[id];
+    if(!changed.has(id)&&p.level<s.cut)changed.set(id,event(id,'idle'));
+    const move=changed.get(id);
+    if(!move)continue;
+    p.level=move.level;p.side=move.side;p.energy=move.energy;
+    move.out=p.out=p.level<s.cut;
+    if(p.out){p.fellAt=s.t;s.falls++;}
+    p.last=summary(move);
+  }
+  // Preserve concurrent trajectories, including a player's first position
+  // and a rising camera, across multiple chat deliveries in a single frame.
+  const previous=s.replay;
+  const starts=new Map(before.map(u=>[u.n,u]));
+  const events=new Map();
+  if(previous){
+    const old=new Map(previous.before.map(u=>[u.n,u]));
+    for(const move of previous.events){
+      if(changed.has(move.n)||s.now-move.at>=actionMs||!s.members[move.n])continue;
+      starts.set(move.n,old.get(move.n));
+      events.set(move.n,move);
+    }
+  }
+  for(const [id,move] of changed)events.set(id,move);
+  const rising=previous&&previous.cut<cut&&s.now-previous.cutAt<450;
+  const priorCut=rising?previous.cut:cut;
+  s.replay={turn:s.t,at:s.now,cutAt:rising?previous.cutAt:s.now,cut:priorCut,
+    ledges:ledges({...s,cut:priorCut}),before:[...starts.values()],events:[...events.values()]};
+  const points=Math.max(0,e.level-e.fromLevel)+Number(e.tile==='crystal')*3;
+  const won=m.level===summit;
+  const lost=!won&&Object.values(s.members).every(p=>p.out);
+  s.ended=won||lost;
+  if(won)s.finish={n,elapsedMs:Math.round(s.now-s.startedAt)};
+  return {points,awards:[{key:player.key,points}],end:won?'won':lost?'lost':undefined,
+    winners:won?[player.key]:[],note:won?'#'+n+' reached the summit':lost?'The last climber fell.':'#'+n+' · '+m.last};
+}
+const liveHint='Act immediately every 0.8s. !push 7 drops a rival on your ridge. !brace counters for 1.6s. !turn jumps across and dodges for 0.8s.';
+const liveHelp=liveHint+' !hop +1, !vault +2 costs 2, !dash +3 costs 4. Add left or right. !jump 70 85 aims right. !rest restores 4. !push costs 2, same ledge or one above. !rope limits a shove to 1 ledge, !spikes grip ice. A hit gives 1.6s of protection.';
+const hint='Push a rival on your ridge at your level or one higher for 2 stamina. !brace blocks and counters. !turn dodges and hops. !rope limits drops to 1. !spikes grip ice.';
+const help='!hop +1, !vault +2 costs 2, !dash +3 costs 4. Add left or right. !jump 70 85 aims right. Wind steers dashes. !push 7 or !push for nearest costs 2. Same ridge, same ledge or one above. !brace counters one and restores 2. !turn dodges. !rest restores 4. A shove drops 2, or 1 with !rope. !spikes grip ice. One turn of protection after a hit and cooldown after a push.';
+export const climber={
+  realtime:true,keepProgress:true,tick,standings,individual:true,verbs:['hop','vault','dash','turn','rest','jump','push','brace'],personalVerbs:['rope','spikes'],
+  interactions:tools,targets,orderError,parse,preview,tile,act,
+  create({random=Math.random,realtime=false,now=0}={}){return {realtime,now,members:{},t:0,seed:Math.floor(10*random()),high:0,cut:0,falls:0,replay:null};},
+  entryError(s,cmd,p,returning){
+    if(!s.realtime||!cmd.startsWith('!push'))return '';
+    // A first valid action may enroll a player. Test the proposed seat and
+    // gear privately before allocating a number or issuing panel access.
+    const trial={...s,members:{...s.members},replay:null};
+    climber.join(trial,p,{returning:returning&&{...returning}});
+    return orderError(trial,cmd,p);
+  },
+  join(s,p,{returning}={}){
+    if(s.members[p.key])return;
+    const m=returning||{level:Math.max(0,s.high-3),energy:5,side:(+p.key-1)%2,gear:0,shards:0,
+      out:false,last:'Ready to climb',cooldown:0,protected:false};
+    if(s.realtime){
+      m.best??=m.level;
+      m.shoves??=0;m.counters??=0;m.dodges??=0;m.knockouts??=0;
+      m.protected=m.protectedUntil>s.now;
+      if(!m.out&&m.level<s.cut){
+        m.fellAt=s.t;
+        m.last='Out · Ledge '+m.level+' fell below the red line';
+        s.falls++;
+      }
+    }else if(m.lastTurn!==s.t){m.cooldown=0;m.protected=false;}
+    if(m.level<s.cut)m.out=true;
+    s.members[p.key]=m;
+    pruneReplay(s);
+  },
+  checkout:(s,p)=>s.members[p.key],
+  leave(s,k){
+    delete s.members[k];
+    pruneReplay(s);
+    const crew=entries(s);
+    if(crew.length&&crew.every(([,m])=>m.out))return {end:'lost',note:'The last climber left the ridge.'};
+  },
+  canMove:(s,p)=>!s.members[p.key]?.out,
+  validPersonal:(s,cmd)=>tools.includes(cmd),
+  personal(s,cmd,{player:p}){
+    const m=s.members[p.key];
+    if(!m||m.out||s.ended||!tools.includes(cmd))return {error:'Choose !rope or !spikes while climbing.'};
+    m.gear=tools.indexOf(cmd);
+    if(s.realtime)m.last='Equipped '+cmd.slice(1)+' · Ledge '+m.level+' · '+m.energy+' stamina';
+    return {note:'#'+p.key+' equipped '+cmd.slice(1)+'.'};
+  },
+  playerChoices(s,p){
+    const m=s.members[p.key];
+    if(!m||m.out||s.ended)return [];
+    const seats=targets(s,p),choices=s.realtime?
+      climbs.filter(c=>landing(s,m,c.cmd).result!=='exhausted'):[...climbs];
+    if(seats.length)choices.push(pick('push','Nearest · #'+seats[0]),...seats.map(n=>pick('push '+n,'Ledge '+s.members[n].level)));
+    return [...choices,...hiking];
+  },
+  member(s,p){
+    const m=s.members[p.key];if(!m)return;
+    return {role:m.out?'Fallen':m.side?'East ridge':'West ridge',level:m.level+1,
+      detail:'Ledge '+m.level+' · '+m.energy+' stamina · '+(m.gear?'spikes':'rope')};
+  },
+  stats(s,p){
+    const m=s.members[p.key],seats=targets(s,p);
+    const route=[1,2,3].filter(n=>m.level+n<=summit).map(n=>m.level+n===summit?'summit':tile(s,m.level+n,m.side));
+    const rank=s.realtime?standings(s).find(r=>r.n===Number(p.key))?.rank:null;
+    return {personal:{Ledge:m.level,Stamina:m.energy,Crystals:m.shards,
+      ...(s.realtime?{Place:rank+' / '+entries(s).length,Best:m.best,Shoves:m.shoves,Counters:m.counters,Dodges:m.dodges,Knockouts:m.knockouts}:{}),
+      Push:m.out||s.ended?null:m.cooldown?'Cooling down':m.energy<2?'Need 2 stamina':seats.length?'Nearest #'+seats[0]:'No target in reach',
+      Protection:m.out||s.ended?null:s.realtime?m.protected?'Hit shield':m.braceUntil>s.now?'Braced':m.dodgeUntil>s.now?'Dodging':'None':m.protected?'This turn':'None',
+      [s.realtime?'Last action':'Last turn']:m.last,
+      'Next three on your side':m.out||s.ended?null:route.join(' / ')},
+      shared:{Highest:s.high,'Lowest safe':s.cut,Wind:['West','Still','East'][wind(s)+1]}};
+  },
+  view(s){
+    return {scene:{realtime:s.realtime,now:s.now,finish:s.finish,
+      windIn:s.startedAt==null?null:6000-(s.now-s.startedAt)%6000,high:s.high,cut:s.cut,wind:wind(s),summit,turn:s.t,ledges:ledges(s),units:units(s),replay:s.replay},
+      prompt:'First to ledge 28 wins. The leader raises the red line. Below it, you fall out.',
+      stats:['Peak '+s.high+'/'+summit,'Wind '+['←','·','→'][wind(s)+1],'Out '+s.falls],
+      seconds:s.realtime?0:15,choices:[...climbs,push],actions:hiking,
+      hint:s.realtime?liveHint:hint,help:s.realtime?liveHelp:help};
+  }
 };
 export const games={climber,dungeon};

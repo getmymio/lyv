@@ -206,7 +206,7 @@ function animate(role,b,time,{n=0,phase:t=Infinity,action,travel=1,hurt,down,rev
      if(action==='forge')rotate(grip,-.27*prep,0,-.32*prep+.15*use);
      rotate(offArm,-.28*reach,.25*reach,-.24*reach);
    }
-   if(action==='heal'||action==='revive'||action==='cast'||action==='break'){
+   if(action==='heal'||action==='revive'||action==='cast'||action==='break'||action==='flare'){
      const support=action==='heal'||action==='revive';
      const lift=support?pulse(t,.09,.51,.83,1.12):pulse(t,.08,.45,.62,.98);
      if(support){

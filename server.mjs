@@ -15,7 +15,7 @@ import {createMediaAccess} from './src/media-access.mjs';
 import {createMediaTunnelInstaller} from './src/media-tunnel-binary.mjs';
 import {resolveTileAction} from './src/show.mjs';
 import {createFishing} from './src/fishing.mjs';
-import {createGameRoom} from './src/games/room.mjs';
+import {createGameRoom,publishedGames} from './src/games/room.mjs';
 import {createPlayerPanels} from './src/games/panels.mjs';
 import {viewerQuizCommand} from './src/quiz.mjs';
 import {createObsControl} from './src/obs.mjs';
@@ -24,6 +24,7 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const publicRoot = join(root, 'public');
 const maxBody = 512 * 1024;
 const mime = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.ogg':'audio/ogg',
   '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml', '.webp':'image/webp', '.png': 'image/png', '.ico': 'image/x-icon'};
 
@@ -120,8 +121,8 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
     onLeave:key=>panels[mode].revoke(key)
   });
   const gameRooms = {
-    rehearsal:createGameRoom({...panelHooks('rehearsal'),clock:time,file:file+'.games-rehearsal-campaigns.json'}),
-    live:createGameRoom({...panelHooks('live'),clock:time,file:file+'.games-live-campaigns.json',live:true,
+    rehearsal:createGameRoom({...panelHooks('rehearsal'),clock:time,file:file+'.games-rehearsal-campaigns.json',lineup:publishedGames}),
+    live:createGameRoom({...panelHooks('live'),clock:time,file:file+'.games-live-campaigns.json',live:true,lineup:publishedGames,
       post:text=>live.execute('twitch','reply',{text},randomUUID())})
   };
   const gameViews = {rehearsal:['games','games-output'],live:['live-games','live-games-output']};

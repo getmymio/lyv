@@ -72,13 +72,60 @@
     </section>
 
     <section id="dashboard" aria-label="Your game" hidden>
+      <section id="league" aria-label="Your fighter" hidden>
+        <div class="duelist">
+          <h2 id="league-role"></h2>
+          <p id="league-lane"></p>
+        </div>
+        <dl id="league-bars" aria-label="Health and experience"></dl>
+        <dl id="league-kda" aria-label="Combat record"></dl>
+        <p id="league-unlock"></p>
+        <p id="league-result"></p>
+        <p id="league-wait" role="status"></p>
+      </section>
+      <section id="winter" aria-label="Winter watch" hidden>
+        <div class="weather">
+          <strong id="winter-weather"></strong>
+          <p>Forecast <span id="winter-forecast"></span></p>
+        </div>
+        <p id="winter-alert" role="status" aria-atomic="true"></p>
+        <dl id="winter-levels" aria-label="Your exposure and village reserves">
+          <div data-stat="Cold">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3m0 16-3-3-3 3M3 11l4-1-1-4m12 12-1-4 4-1M3 13l4 1-1 4m12-12-1 4 4 1"/></svg>My cold</dt>
+            <dd></dd>
+          </div>
+          <div data-stat="Heat">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a8 8 0 0 1-7-12l2 3c.2-4 5-6 4-11 6 3 6 9 6 10l2-4c5 8-1 14-7 14ZM9 21q-1-3 3-7 4 4 3 7"/></svg>Heat</dt>
+            <dd></dd>
+          </div>
+          <div data-stat="Food">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11h20M3 11q1 9 9 9t9-9M8 21h8M7 8Q4 6 7 3m5 5q-3-2 0-6m5 6q-3-2 0-5"/></svg>Food</dt>
+            <dd></dd>
+          </div>
+          <div data-stat="Hope">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17h20M6 17a6 6 0 0 1 12 0m-6-9V3m-7 8L2 8m17 3 3-3M6 21h12"/></svg>Hope</dt>
+            <dd></dd>
+          </div>
+        </dl>
+        <div class="assignment">
+          <p>My duty <strong id="winter-duty"></strong></p>
+          <p>Next batch <strong id="winter-batch"></strong></p>
+        </div>
+        <p id="winter-result"></p>
+        <dl id="winter-stores" aria-label="Village supplies"></dl>
+      </section>
       <section id="adventurer" aria-label="Your adventurer" hidden>
         <dl id="vitals" aria-label="Resources"></dl>
         <dl id="situation" aria-label="Turn report" aria-live="polite" aria-atomic="true"></dl>
       </section>
+      <dl id="port-wallet" aria-label="Portfolio" hidden>
+        <div><dt>Net worth</dt><dd id="port-worth"></dd></div>
+        <div><dt>Cash</dt><dd id="port-cash"></dd></div>
+        <div><dt>Players</dt><dd id="port-count"></dd></div>
+      </dl>
       <dl class="totals">
         <div><dt>My score</dt><dd id="score"></dd></div>
-        <div><dt>Turn</dt><dd id="turn"></dd></div>
+        <div><dt id="turn-label">Turn</dt><dd id="turn"></dd></div>
         <div><dt>Players</dt><dd id="players"></dd></div>
       </dl>
       <div class="layout">
@@ -99,7 +146,17 @@
         <section class="panel commands" aria-labelledby="actions">
           <h2 id="actions">Play in chat</h2>
           <p id="prompt"></p>
+          <p id="winter-stay" hidden></p>
           <p id="copy-help">Tap to copy, then paste in the stream’s chat.</p>
+          <div id="port-modes" role="group" aria-label="Order type" hidden>
+            <button type="button" id="port-move" aria-controls="choices">Move</button>
+            <button type="button" id="port-trade" aria-controls="port-districts choices">Trade</button>
+          </div>
+          <div id="port-districts" role="group" aria-label="District" hidden></div>
+          <p id="port-order" role="status" aria-atomic="true"></p>
+          <button type="button" id="port-suggestion" hidden>Copy suggestion <code></code>
+            <svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.8"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4Q15 3 13 3H5Q3 3 3 5V13Q3 15 5 15H6"/></svg>
+          </button>
           <div id="command-groups" role="group" aria-label="Command type" hidden></div>
           <p id="group-tip"></p>
           <label id="order-destination" for="room-number" hidden>Destination

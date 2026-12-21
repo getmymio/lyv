@@ -1,3 +1,6 @@
+import {farm as farmSimulator} from './farm.mjs';
+import {village as forestVillage} from './village.mjs';
+
 // A round closes only after an order. Every submitted order runs, and personal
 // decisions stay on that person's property until they change its configuration.
 const pair=(a,b)=>a+'/'+b;
@@ -522,4 +525,7 @@ const chaser=make({
     return 'Mile '+w.mile+' · '+(s.output-was)+' water · Energy '+w.energy;
   }
 });
+// Keep the simultaneous settlement rules available for archived seasons.
+// Rehearsals and broadcasts share the live farm and winter simulations.
 export const games={farm,tavern,aquarium,trade,water,village,metro,temple,air,chaser};
+export const activeSettlements={...games,farm:farmSimulator,village:forestVillage};

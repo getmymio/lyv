@@ -1,3 +1,5 @@
+import {createPort} from './streamopoly.js';
+import {createGameAudio} from './game-audio.js';
 import {createScene} from './production.js';
 import {symbol} from './symbols.js';
 import {html} from '../ui.js';
@@ -7,9 +9,9 @@ export const catalogue={
   trails:["Scent Trails","Strategy","Lead your ant past beetles, escort carriers and hatch reinforcements.","#bce78f",null],
   aquarium:["Community Aquarium","Cosy","Keep a nursery clean and release schools of gobies and angelfish.","#7ce2ed",null],
   checkpoint:["Border Checkpoint","Puzzle","Inspect one ferry each day. Check its seal, date and cargo before you clear it.","#89d7d5",null],
-  climber:["Rage Climber","Skill","Race to ledge 28 on two exposed ridges. Anyone below the rising red line falls out.","#ffc180",null],
+  climber:["Rage Climber","Skill","Race to ledge 28. Shove nearby rivals, brace or dodge. Stay above the red line.","#ffc180",null],
   train:["The Midnight Express","Puzzle","Staff your carriage and keep the train rolling through each station’s shortage.","#c4c3ff",null],
-  farm:["Co-op Farm","Cosy","Work your own field. Time grain or fruit harvests around rain and ship enough crates together.","#dbdf80",null],
+  farm:["Chatterfield Farm","Cosy","Tend your plot, look after the animals and deliver goods to the townsfolk. Neglected chores pay extra.","#dbdf80",null],
   battler:["Voting Auto-Battler","Strategy","Draft together, upgrade at your own forge and win eight battles in fourteen rounds.","#ffab98",null],
   habitat:["Who Lives Here?","Puzzle","Read the clues, restore a habitat and bring its missing residents home.","#b8ed99","neighbours"],
   post:["The Neighbourhood Post","Puzzle","Follow the invitations to deliver parcels and unlock cheaper travel for everyone.","#ffbc95","neighbours"],
@@ -20,11 +22,11 @@ export const catalogue={
   water:["Water for the City","Strategy","Expand a hillside district and divert water before the cistern runs dry.","#79eadf","cities"],
   trade:["Archipelago Trade","Strategy","Choose a cargo and sail between islands. Crowded markets drive down prices.","#ffd175","cities"],
   temple:["City of the Pantheon","Strategy","Build a sanctuary and time offerings to welcome the next procession.","#ffe4a0","cities"],
-  village:["Forest Village","Survival","Stock your cabin with food and fuel. Keep the village warm for fifteen nights.","#aff1d6","cities"],
+  village:["Forest Village","Survival","Work together through three blizzards. Feed the village, keep the furnace burning and follow rescue flares.","#ffce81","cities"],
   metro:["Twitch Metropolis","Strategy","Build homes, power shops and move commuters in your own city block.","#72efff","cities"],
   food:["Rival Food Truck Street","Rivalry","Compete for tips on a street where every truck draws from the same crowd.","#ffcc94","cities"],
   party:["Chat Party","Board","Race three routes through changing hazards. Four festival contests break up the race.","#ffc978","rivals"],
-  estate:["Streamopoly","Board","Choose a borough, bid for deeds and collect rent over sixteen auctions.","#88ebd1","rivals"],
+  estate:["Streamopoly","Board","Roll for prizes or trade across six districts. Highest net worth after 16 markets wins.","#88ebd1","rivals"],
   raid:["Tag-Team Raid Boss","Co-op","Read the hydra’s mark. Cover, heal or break its shield at the right moment.","#ffab84","rivals"],
   regiment:["Regiment Captains","Strategy","Lead a company through three contested fronts. Terrain and weather change the fight.","#abd9ff","rivals"],
   horde:["Endless Horde","Survival","Evolve your weapon to counter the swarms and defend a shared generator.","#6df5c2","rivals"],
@@ -32,7 +34,7 @@ export const catalogue={
   aram:["Minion MOBA · ARAM Chaos","Tactics","Three squads pull a siege engine across the ice. Freeze cables or salvage relics.","#8ae0ff","armies"],
   corners:["Corner Wave Wars","Strategy","Build your own tower and fund a wave to break a rival fortress.","#ffc483","armies"],
   doom:["Minion MOBA · Doom Bots","Co-op","Seal the cursed gate and bank sparks to destroy the machine before the beacon falls.","#ff9d91","armies"],
-  rift:["Minion MOBA · Classic Rift","Tactics","Win the bridges, shatter a gate and break the enemy heart. Redirect any order to top, mid or bot.","#87e6b7","armies"],
+  rift:["The League of Chatters","Tactics","Earn abilities in battle. Escort minions past the enemy tower and shatter the core.","#87e6b7","armies"],
   air:["Borrowed Air","Puzzle","Run an underground shaft. Expand bunks while keeping heat and oxygen in balance.","#6df7f2","expeditions"],
   chaser:["The Rain Chaser","Survival","Tend a roof garden on a moving giant. Bring rainwater to the valley before the herd tires.","#ade88c","expeditions"],
   nonogram:["Community Nonogram","Puzzle","Read a stained-glass grid and restore your assigned cell on fourteen different panes.","#d8b2ff",null],
@@ -60,16 +62,31 @@ export const resultTitle=value=>({won:'Victory',lost:'Try again',draw:'Draw'}[va
 
 export function broadcastScene(v,portrait=false) {
   const crew=(v.crew||[]).map(p=>({...p,name:p.label})).sort((a,b)=>a.number-b.number);
-  return {...v.scene,...(['dungeon','rift'].includes(v.id)?{present:!!v.animating,outcome:v.end}:{}),...(v.id==='trails'?{leading:v.leading}:{}),crew,focus:v.focus,
+  return {...v.scene,...(['dungeon','rift','climber'].includes(v.id)?{present:!!v.animating,outcome:v.end}:{}),...(v.id==='trails'?{leading:v.leading}:{}),crew,focus:v.focus,
     viewport:portrait?{w:900,h:1600,portrait}:{w:1200,h:675,portrait}};
 }
 
 function commands(v) {
   if(v.phase==='ended'||v.phase==='paused') return '';
+  if(v.id==='farm'&&v.scene.realtime){
+    if(!v.players)return v.npcPreview?'':'<span class="gm-pick gm-alt">!join</span><span class="gm-pick">!talk Pip</span><span class="gm-pick">!sow grain</span>';
+    const picks=['!join','!sow grain','!water','!reap','!work','!coop','!talk Pip','!quest','!deliver','!sell'];
+    return picks.map((cmd,i)=>`<span class="gm-pick${i===4||i===6?' gm-alt':''}">${cmd}</span>`).join('');
+  }
+  if(v.id==='climber'){
+    if(v.animating)return '';
+    const moves=['!join','!hop','!vault','!dash','!turn',...(v.scene.units.length>1?['!push']:[]),'!brace','!rest','!rope','!spikes'];
+    return moves.map((cmd,i)=>`<span class="gm-pick${i>=moves.length-2?' gm-alt':''}"${cmd==='!push'?' style="color:#ffba80"':''}>${cmd}</span>`).join('');
+  }
+  if(v.scene.league)return '';
   if(v.id==='rift'){
     if(v.animating)return '';
-    const orders=['!join','!push top','!cut mid','!guard bot','!siege','!hunt','!gank mid','!claim','!ward','!temper'];
-    const tip=!v.turn?'!class ranger':'!score';
+    const orders=['!join'];
+    if(!v.scene.people?.length||v.scene.people.some(m=>v.scene.front[m.lane]!==(m.team?-2:2)))orders.push('!push');
+    orders.push('!cut mid','!guard bot','!skill','!gank mid');
+    if(v.scene.people?.some(m=>m.mana>=2&&v.scene.front[m.lane]===(m.team?-2:2)&&(!v.realtime||v.scene.readyAt[m.lane]<=v.scene.now)))orders.push('!siege');
+    orders.push('!hunt','!claim','!ward','!temper');
+    const tip=!v.turn||v.scene.people?.some(m=>m.recovering)?'!class medic':'!score';
     return [...orders,tip].map((cmd,i)=>`<span class="gm-pick${i>=7?' gm-alt':''}">${cmd}</span>`).join('');
   }
   if(v.id==='dungeon'){
@@ -84,15 +101,18 @@ function commands(v) {
       floor>1&&units.some(m=>m.path==='base')?['!path force','!path grace']:
       floor>=3&&attack>=0?['!break in '+(attack+1),'!safe','!bold']:
       t%2?['!forge blade','ward','charm']:weak&&units.length>1?['!heal '+weak.n+' in '+(weak.slot+1),'!bold']:['!safe','!bold','!steady'];
-    const base=['!join','!hero','!strike in '+(rooms[1].hp||v.scene.boss?2:rooms.findIndex(r=>r.hp)+1),'!skill','!guard','!cast','!search','!heal',
+    const chests=rooms.flatMap((r,i)=>r.rune?[i+1]:[]);
+    const charged=units.some(m=>m.hp&&m.rune);
+    const target=v.scene.boss?rooms.findIndex(r=>!r.intent.hit):rooms.findIndex(r=>r.hp&&r.intent.hit<4);
+    const base=['!join','!scout',target<0?'!strike':'!strike in '+(target+1),'!skill','!guard',
+      chests.length?'!search in '+chests[t%chests.length]:'!cast',charged?'!flare':'!heal',
       dangerous<0?'!dodge':'!dodge in '+(dangerous+1)];
     return [...base,...tip].map((cmd,i)=>`<span class="gm-pick${i>=base.length?' gm-alt':''}">${html(cmd)}</span>`).join('');
   }
   const counts=new Map(v.counts?.map(({cmd,n})=>[cmd,n]));
   const picks=[...(v.choices||[]),...(v.actions||[])];
-  if(v.id==='climber')picks.push({cmd:'!vault right',label:'Choose the right ridge'});
   if(!v.players)picks.unshift({cmd:'!join'});
-  const explain=['arena','horde','lift','cart','climber'].includes(v.id);
+  const explain=['arena','horde','lift','cart'].includes(v.id);
   return picks.map(({cmd,label},i)=>{
     const n=v.individual?0:counts.get(cmd);
     const lead=!v.individual&&cmd===v.leading;
@@ -110,7 +130,8 @@ export function stage(root) {
   </section>`;
   const screen=root.firstElementChild;
   const find=q=>screen.querySelector(q);
-  const picture=createScene(find('.gm-picture')), clock=find('.gm-head strong');
+  const clock=find('.gm-head strong');
+  let picture,port;
   let value,imageKey,received=0;
   function updateTimer() {
     const v=value;
@@ -123,6 +144,13 @@ export function stage(root) {
   function draw(){
     const v=value;
     if(!v) return;
+    if(port!==!!v.scene.port){
+      picture?.destroy();
+      port=!!v.scene.port;
+      picture=(port?createPort:createScene)(find('.gm-picture'));
+      screen.classList.toggle('gm-port',port);
+      imageKey='';
+    }
     const scene=broadcastScene(v,!!root.closest('.gm-vertical'));
     const stamp=v.id+JSON.stringify(scene);
     picture.update({...v,scene},imageKey!==stamp);
@@ -134,17 +162,20 @@ export function stage(root) {
     const [name,,,accent]=catalogue[v.id];
     screen.style.setProperty('--tone',accent);
     screen.dataset.game=v.id;
+    screen.classList.toggle('gm-league',!!v.scene.league);
     screen.dataset.phase=v.phase;
     screen.dataset.style=artStyle(v.id);
     const head=find('.gm-head div');
     head.title=name;
     const beat=v.id==='dungeon'&&v.animating&&v.scene.combat;
     const clash=v.id==='rift'&&v.animating&&v.scene.combat;
-    const stats=clash?['Wave '+clash.round+'/'+v.scene.limit,'Ruby '+clash.core[0]+' · Azure '+clash.core[1],'Resolving']:beat?['Depth '+beat.floor+'/'+v.scene.floorCount,'Turn '+beat.turn+'/'+v.scene.turnLimit,
+    const casts=clash?clash.orders.filter(o=>o.action==='skill').length:0;
+    const stats=clash?['Wave '+clash.round+'/'+v.scene.limit,'Ruby '+clash.core[0]+' · Azure '+clash.core[1],casts+' '+(casts===1?'cast':'casts')+' · '+clash.orders.filter(o=>o.ko).length+' KO']:beat?['Depth '+beat.floor+'/'+v.scene.floorCount,'Turn '+beat.turn+'/'+v.scene.turnLimit,
       beat.boss?'Dragon '+beat.dragon+' HP':'Seals '+beat.rooms.filter(r=>!r.hp).length+'/3']:v.stats;
     const depth=v.id==='dungeon'&&(beat||v.scene);
-    const detail=v.id==='rift'&&!clash&&v.scene.round>=12&&v.phase!=='ended'?
-      [stats[0],v.scene.round>=16?'Advance · +1 damage':'Advance · ranged hit',...stats.slice(2)]:depth?.floorName?[depth.floor+'/'+v.scene.floorCount+' · '+depth.floorName,...stats.slice(1)]:stats;
+    const quietFarm=v.id==='farm'&&v.scene.realtime&&!v.players&&v.phase!=='ended';
+    const detail=quietFarm?['Chatterfield Farm','NPCs only']:v.id==='rift'&&!clash&&v.scene.round>=12&&v.phase!=='ended'?
+      [stats[0],v.scene.round>=16?'Siege +1':'Advance ×2',...stats.slice(2)]:depth?.floorName?[depth.floor+'/'+v.scene.floorCount+' · '+depth.floorName,...stats.slice(1)]:stats;
     head.innerHTML=symbol(v.id)+(detail||[]).filter(stat=>!stat.startsWith('Best ')||v.id==='climber')
       .map(stat=>'<span>'+html(stat)+'</span>').join('');
     if(depth?.floorHint&&v.phase!=='ended'){
@@ -153,11 +184,12 @@ export function stage(root) {
       rule.textContent=depth.floorHint;
       head.append(rule);
     }
-    const n=v.players||0;
-    find('.gm-head aside span').textContent=n?(v.queued?v.queued+' queued':v.seconds&&v.votes?v.votes+'/'+n+(v.individual?' ready':' votes'):n+' playing'):'';
+    const win=v.id==='climber'&&v.scene.finish;
+    const n=v.realtime&&v.id==='climber'?v.scene.units.length:v.players||0;
+    find('.gm-head aside span').textContent=win?n+' survived':n?(v.queued?v.queued+' queued':v.seconds&&v.votes?v.votes+'/'+n+(v.individual?' ready':' votes'):n+' playing'):'';
     const notice=find('.gm-notice');
-    const resolving=['dungeon','rift'].includes(v.id)&&v.animating&&v.phase!=='paused';
-    notice.textContent=clash&&resolving?'':resolving?(v.note||''):v.phase==='paused'?'Paused':v.phase==='ended'?resultTitle(v)+'  ·  '+(v.note||v.score+' pts'):
+    const resolving=['dungeon','rift','climber'].includes(v.id)&&v.animating&&v.phase!=='paused';
+    notice.textContent=v.scene.results?'':win?`#${win.n} reached the summit · ${(win.elapsedMs/1000).toFixed(2)}s`:(clash||v.id==='climber')&&resolving?'':resolving?(v.note||''):v.phase==='paused'?'Paused':v.phase==='ended'?resultTitle(v)+'  ·  '+(v.note||v.score+' pts'):
       v.help||(v.animating?v.note:'');
     const dock=find('.gm-options');
     dock.innerHTML=commands(v);
@@ -171,7 +203,7 @@ export function stage(root) {
   return {update,destroy(){
     clearInterval(timer);
     orientation.disconnect();
-    picture.destroy();
+    picture?.destroy();
   }};
 }
 
@@ -179,12 +211,19 @@ export function mountGameDisplay(display,{liveMode,monitor,status}) {
   display.classList.add('gm-output');
   const params=new URLSearchParams(location.search);
   const orientation=matchMedia('(orientation: portrait)');
-  const fit=()=>display.classList.toggle('gm-vertical',params.get('layout')==='portrait'||
-    (params.get('layout')!=='landscape' && orientation.matches));
+  const audio=monitor?null:createGameAudio();
+  let stop,board,active,pending,frame;
+  const mix=()=>audio?.update(pending,display.classList.contains('gm-vertical')?'portrait':'landscape');
+  const fit=()=>{
+    display.classList.toggle('gm-vertical',params.get('layout')==='portrait'||
+      (params.get('layout')!=='landscape' && orientation.matches));
+    if(pending)mix();
+  };
   fit();
   orientation.addEventListener('change',fit);
-  let stop,board,active,pending,frame;
   function hide(text) {
+    audio?.stop();
+    pending=null;
     cancelAnimationFrame(frame);
     frame=0;
     board?.destroy();
@@ -199,6 +238,7 @@ export function mountGameDisplay(display,{liveMode,monitor,status}) {
       board??=stage(display);
       // A chat burst can deliver several states before OBS paints one frame.
       pending=v;
+      mix();
       if(!frame) frame=requestAnimationFrame(()=>{frame=0;board.update(pending);});
     },()=>hide('Reconnecting to chat games…'));
   }

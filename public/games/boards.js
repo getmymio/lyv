@@ -1,3 +1,4 @@
+import {portPlan} from './port-layout.js';
 // Party winds three roads through the same checkpoints. An overflow rider
 // keeps its livery and stays by its gate, even at a 50-player mass start.
 const cream='#fff3c5',gold='#f8ba39',steel='#484560',water='#67cfec',red='#ee5057';
@@ -193,6 +194,7 @@ function tract(a,x,y,b,d,c,active){
   }
 }
 function estate(a,s){
+  if(s.port)return portPlan(a,s);
   const {w,h,portrait:v}=s.viewport,crew=roster(s);
   const dx=v?34:47,dy=v?132:83,X=w-dx,Y=h-dy;
   const cardW=v?152:139,cardH=v?154:101,lane=v?61:49;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
@@ -79,6 +79,30 @@ async function liveFixture(t) {
   return {...desk,live,say,calls};
 }
 
+test('both modes expose the six available games and reject archived games',async t => {
+  const {file,games,control,restart}=await fixture(t);
+  const available=['dungeon','climber','farm','village','rift','estate'];
+  const campaignFile=file+'.games-rehearsal-campaigns.json';
+  const archived={plays:4,wins:2,best:17,legacy:{stamps:10}};
+  await writeFile(campaignFile,JSON.stringify({version:1,entries:{train:archived}}));
+  await restart();
+  for(const mode of ['rehearsal','live']){
+    const idle=await games(mode);
+    assert.deepEqual(Object.keys(idle.preview),available);
+    assert.deepEqual(Object.keys(idle.records),available);
+    await control('start',{id:'train'},mode,422);
+    for(const id of available){
+      const current=await control('start',{id},mode);
+      assert.equal(current.id,id);
+      if(id==='farm'&&mode==='rehearsal')
+        await control('mix',{round:current.round,mix:{music:20,effects:40,output:'landscape'}},mode);
+      await control('finish',{},mode);
+      await control('clear',{},mode);
+    }
+  }
+  assert.deepEqual(JSON.parse(await readFile(campaignFile,'utf8')).entries.train,archived);
+});
+
 test('game controls require a session token, validate settings and reject stale rounds and turns',async t => {
   const {get,games,control,chat,post} = await fixture(t);
   const start = {action:'start',id:'dungeon'};
@@ -89,7 +113,6 @@ test('game controls require a session token, validate settings and reject stale 
   }
   const idle = await games();
   assert.equal(idle.phase,'idle');
-  assert.equal(Object.keys(idle.preview).length,34);
   assert.equal((await games('live')).phase,'idle');
   const {round,turn} = await control('start',start);
   await control('start',start,'rehearsal',409);
@@ -101,6 +124,22 @@ test('game controls require a session token, validate settings and reject stale 
   assert.equal(resolved.leaders[0].score,resolved.score);
   await control('resolve',{round,turn},'rehearsal',409);
   assert.equal((await games('live')).phase,'idle');
+});
+
+test('Host mixer reaches OBS, stays out of hidden output and is saved separately from live',async t=>{
+  const {games,control,post,restart}=await fixture(t);
+  const {round}=await control('start',{id:'farm'});
+  const mix={music:24,effects:0,output:'portrait',song:2};
+  await post('/api/games',{action:'mix',round,mix},'rehearsal',403,'wrong');
+  await control('mix',{round,mix});
+  assert.deepEqual((await games('rehearsal','output')).mix,{...mix,track:(await games()).mix.track});
+  await control('visibility',{round,visible:false});
+  assert.equal((await games('rehearsal','output')).mix,undefined);
+  await restart();
+  assert.equal((await games()).preview.farm.mix.output,'portrait');
+  assert.equal((await games()).preview.farm.mix.song,2);
+  assert.equal((await games('live')).preview.farm.mix.song,1);
+  assert.equal((await games('live')).preview.farm.mix.output,'landscape');
 });
 
 test('only approved rehearsal commands vote. An approval after the turn changes is ignored',async t => {
@@ -131,7 +170,7 @@ test('only approved rehearsal commands vote. An approval after the turn changes 
 
 test('approving a held leave from an earlier game cannot remove a new vote',async t => {
   const {command,chat,games,control,advance} = await fixture(t);
-  await control('start',{id:'train'});
+  await control('start',{id:'estate'});
   await command({type:'audience.filters',words:['!leave']});
   const row = (await chat('Robin','!leave')).room.messages.at(-1);
   await control('finish');
@@ -170,8 +209,8 @@ test('Live isolates rooms, filters history, anonymous authors and duplicates, an
   const {say,live,command,control,games,chat,get,advance} = await liveFixture(t);
   await command({type:'audience.filters',words:['!strike']},'live');
   await control('start',{id:'dungeon',anonymous:true},'live');
-  await control('start',{id:'train'});
-  await chat('Rehearsal','!stoke');
+  await control('start',{id:'estate'});
+  await chat('Rehearsal','!roll 2');
   say('replay','!guard',{replayed:true});
   say('anonymous','!guard',{authorId:''});
   say('noise','private greeting');
@@ -195,20 +234,20 @@ test('Live isolates rooms, filters history, anonymous authors and duplicates, an
   assert.equal((await games('live')).leading,'!strike');
   say('changed','!guard',{name:'Renamed'});
   assert.deepEqual((await games('live')).counts,[{cmd:'!guard',n:1}]);
-  assert.equal((await games()).leading,'!stoke');
+  assert.equal((await games()).leading,'!roll 2');
 });
 
 test('OBS snapshots and event streams exclude desk data and respect visibility in each room',async t => {
   const {control,games,chat,event,say} = await liveFixture(t);
-  await control('start',{id:'train',anonymous:true});
+  await control('start',{id:'estate',anonymous:true});
   await control('start',{id:'dungeon',anonymous:true},'live');
-  await chat('Clover','!cook');
+  await chat('Clover','!roll 2');
   say('viewer','!guard');
   for (const mode of ['rehearsal','live']) {
     const view = mode==='live' ? 'live-games-output' : 'games-output';
     const desk = await games(mode);
     const output = await games(mode,'output');
-    assert.equal(output.id,mode==='live' ? 'dungeon' : 'train');
+    assert.equal(output.id,mode==='live' ? 'dungeon' : 'estate');
     assert.equal(output.votes,1);
     assert.deepEqual(output.scene,desk.scene);
     assert.deepEqual(await event(view),output);
@@ -226,7 +265,7 @@ test('OBS snapshots and event streams exclude desk data and respect visibility i
 
 test('Twitch help posts are opt-in, rate limited and respect anonymous labels',async t => {
   const {control,say,calls,games,advance} = await liveFixture(t);
-  await control('start',{id:'train'},'live');
+  await control('start',{id:'estate'},'live');
   say('off','!game');
   await control('finish',{},'live');
   await control('clear',{},'live');
@@ -249,29 +288,27 @@ test('Twitch help posts are opt-in, rate limited and respect anonymous labels',a
 
 test('only shared results survive a restart, separately for Live and rehearsal',async t => {
   const {file,control,games,chat,say,advance,restart} = await liveFixture(t);
-  await control('start',{id:'train'},'live');
-  await control('start',{id:'train'});
+  await control('start',{id:'estate'},'live');
+  await control('start',{id:'estate'});
+  say('join','!join',{authorId:'second-author',name:'Second trader'});
   let current=await games('live');
-  // Each station needs steam, followed by two matching services. The
-  // request depends on the current route, so read it from the public board.
-  for(let mile=0;mile<15;mile++){
-    const cmd=mile%3===0?'!stoke':current.choices[current.scene.request].cmd;
-    say(String(mile),cmd);
+  for(let market=0;market<16;market++){
+    say(String(market),'!work 1');
     current=await control('resolve',{},'live');
     advance(4_000);
   }
   assert.equal(current.end,'won');
-  assert.equal(current.scene.stamps,5);
+  assert.equal(current.scene.done,true);
   assert.ok(current.score>0);
-  await chat('Practice','!stoke');
+  await chat('Practice','!roll 2');
   const saved = await readFile(file+'.games-live-campaigns.json','utf8');
-  assert.doesNotMatch(saved,/Robin|Practice|private-|authorId|channelId|!stoke|!cook|!treat|!weld|players|events/u);
+  assert.doesNotMatch(saved,/Robin|Practice|private-|authorId|channelId|!work|!roll|players|events/u);
   await restart();
   for (const mode of ['live','rehearsal']) {
     const idle = await games(mode);
     assert.equal(idle.phase,'idle');
-    assert.equal(idle.records.train,mode==='live' ? 1 : 0);
-    const next = await control('start',{id:'train'},mode);
+    assert.equal(idle.records.estate,mode==='live' ? 1 : 0);
+    const next = await control('start',{id:'estate'},mode);
     assert.equal(next.players,0);
     assert.equal(next.votes,0);
     assert.equal(next.score,0);
