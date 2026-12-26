@@ -22,6 +22,10 @@ let starts = new WeakMap();
 let sequence = Promise.resolve();
 let boardOptions;
 let buttonLayout;
+let controlling = false;
+let pairingAttempt = 0;
+let receiptTimer;
+const steps={open:'Open chat',lock:'Lock answers',reveal:'Reveal answer',scoreboard:'Show scores',next:'Next question'};
 
 bindWakeLock(get('wake'),feedback);
 const momentary = bindMomentary(tiles,{selector:'[data-behavior="momentary"]',send:enqueuePress,
@@ -81,9 +85,11 @@ function makeButton(item, owner, alternate = false) {
 function render() {
   pairing.hidden = Boolean(state);
   board.hidden = !state;
+  document.documentElement.dataset.mode=state?.mode || '';
+  get('lock-state').hidden=!locked || !state;
   if (!state) return;
   const mode = state.mode === 'live' ? 'Live' : 'Rehearsal';
-  const statusText = online ? `${mode} · Connected` : `${mode} · Connecting`;
+  const statusText = online ? `${mode} connected` : `Connecting to ${mode}`;
   if (status.textContent !== statusText) status.textContent = statusText;
   const expiry = get('expiry');
   expiry.textContent = Number.isFinite(state.expiresAt) ? 'Paired until '+new Date(state.expiresAt).toLocaleTimeString([],{
@@ -107,6 +113,7 @@ function render() {
   const shown = list.slice(page*capacity,(page+1)*capacity);
   const layoutKey = JSON.stringify(shown.map(({item,owner}) => [owner.id,item]));
   if (buttonLayout !== layoutKey) {
+    const focused=tiles.contains(document.activeElement) ? document.activeElement.dataset : null;
     tiles.replaceChildren(...shown.map(({item,owner}) => {
       const wrap = document.createElement('div');
       wrap.className = 'key';
@@ -115,6 +122,11 @@ function render() {
       return wrap;
     }));
     if (!list.length) tiles.textContent = 'This board has no paired controls.';
+    if (focused && online && !locked) {
+      const same = [...tiles.querySelectorAll('button')].find(({dataset:d}) =>
+        d.owner===focused.owner && d.tile===focused.tile && d.hold===focused.hold);
+      same?.focus({preventScroll:true});
+    }
     buttonLayout = layoutKey;
   }
   for (const button of tiles.querySelectorAll('button')) button.disabled = locked || !online;
@@ -125,11 +137,41 @@ function render() {
   get('page-label').textContent = `${page+1} / ${pages}`;
   lock.textContent = locked ? 'Unlock' : 'Lock';
   lock.setAttribute('aria-pressed',String(locked));
+  get('quiz-controls').hidden = !state.quiz;
+  get('alert-controls').hidden = !state.alerts;
+  const step=get('quiz-step');
+  step.textContent=steps[state.quiz?.operation] ?? 'Waiting for the host';
+  step.disabled=!state.quiz?.operation || locked || !online || controlling;
+  for (const button of get('alert-controls').querySelectorAll('button')) {
+    button.disabled=!state.alerts || locked || !online || controlling;
+  }
+}
+
+async function control(target,operation,expected) {
+  if (controlling || locked || !online || !operation) return;
+  controlling=true;
+  render();
+  say('');
+  try {
+    const result=await request('control',{target,operation,expected});
+    if (!state) return;
+    accept(result);
+    if (target==='alerts') say(({pause:'Queue paused.',resume:'Queue resumed.',mute:'Alerts muted.',unmute:'Alerts unmuted.'})[operation]);
+  } catch(error) {
+    if (error.status===401) unpaired();
+    else if (error.status===409) await request('state').then(accept).catch(()=>{});
+    say(error.message);
+  } finally { controlling=false;render(); }
+}
+get('quiz-step').addEventListener('click',()=>void control('quiz',state?.quiz?.operation,state?.quiz?.revision));
+for (const button of get('alert-controls').querySelectorAll('button')) {
+  button.addEventListener('click',()=>void control('alerts',button.dataset.alert));
 }
 
 function accept(next) {
   if (!next?.boards || state && next.revision < state.revision) return;
-  if (next.revision === state?.revision && online) return;
+  if (next.quiz?.revision && state?.quiz && next.quiz.revision < state.quiz.revision) return;
+  if (next.revision === state?.revision && next.quiz?.revision === state?.quiz?.revision && online) return;
   state = next;
   render();
 }
@@ -142,6 +184,9 @@ function unpaired() {
   page = 0;
   locked = false;
   online = false;
+  get('pad-receipt').textContent='';
+  tiles.replaceChildren();
+  buttonLayout=undefined;
   status.textContent = 'Pairing required';
   render();
 }
@@ -177,22 +222,51 @@ function openEvents() {
   render();
 }
 
-const invitation = new URLSearchParams(location.hash.slice(1)).get('pair');
-if (invitation) {
-  get('pairing-code').value = invitation;
-  history.replaceState(null,'',location.pathname+location.search);
+function enterCode(code='') {
+  pairingAttempt++;
+  unpaired();
+  get('pairing-code').value=code;
+  updatePairingHint();
+  say('');
+  get('pairing-code').focus();
 }
+function updatePairingHint(){
+  const field=get('pairing-code');
+  const scanned=!!field.value && !/^[\d -]+$/.test(field.value);
+  field.type=scanned?'password':'text';
+  field.removeAttribute('aria-invalid');
+  get('pairing-hint').textContent=scanned?'Invitation ready. Confirm to connect, or clear the field to use the eight-digit code.':
+    'In Lyv! on your host PC, open Launchpad and generate a code. Enter the eight digits here.';
+}
+get('pairing-code').addEventListener('input',updatePairingHint);
+function readInvitation() {
+  const code=new URLSearchParams(location.hash.slice(1)).get('pair');
+  if (!code) return false;
+  history.replaceState(null,'',location.pathname+location.search);
+  enterCode(code);
+  return true;
+}
+get('replace-code').addEventListener('click',()=>enterCode());
+window.addEventListener('hashchange',readInvitation);
 pairing.addEventListener('submit',async event => {
   event.preventDefault();
   const submit = pairing.querySelector('button[type="submit"]');
   if (submit.disabled) return;
   submit.disabled = true;
+  const attempt=++pairingAttempt;
   say('');
   try {
-    accept(await request('pair',{code:get('pairing-code').value}));
+    const response=await request('pair',{code:get('pairing-code').value});
+    if (attempt!==pairingAttempt) return;
+    accept(response);
     get('pairing-code').value = '';
+    updatePairingHint();
     openEvents();
+    choice.focus({preventScroll:true});
   } catch (error) {
+    if (attempt!==pairingAttempt) return;
+    get('pairing-code').setAttribute('aria-invalid','true');
+    get('pairing-code').select();
     say(error.message);
   } finally {
     submit.disabled = false;
@@ -203,7 +277,7 @@ choice.addEventListener('change',() => { void momentary.releaseAll(); selected =
 lock.addEventListener('click',() => { locked = !locked; if (locked) void momentary.releaseAll(); starts = new WeakMap(); render(); });
 get('previous').addEventListener('click',() => { void momentary.releaseAll(); page = Math.max(0,page-1); render(); });
 get('next').addEventListener('click',() => { void momentary.releaseAll(); page++; render(); });
-wide.addEventListener('change',() => { page = 0; render(); });
+wide.addEventListener('change',() => { void momentary.releaseAll(); page = 0; render(); });
 unpair.addEventListener('click',async () => {
   unpair.disabled = true;
   locked = true;
@@ -268,6 +342,20 @@ function enqueuePress(button,gesture) {
   return pending;
 }
 
+// Acknowledge only a confirmed press on the board still in view. Keep
+// the keys stationary so a quick second tap cannot hit another control.
+function confirmPress(target) {
+  const button=[...tiles.querySelectorAll('.tile')].find(item=>
+    item.dataset.owner===target.boardId && item.dataset.tile===target.tileId);
+  if (!button || locked || !online || target.gesture==='down') return;
+  clearTimeout(receiptTimer);
+  for (const old of tiles.querySelectorAll('[data-sent]')) delete old.dataset.sent;
+  button.dataset.sent='';
+  const receipt=get('pad-receipt');
+  receipt.textContent=button.querySelector('strong').textContent+' sent';
+  receiptTimer=setTimeout(()=>{delete button.dataset.sent;receipt.textContent='';},1800);
+}
+
 async function sendPress(target) {
   const release = target.gesture === 'up';
   if (!state || (!online || locked) && !release) return false;
@@ -276,13 +364,14 @@ async function sendPress(target) {
   say('');
   try {
     accept(await request('press',{...target,expected:state.revision},release));
+    confirmPress(target);
     return true;
   } catch (error) {
     if (error.status === 401) unpaired();
     else if (error.status === 409) {
       await request('state').then(accept).catch(() => {});
       if (release && state) {
-        try { accept(await request('press',{...target,expected:state.revision},true)); return true; } catch { /* show the changed state below */ }
+        try { accept(await request('press',{...target,expected:state.revision},true)); confirmPress(target); return true; } catch { /* show the changed state below */ }
       }
     }
     say(error.message);
@@ -295,7 +384,11 @@ async function sendPress(target) {
 window.addEventListener('pagehide',() => { events?.close(); events = undefined; online = false; });
 window.addEventListener('pageshow',event => { if (event.persisted && state) openEvents(); });
 
-void request('state').then(value => { accept(value); openEvents(); }).catch(error => {
+if (!readInvitation()) void request('state').then(value => {
+  if (pairingAttempt) return;
+  accept(value);openEvents();
+}).catch(error => {
+  if (pairingAttempt) return;
   if (error.status !== 401) say(error.message);
   unpaired();
 });

@@ -1,4 +1,5 @@
 import {applyAutomation, initialAutomation, reactToMessage} from './automation.mjs';
+import {applyStreamWidgets,projectChatFeed} from './stream-widgets.mjs';
 import {applyQuiz, initialQuiz, projectQuiz, viewerQuizCommand} from './quiz.mjs';
 
 const platforms = ['twitch', 'kick', 'youtube', 'local'];
@@ -297,11 +298,17 @@ function schedule({room, show}, command, {now, id, mode, apply}) {
 
 export function applyRoom(model, command, context) {
   const {room} = model;
+  if (command.type==='counter.remove' && model.show.boards.some(b=>b.tiles.some(tile=>
+      [tile.commands,tile.alternateCommands,...(tile.variants??[]).map(v=>v.commands)].some(lane=>
+        lane?.some(a=>a.type==='counter.adjust'&&a.id===command.id))))) {
+    throw new Error('Remove the linked Launchpad action before deleting this counter.');
+  }
+  if (applyStreamWidgets(room,command,context)) return true;
   return audience(room, command, context) || polls(room, command, context) || widgets(room, command, context) ||
     graphics(room, command) || schedule(model, command, context) || applyAutomation(room, command, context) || applyQuiz(room, command, context);
 }
 
-export function projectRoom(model, clock) {
+export function projectRoom(model, clock, messages=model.room.messages) {
   const {room, show} = model;
   const message = room.messages.find(item => item.id === room.featured && item.status === 'visible');
   const featured = message ? {name: message.name, text: message.text, platform: message.platform} : null;
@@ -310,5 +317,7 @@ export function projectRoom(model, clock) {
   const showTitle = room.schedule.find(event => event.status === 'live')?.title ??
     (show.run ? show.plans.find(plan => plan.id === show.run.planId)?.name : null) ?? null;
   return {clock, widgets: structuredClone({...extraWidgets(),...room.widgets}), featured, poll, showTitle,
+    chatFeed:projectChatFeed(room.chatFeed,messages,clock),
+    counters:(room.counters??[]).filter(item=>item.visible).map(({id,name,value})=>({id,name,value})),
     graphic:room.graphics?.program ? {...room.graphics.program} : null, quiz:projectQuiz(room.quiz,clock)};
 }

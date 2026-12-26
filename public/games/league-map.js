@@ -2,45 +2,9 @@ import {html} from '../ui.js';
 import {leagueScoreboard} from './league-scoreboard.js';
 import {identity,locatePlate,plateArt} from './nameplates.js';
 
-// Distances are measured along each painted road. The simulation owns lane and
-// progress, so switching orientation never changes range or arrival times.
-const wide=[
- [[94,827],[91,688],[96,242],[110,158],[138,119],[173,102],[807,100],[907,148]],
- [[94,827],[384,604],[482,469],[524,455],[907,148]],
- [[94,827],[226,895],[845,894],[891,850],[914,758],[914,312],[907,148]]
-];
-const tall=[
- [[132,891],[62,758],[56,188],[75,137],[143,110],[702,111],[857,96]],
- [[132,891],[456,494],[507,436],[857,96]],
- [[132,891],[261,877],[792,873],[898,849],[929,777],[923,241],[901,181],[857,96]]
-];
-const pocket=[[[431,260],[352,528],[756,530]],[[508,283],[759,399],[434,746]]];
+import {charts,travelPoint} from './league-paths.js';
 const tint=['#ff7569','#5ddcff'],ink=['#501d2c','#0e3657'],gold='#ffda88';
 const clamp=(v,l=0,h=1)=>Math.min(h,Math.max(l,v));
-const lerp=(a,b,t)=>a+(b-a)*t;
-function paths(src,w,h){
-  const xy=([x,y])=>({x:x*w/1000,y:y*h/1000});
-  const routes=src.map(arr=>{
-    const pts=arr.map(xy);
-    let len=0;
-    pts[0].d=0;
-    for(let i=1;i<pts.length;i++){
-      const a=pts[i-1],b=pts[i];
-      len+=Math.hypot(b.x-a.x,b.y-a.y);
-      b.d=len;
-    }
-    return {pts,len};
-  });
-  const at=(lane,p)=>{
-    const {pts,len}=routes[lane],d=clamp(p)*len;
-    let i=1;
-    while(i<pts.length-1&&pts[i].d<d)i++;
-    const a=pts[i-1],b=pts[i],n=b.d-a.d,t=(d-a.d)/n;
-    return {x:lerp(a.x,b.x,t),y:lerp(a.y,b.y,t),dx:(b.x-a.x)/n,dy:(b.y-a.y)/n};
-  };
-  return {routes,at,camps:pocket[Number(src===tall)].map(xy)};
-}
-const charts=[paths(wide,1200,675),paths(tall,900,1600)];
 export function laneAt(u,v,portrait){
   const x=u*(portrait?900:1200),y=v*(portrait?1600:675);
   let lane=0,best=Infinity;
@@ -60,51 +24,85 @@ export function mapOrder(u,v,portrait){
   const i=camp>=0?camp:laneAt(u,v,portrait);
   return i===-1?null:(camp>=0?'!hunt ':'!gank ')+['top','mid','bot'][i];
 }
-function through(road,m){
-  if(!m.route)return road.at(m.lane,m.p);
-  const r=m.route,point=road.camps[r.to],u=r.progress;
-  const src=road.at(r.lane,r.p),dst=road.at(r.to,r.landingP??m.p);
-  const a=u<.5?src:point,b=u<.5?point:dst,f=clamp(u<.5?2*u:2*u-1);
-  const dist=Math.hypot(b.x-a.x,b.y-a.y)||1;
-  return {x:lerp(a.x,b.x,f),y:lerp(a.y,b.y,f),dx:(b.x-a.x)/dist,dy:(b.y-a.y)/dist};
-}
 export function leagueBoard(a,s){
   const {portrait:v,w,h}=s.viewport,road=charts[+v],scale=v?1.38:1;
   const file='league-grove'+(v?'-tall':'')+'.webp';
   const pins=[],taken=[],points={};
   const object=(type,m,pos,k)=>{
-    const o={...m,...pos,type,k};pins.push(o);points[o.id]=o;
-    if(m.hp>0)taken.push({x:o.x,y:o.y-.24*k,k:k*.97});
+    const o={...pos,...m,type,k};pins.push(o);points[o.id]=o;
+    if(m.hp>0)taken.push({x:o.x,y:o.y-.24*k,k:k*.97,fixed:true});
   };
   s.cores.forEach((hp,team)=>object('core',{id:'core'+team,team,hp,maxHp:s.coreMax},road.at(1,team),scale*67));
   for(const m of s.towers)object('tower',m,road.at(m.lane,m.p),scale*47);
   for(const m of s.camps)object('camp',m,road.camps[m.lane],scale*39);
   // Rank-and-file keep to the center of the paving. Champions take the
   // front and flanks. Do not hide an allied melee character under a caster.
-  const troops=[],count=s.heroes.length;
+  const troops=[],heroes=s.heroes.filter(m=>!m.inactive),count=heroes.length;
   const k=scale*(count>55?22:count>30?26:count>12?32:36);
   const cap=v?75:47;
+  // Bend the walking line gradually around the footprint of a tower or core.
+  // Switching discretely between free formation slots here makes a lone
+  // walker jump from one side of a building to the other in a single tick.
+  function clearPath(point,m){
+    let x=point.x,y=point.y;
+    for(const pin of pins){
+      const {type,k}=pin,den=type==='camp';
+      const hunting=den&&m.mode==='hunt'&&m.route?.to===pin.lane;
+      if(hunting){
+        // The last corridor enters each den from a fixed direction. Keep
+        // hunters at melee range through both the fight and the turn back.
+        const {approach,exit}=road.route(m.route,true),t=m.route.progress*2;
+        const distance=t<=1?approach.len*(1-t):exit.len*(t-1);
+        const reach=Math.min(3*k,approach.len,exit.len);
+        if(distance<reach){
+          const entry=approach.pts.at(-2);
+          const angle=Math.atan2(entry.y-pin.y,entry.x-pin.x)+(m.team?.65:-.65);
+          const offset=k*(1-distance/reach);
+          x+=offset*Math.cos(angle);y+=offset*Math.sin(angle);
+        }
+        continue;
+      }
+      if(!pin.hp||den)continue;
+      const reach=k*2.45;
+      const dx=point.x-pin.x,dy=point.y-pin.y;
+      if(Math.abs(dx)>=reach||Math.abs(dy)>=reach)continue;
+      const r=(dx*dx+dy*dy)/(reach*reach);
+      if(r>=1)continue;
+      const push=k*(1-r)**2;
+      if(type==='core'){
+        const dir=pin.team?-1:1;
+        x+=push*dir*.77;y-=push*dir*.64;
+      }else{
+        const side=pin.lane===2||(pin.lane===1&&pin.team)?-1:1;
+        x-=push*pin.dy*side*.87;y+=push*pin.dx*side*.73;
+      }
+    }
+    return {...point,x,y};
+  }
   function place(m,creep){
     const dir=m.team&&!m.route?-1:1,r=m.respawn>0;
-    const pos=r?road.at(m.lane,m.team?.955:.045):through(road,m);
+    const pos=r?road.at(m.lane,m.team?.955:.045):m.route?travelPoint(road,m.route,m.mode):road.at(m.lane,m.p);
+    const anchor=clearPath(pos,m);
     const n=creep?scale*(count>38?12:15.2):k;
-    let x=pos.x,y=pos.y,best=Infinity;
+    let x=anchor.x,y=anchor.y,best=Infinity;
     // Search a small formation along the actual bend instead of stacking at
     // the same pixel when units clash or when an entire chat joins together.
     const gap=n*(creep?.88:1.14);
     const side=(Number(m.n||m.id.slice(1))%2)?-1:1;
+    const offsets=[anchor];
     for(let i=0;i<(creep?58:184);i++){
       const row=i%5,col=Math.floor(i/5);
       const shift=(row%2?1:-1)*Math.ceil(row/2)*side*(creep?.67:.81)*gap;
       const ahead=(col%2?1:-1)*Math.ceil(col/2)*gap*dir;
       const p=(r?(m.team?.955:.045):m.p)+ahead/road.routes[m.lane].len;
-      const base=m.route?pos:road.at(m.lane,p);
+      const base=m.route?anchor:(offsets[col]??=clearPath(road.at(m.lane,p),m));
       const xx=base.x-base.dy*shift+(m.route?base.dx*ahead:0);
       const yy=base.y+base.dx*shift+(m.route?base.dy*ahead:0);
       if(xx<n*.66||xx>w-n*.66||yy<cap+n*.55||yy>h-cap)continue;
       let cost=Math.abs(ahead)*(col%2?1.38:1)+Math.abs(shift)*(creep?1.14:.93);
       if(cost>=best)continue;
       for(const q of taken){
+        if(!i&&q.fixed)continue;
         const ratio=(q.k+n)*(creep?.388:.448);
         const d=Math.hypot(xx-q.x,(yy-q.y)*1.34);
         if(d<ratio)cost+=(ratio-d)*18;
@@ -113,21 +111,24 @@ export function leagueBoard(a,s){
       if(cost<best){best=cost;x=xx;y=yy}
       if(best<.1||Math.abs(ahead)>best+gap)break;
     }
-    const heading=Math.atan2(pos.dx*dir,pos.dy*dir/.735);
+    const camp=m.mode==='hunt'&&m.route?.progress===.5?road.camps[m.route.to]:null;
+    const heading=camp?Math.atan2(camp.x-x,(camp.y-y)/.735):Math.atan2(pos.dx*dir,pos.dy*dir/.735);
     const obj={...m,x,y,k:n,heading,creep};
     points[m.id]=obj;
     taken.push(obj);
     if(creep||m.bot)troops.push(obj);
     else a.actor(m.n,x,y,n,tint[m.team],'champion',0,obj);
   }
-  for(const m of s.heroes)place(m,false);
+  for(const m of heroes)place(m,false);
   for(const m of s.minions)place(m,true);
   const anchors={};
   for(const e of s.events)for(const p of [e.from,e.to]){
     // A defeated fighter has already been assigned a respawn position.
-    // Keep the killing blow in the lane where it landed.
+    // Keep the killing blow on the battlefield. Hunters still carry their
+    // departure lane while at a den, even when the monster lands the hit.
     if((!points[p.id]||points[p.id].respawn)&&Number.isFinite(p.p)&&road.routes[p.lane]){
-      const q=road.at(p.lane,p.p);
+      const other=points[p===e.from?e.to.id:e.from.id];
+      const q=other?.type==='camp'?{x:other.x+other.k*(points[p.id]?.team?-.85:.85),y:other.y}:road.at(p.lane,p.p);
       anchors[p.id]={px:q.x,py:q.y,k:p.id.startsWith('h')?k:15*scale};
     }
   }
@@ -157,7 +158,7 @@ function score(s,w,h,v){
   }
   let out=`<g transform="translate(${w/2} 0) scale(${k})">${header}</g>`;
   if(s.winner!=null||s.outcome)return out;
-  const top=s.heroes.reduce((n,p)=>Math.max(n,p.level),1);
+  const top=s.heroes.reduce((n,p)=>p.inactive?n:Math.max(n,p.level),1);
   const cmds=s.started?['!push','!cut','!guard','!gank top','!hunt','!siege',...(top>=2?['!skill']:[]),...(top>=3?['!dash']:[]),...(top>=4?['!ult']:[]),...(top>=5?['!rally']:[])]:['!join','!class ranger','!push','!gank mid','!league'];
   const f=v?(top>=5?17.5:18.4):13.3,y=h-(v?32:21),d=f*2.05;
   const lengths=cmds.map(t=>(t.length*.566+1.72)*f),total=lengths.reduce((a,b)=>a+b,0);
@@ -180,7 +181,8 @@ export function leagueLabels(plan){
   const surface={w,h,cap:v?62:40,bodies,used};
   for(const pin of s.pins){
     if(!pin.hp&&pin.type!=='camp')continue;
-    const {x,y,type,team}=pin,b=(type==='core'?57:type==='camp'?32:37)*k;
+    const health=pin.type==='camp'&&pin.hp&&(pin.engaged||pin.hp<pin.maxHp);
+    const {x,y,type,team}=pin,b=(type==='core'?57:type==='camp'?(health?54:32):37)*k;
     const u=y-pin.k*(type==='tower'?1.17:1.06);
     const py=u<(v?69:42)?y+pin.k*.46:u;
     const c=type==='camp'?['#ffbd52','#a4f574','#dc9dff'][pin.lane]:tint[team];
@@ -189,13 +191,17 @@ export function leagueLabels(plan){
     }
     if(pin.hp)bars.push(meter(x,py,b,k*3.4,pin.hp/pin.maxHp,c));
     else bars.push(txt(x,py+k*6,Math.ceil(pin.respawn/1000)+'s',k*10,gold,'paint-order="stroke" stroke="#061323" stroke-width="3"'));
-    used.push({x,y:py,b:b+2,d:k*6});
+    if(health)bars.push(txt(x,py-k*4,pin.hp+'/'+pin.maxHp,k*10,c,'paint-order="stroke" stroke="#071524" stroke-width="3"'));
+    used.push({x,y:py-(health?k*6:0),b:b+2,d:k*(health?19:6)});
     if(type==='core')used.push({x,y:y-pin.k*.32,b:pin.k*1.21,d:pin.k*1.29});
     if(type==='tower')used.push({x,y:y-pin.k*.40,b:pin.k*.65,d:pin.k*1.05});
   }
   for(const m of s.troops){
-    if(m.bot)bars.push(txt(m.x,m.y-m.k*1.35,'CPU',k*12,tint[m.team],'paint-order="stroke" stroke="#071524" stroke-width="4"'));
-    if(m.hp<m.maxHp||m.bot)bars.push(meter(m.x,m.y-m.k*1.17,m.k*.91,k*1.8,m.hp/m.maxHp,tint[m.team]));
+    if(m.hp>=m.maxHp&&!m.bot)continue;
+    const cpu=s.substitutes===1?'CPU':'CPU '+(m.cpuSeat??Math.abs(m.n));
+    const label=m.bot?txt(m.x,m.y-m.k*1.35,cpu,k*11,tint[m.team],'paint-order="stroke" stroke="#071524" stroke-width="4"'):'';
+    const bar=meter(m.x,m.y-m.k*1.17,m.k*.91,k*1.8,m.hp/m.maxHp,tint[m.team]);
+    bars.push(`<g data-troop="${html(m.id)}">${label}${bar}</g>`);
   }
   const kills=new Set(s.events.filter(e=>e.kind==='death'&&e.from.id.startsWith('h')).map(e=>e.from.id));
   for(const [i,m] of units.entries()){

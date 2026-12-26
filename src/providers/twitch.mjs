@@ -1,6 +1,7 @@
 import {accessToken, choices, clock, endpoint, futureTime, health, integer, providerId, receivedAt, remember,
   scopedAction, text} from './twitch-youtube-utils.mjs';
 import {WorkspaceError} from '../store.mjs';
+import {twitchDeskActions,twitchDeskCapabilities,executeTwitchDesk} from './twitch-desk.mjs';
 
 const helix = 'https://api.twitch.tv/helix/';
 const validateUrl = 'https://id.twitch.tv/oauth2/validate';
@@ -34,9 +35,9 @@ function helixRequest(state, ctx, path, query, method, body, expectedStatus) {
   });
 }
 
-async function request(state, ctx, path, query, method = 'GET', body) {
+async function request(state, ctx, path, query, method = 'GET', body, expectedStatus) {
   try {
-    return await helixRequest(state, ctx, path, query, method, body);
+    return await helixRequest(state, ctx, path, query, method, body, expectedStatus);
   } catch (error) {
     if (error.status === 401 && state.session && !state.authFailed) invalidate(state,state.session,ctx);
     throw error;
@@ -143,8 +144,10 @@ function deliver(state, ctx, frame) {
       || typeof row.message?.text !== 'string' || !row.message.text.trim()) return;
   if (row.source_broadcaster_user_id && row.source_broadcaster_user_id !== state.userId) return;
   if (!remember(state.seen, row.message_id, row.chatter_user_id)) return;
+  const role = row.chatter_user_id === state.userId ? 'broadcaster' :
+    Array.isArray(row.badges) && row.badges.some(badge => badge?.set_id === 'moderator') ? 'moderator' : null;
   ctx.emit({type: 'message', id: row.message_id, channelId: state.userId, authorId: row.chatter_user_id,
-    name: row.chatter_user_name, text: row.message.text, at});
+    name: row.chatter_user_name, text: row.message.text, at, ...(role ? {role} : {})});
 }
 
 function openSocket(state, ctx, address, transferring = false) {
@@ -251,6 +254,7 @@ function allowed(state, scopes) {
     .filter(([action, scope]) => scopes.includes(scope) && (!['poll', 'schedule'].includes(action) || state.affiliated))
     .map(([action]) => action)];
   if (granted.includes('reply') && granted.includes('delete')) granted.push('pin');
+  granted.push(...twitchDeskCapabilities(scopes,state.affiliated));
   return granted.includes('schedule') ? [...granted,'schedule.update','schedule.cancel'] : granted;
 }
 
@@ -504,6 +508,13 @@ export const twitch = {
     if (!state || state.closed || state.authFailed || ctx.signal?.aborted) throw new WorkspaceError(409,'Connect Twitch first.');
     scopedAction(session, action === 'schedule' && params.reference ? 'schedule.link' : action);
     if (params.channelId && params.channelId !== state.userId) throw new WorkspaceError(409,'This action belongs to a different Twitch channel.');
+    if(twitchDeskActions.includes(action)){
+      if(state.deskBusy)throw new WorkspaceError(409,'Wait for the current Twitch channel action to complete.');
+      state.deskBusy=true;
+      try{
+        return await executeTwitchDesk(action,params,state,(...args)=>request(state,ctx,...args));
+      }finally{state.deskBusy=false}
+    }
     switch (action) {
       case 'status':
         return checkBroadcast(state, ctx);

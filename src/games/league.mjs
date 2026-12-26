@@ -2,6 +2,8 @@
 // Positions are normalized lane distances, always Ruby (0) to Azure (1).
 // Real chat orders resolve immediately. A 200 ms simulation clock drives
 // traffic, targeting and cooldowns even if neither broadcast is connected.
+import {durability,minionHealth,scaleBattlefield} from './league-health.mjs';
+import {travelTimes} from '../../public/games/league-paths.js';
 export const teams=['Ruby','Azure'],lanes=['Top','Mid','Bot'];
 export const roles=['Lancer','Ranger','Artificer','Warden','Medic','Shade'];
 export const specs=[
@@ -17,10 +19,9 @@ const thresholds=[0,15,40,75,125];
 const unlocks=['','!skill','!dash','!ult','!rally'];
 const abilities={guard:[1,3600],skill:[2,6800],dash:[3,7600],ult:[4,18400],rally:[5,12000]};
 const verbs=['push','cut','guard','siege','hunt','gank','skill','ult','dash','rally','class','league','ward',...paths];
-// Give each side more time to answer a siege without slowing combat or travel.
-// Wave one spawns immediately, so the plating drops with wave fourteen.
+// Wave one spawns immediately. Plating drops with wave fourteen.
 const duration=300000,stepMs=200,waveMs=12000,breakAt=13*waveMs,finalAt=duration-30000;
-const coreMax=500,towerMax=330,respawnMs=5000;
+const respawnMs=5000,idleMs=60000,warnMs=45000;
 const cap=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 const forward=t=>t?-1:1;
 const onLane=(team,distance)=>team?1-distance:distance;
@@ -31,12 +32,12 @@ const delay=(s,deadline)=>Math.max(0,deadline-s.now);
 const secs=ms=>Math.ceil(ms/1000)+'s';
 const waiting=(s,m,action)=>delay(s,m.cooldowns[action]||0);
 const teamHero=(s,player)=>s.people.get(player?.key);
-const fighters=s=>s.bot?[...s.people.values(),s.bot]:Array.from(s.people.values());
-const present=m=>m.hp>0&&!m.route;
+const fighters=s=>[...s.people.values()].filter(h=>!h.inactive).concat(s.bots);
+const present=m=>m.hp>0&&!m.route&&!m.inactive;
 const distance=(a,b)=>Math.abs(a.p-b.p);
 const isHero=m=>m.type==='hero';
 const levelFor=xp=>thresholds.filter(t=>t<=xp).length;
-const health=(role,level)=>specs[role].hp+(level-1)*4;
+const health=(s,role,level)=>Math.round((specs[role].hp+(level-1)*4)*s.scale.hero);
 const rankPower=m=>m.level===5?4:m.level-1;
 const targetLoc=({id,lane,p})=>({id,lane,p});
 const pick=(cmd,label)=>({cmd,label});
@@ -44,41 +45,93 @@ const base=(team,lane)=>({team,lane,id:'core'+team,p:team,type:'core'});
 const turret=(s,team,lane)=>s.towers[team*3+lane];
 
 function create({now=0}={}){
+  const scale=durability(0);
   return {id:'rift',realtime:true,now,started:null,ended:false,turn:0,winner:null,
-    people:new Map(),bot:null,cores:[coreMax,coreMax],wave:0,minions:[],
+    people:new Map(),bots:[],botSerial:0,get bot(){return this.bots[0]??null;},
+    scale,active:[0,0],cores:[scale.core,scale.core],wave:0,minions:[],
+    coreBars:teams.map(()=>({hp:scale.core,maxHp:scale.core})),
     // Team totals survive departures and the removal of a solo opponent.
     kills:[0,0],teamDeaths:[0,0],teamAssists:[0,0],teamDamage:[0,0],
     towers:teams.flatMap((_,team)=>lanes.map((_,lane)=>({
-      id:'t'+team+lane,type:'tower',team,lane,p:onLane(team,.24),hp:towerMax,maxHp:towerMax,fireAt:0
+      id:'t'+team+lane,type:'tower',team,lane,p:onLane(team,.24),hp:scale.tower,maxHp:scale.tower,fireAt:0
     }))),
-    camps:lanes.map((_,lane)=>({id:'c'+lane,lane,p:.5,hp:50,maxHp:50,readyAt:0})),
-    nextWave:0,nextStep:0,nextBot:0,seq:0,events:[],serial:0,awards:new Map()};
+    camps:lanes.map((_,lane)=>({id:'c'+lane,type:'camp',lane,p:.5,hp:scale.camp,maxHp:scale.camp,
+      engaged:false,readyAt:0,attackAt:0,resetAt:0})),
+    nextWave:0,nextStep:0,seq:0,events:[],serial:0,awards:new Map()};
 }
 function slot(s,team){
-  const crew=[...s.people.values()].filter(a=>a.team===team);
+  const crew=[...s.people.values()].filter(a=>!a.inactive&&a.team===team);
   const counts=lanes.map((_,lane)=>crew.filter(m=>m.lane===lane).length);
   return [1,0,2].find(l=>counts[l]===Math.min(...counts));
 }
-function makeHero(s,key,team,lane,role,bot=false){
+function makeHero(s,key,team,lane,role,bot=false,startingXp=0){
   // New viewers can participate as late as the final push. Veterans keep
   // their earned advantage, and rejoining cannot reset a life or cooldown.
-  const xp=elapsed(s)>=90000?40:elapsed(s)>=42000?15:0;
-  const level=levelFor(xp),maxHp=health(role,level),n=bot?-1:Number(key);
+  const xp=Math.max(startingXp,elapsed(s)>=90000?40:elapsed(s)>=42000?15:0);
+  const level=levelFor(xp),maxHp=health(s,role,level),n=bot?--s.botSerial:Number(key);
   return {id:'h'+n,type:'hero',key,n,bot,team,lane,role,level,xp,maxHp,hp:maxHp,p:onLane(team,.26),
     kills:0,assists:0,deaths:0,damage:0,streak:0,mode:'cut',focus:null,route:null,fireAt:s.now,
+    lastActiveAt:s.now,inactive:false,
     shield:0,shieldUntil:0,reviveAt:0,fastUntil:0,classUntil:s.now+6000,
     cooldowns:{},rallyAt:125,hits:new Map(),support:new Map(),last:'Marching to '+lanes[lane]};
 }
+function nextTeam(s){
+  if(s.active[0]!==s.active[1])return Number(s.active[0]>s.active[1]);
+  // Break ties by reserved seats, so a returning group is less likely to
+  // create a second imbalance. No existing player is ever reassigned.
+  let delta=0;
+  for(const h of s.people.values())delta+=forward(h.team);
+  return Number(delta>0);
+}
 function balance(s){
-  const counts=[0,0];
-  for(const h of s.people.values())counts[h.team]++;
-  if((counts[0]&&counts[1])||!s.people.size){s.bot=null;return;}
-  const team=counts[0]?1:0;
-  if(s.bot?.team!==team){
-    const h=s.people.values().next().value;
-    s.bot=makeHero(s,null,team,h.lane,1,true);
-    s.nextBot=s.now+2000;
+  const active=[0,0];
+  for(const h of s.people.values())if(!h.inactive)active[h.team]++;
+  s.active=active;
+  const team=Number(active[0]>active[1]),needed=Math.abs(active[0]-active[1]);
+  s.bots=s.bots.filter(h=>h.team===team).slice(0,needed);
+  // A fresh substitute should survive the current fight. Match the middle
+  // active player's unlocks, never their score or kill streak.
+  const xp=[...s.people.values()].filter(h=>!h.inactive).map(h=>h.xp).sort((a,b)=>a-b);
+  const startingXp=Math.min(thresholds.at(-1),xp[Math.floor(xp.length/2)]??0);
+  // Fill the most undermanned lane. Keep unaffected substitutes' HP,
+  // paths and cooldowns when the roster changes.
+  while(s.bots.length<needed){
+    const deficit=[0,0,0];
+    for(const h of fighters(s))deficit[h.route?.to??h.lane]+=h.team===team?-1:1;
+    const lane=[1,0,2].find(l=>deficit[l]===Math.max(...deficit));
+    const bot=makeHero(s,null,team,lane,(s.bots.length+1)%roles.length,true,startingXp);
+    // Display only occupied CPU seats. Keep the serial ID unique for
+    // combat attribution if a replacement retires and another joins.
+    bot.cpuSeat=s.bots.length+1;
+    bot.nextOrder=s.now+2000+(s.bots.length%6)*200;
+    s.bots.push(bot);
   }
+  scaleBattlefield(s,health);
+}
+function activity(s,player){
+  const h=teamHero(s,player);
+  if(!h||s.ended)return;
+  h.lastActiveAt=s.now;
+  if(h.inactive){
+    h.inactive=false;
+    h.last='Back on '+lanes[h.lane];
+    balance(s);
+  }
+}
+function benchIdle(s){
+  let changed=false;
+  for(const h of s.people.values()){
+    // Finish a pending respawn at base even if the player stepped away.
+    // Otherwise their first command on return can fail with "Respawn in 0s".
+    if(h.inactive&&!h.hp&&h.reviveAt<=s.now){h.hp=h.maxHp;h.reviveAt=0;}
+    if(h.inactive||s.now-h.lastActiveAt<idleMs)continue;
+    h.inactive=true;h.route=null;h.mode='cut';h.focus=null;h.shield=0;h.protector=null;
+    h.hits.clear();h.support.clear();
+    h.p=onLane(h.team,.15);
+    h.last='At base · !join to return';
+    changed=true;
+  }
+  if(changed)balance(s);
 }
 function join(s,player,{returning}={}){
   if(s.ended||s.people.has(player.key)||s.people.size>=80)return;
@@ -90,14 +143,12 @@ function join(s,player,{returning}={}){
   const n=Number(player.key);
   let m;
   if(returning){
-    m={...returning,key:player.key,n,id:'h'+n};
+    m={...returning,key:player.key,n,id:'h'+n,lastActiveAt:s.now,inactive:false};
     // An inactive seat cannot tunnel or finish a jungle hunt while absent.
     m.route=null;
     if(m.mode==='hunt'||m.mode==='gank')m.mode='cut';
   }else{
-    const count=[0,0];
-    for(const h of s.people.values())count[h.team]++;
-    const team=Number(count[0]>count[1]);
+    const team=nextTeam(s);
     m=makeHero(s,player.key,team,slot(s,team),Math.floor((n-1)/2)%roles.length);
   }
   s.people.set(player.key,m);
@@ -114,8 +165,9 @@ function spawnWave(s){
     // Only whole squads enter the map. A blocked lane holds at two squads.
     if(s.minions.filter(x=>x.team===team&&x.lane===lane&&x.hp>0).length>5)continue;
     for(let i=0;i<5;i++){
-      const kind=Number(i>=3),maxHp=(kind?21:34)+(final(s)?24:0);
-      s.minions.push({type:'minion',id:'m'+(++s.serial),team,lane,kind,maxHp,hp:maxHp,
+      const kind=Number(i>=3),baseHp=(kind?21:34)+(final(s)?24:0);
+      const maxHp=minionHealth(s.scale,{baseHp});
+      s.minions.push({type:'minion',id:'m'+(++s.serial),team,lane,kind,baseHp,maxHp,hp:maxHp,
         p:onLane(team,(s.wave===1?.307:.088)-i*.013),fireAt:s.now});
     }
   }
@@ -130,7 +182,7 @@ function reward(s,h,xp){
   h.xp+=xp;
   const level=levelFor(h.xp);
   if(level>h.level){
-    const limit=health(h.role,level);
+    const limit=health(s,h.role,level);
     if(h.hp)h.hp+=limit-h.maxHp;
     h.level=level;h.maxHp=limit;
     emit(s,'level',h,h,level);
@@ -188,7 +240,7 @@ function damage(s,source,victim,raw,kind){
   if(barrier){
     victim.shield-=barrier;
     const owner=s.people.get(victim.protector);
-    if(owner)reward(s,owner,Math.ceil(barrier/6));
+    if(owner&&!owner.inactive)reward(s,owner,Math.ceil(barrier/6));
     victim.protector=null;
   }
   const amount=Math.min(victim.hp,raw-barrier);
@@ -198,10 +250,11 @@ function damage(s,source,victim,raw,kind){
   if(isHero(source)&&isHero(victim))victim.hits.set(source.id,s.now);
   if(victim.hp)return;
   if(isHero(victim)){
-    s.kills[source.team]++;
+    const neutral=source.type==='camp';
+    if(!neutral)s.kills[source.team]++;
     s.teamDeaths[victim.team]++;
     let killer=isHero(source)?source:null;
-    if(!killer){
+    if(!killer&&!neutral){
       // Credit the most recent attacker if a friendly wave or tower finishes.
       let best=s.now-4600;
       for(const h of fighters(s))if(victim.hits.get(h.id)>=best){best=victim.hits.get(h.id);killer=h;}
@@ -210,9 +263,9 @@ function damage(s,source,victim,raw,kind){
       killer.kills++;killer.streak++;
       reward(s,killer,18+Math.min(victim.streak,3)*4+Math.max(0,victim.level-killer.level)*3);
     }
-    assist(s,victim,killer);
+    if(!neutral)assist(s,victim,killer);
     victim.deaths++;victim.streak=0;
-    victim.reviveAt=s.now+respawnMs;
+    victim.reviveAt=s.now+respawnMs;victim.route=null;
     victim.hits.clear();victim.support.clear();victim.shield=0;
     victim.last='Defeated · choose a class before respawn';
     emit(s,'death',source,victim);
@@ -243,12 +296,11 @@ function siegeIssue(s,m){
 function siege(s,m,raw,kind='siege'){
   const b=objective(s,m);
   if(siegeIssue(s,m))return false;
-  // At high population the same map has many more potential attackers.
-  // Dampen structure damage only; a solo's mechanics remain unchanged.
-  const scale=cap(Math.sqrt(s.people.size/14),1,1.5);
   const baseHp=b.type==='core'?s.cores[b.team]:b.hp;
-  const siegePower=final(s)?1.8:elapsed(s)<breakAt?.4:1;
-  const amount=Math.min(baseHp,Math.max(1,Math.round(raw*siegePower/scale)));
+  // Slower reinforcements leave fewer openings. Reward the local escort
+  // after plating falls, without increasing unit-on-unit attack power.
+  const siegePower=final(s)?6.3:elapsed(s)<breakAt?.56:3.5;
+  const amount=Math.min(baseHp,Math.max(1,Math.round(raw*siegePower)));
   if(!amount)return false;
   if(b.type==='core')s.cores[b.team]-=amount;
   else b.hp-=amount;
@@ -301,9 +353,9 @@ function reinforcements(s,h){
 }
 function rally(s,h){
   const wave=reinforcements(s,h);
-  const armor=(elapsed(s)<breakAt?22:36)+Math.min(64,s.people.size);
+  const armor=(elapsed(s)<breakAt?22:36)+Math.min(64,s.active[0]+s.active[1]);
   for(const unit of wave){
-    unit.rallied=true;unit.maxHp+=armor;unit.hp+=armor;
+    unit.rallied=true;unit.armor=armor;unit.maxHp+=armor;unit.hp+=armor;
     emit(s,'rally',h,unit,armor);
   }
   h.rallyAt=h.xp+40;
@@ -318,7 +370,7 @@ function cast(s,h,ult){
   switch(h.role){
     case 0:
       protect(s,h,h,ult?32:15);
-      move(s,h,.022);
+      move(s,h,.012);
       hit(ult?4:2,.11,ult?38:20);
       break;
     case 1:
@@ -346,14 +398,13 @@ function cast(s,h,ult){
   }
 }
 function dispatch(s,h,mode,lane){
-  const duration=mode==='gank'?2600:4400;
-  h.route={lane:h.lane,p:h.p,to:lane,depart:s.now,duration,raided:false};
-  h.cooldowns.travel=s.now+duration+2400;
+  const r={lane:h.lane,p:h.p,to:lane,landingP:landing(s,h.team,lane),depart:s.now};
+  h.route={...r,...travelTimes(r,mode),exitAt:0,contribution:0};
   h.mode=mode;h.focus=null;
 }
 function landing(s,team,lane){
-  // Re-entry follows the friendly wave. Both preview and combat use this
-  // live position. Losing the wave pulls the landing back to home ground.
+  // Lock the wave's position on departure. A wave dying mid-crossing
+  // must not pull the path (or the landing point) across the map.
   const anchor=turret(s,team,lane),enemy=turret(s,1-team,lane);
   let furthest=anchor.hp?.25:.14;
   for(const unit of s.minions)if(unit.hp&&unit.team===team&&unit.lane===lane)
@@ -362,24 +413,11 @@ function landing(s,team,lane){
   return onLane(team,Math.min(.625,furthest+.019,limit));
 }
 function travel(s,h){
-  const r=h.route,elapsed=s.now-r.depart;
-  if(h.mode==='hunt'&&!r.raided&&elapsed>=r.duration/2){
-    r.raided=true;
-    const camp=s.camps[r.to];
-    if(camp.hp){
-      const amount=camp.hp;
-      camp.hp=0;
-      camp.readyAt=s.now+16000;
-      recordDamage(s,h,amount);
-      emit(s,'hunt',h,camp,amount);
-      reward(s,h,15);
-      protect(s,h,h,24);
-      h.last='Camp secured · +15 XP and a shield';
-    }else h.last='Another hunter took the camp';
-  }
-  if(elapsed<r.duration)return;
+  const r=h.route;
+  if(h.mode==='hunt' ? !r.exitAt||s.now<r.exitAt+r.exit : s.now<r.depart+r.approach)return;
   h.route=null;h.lane=r.to;
-  h.p=landing(s,h.team,h.lane);
+  h.p=r.landingP;
+  h.cooldowns.travel=s.now+2400;
   if(h.mode==='gank'){
     const victim=foes(s,h,.12,'cut')[0];
     if(victim)damage(s,h,victim,17+rankPower(h),'gank');
@@ -387,6 +425,53 @@ function travel(s,h){
     h.last='Arrived on '+lanes[h.lane];
   }
   h.mode='cut';
+}
+const atCamp=(s,h)=>h.mode==='hunt'&&h.route&&!h.route.exitAt&&s.now>=h.route.depart+h.route.approach;
+
+function resolveCamps(s,crew){
+  for(const c of s.camps){
+    const hunters=crew.filter(h=>atCamp(s,h)&&h.route.to===c.lane);
+    c.engaged=!!(c.hp&&hunters.length);
+    if(!c.hp){
+      for(const h of hunters){h.route.exitAt=s.now;h.last='Camp already cleared';}
+      continue;
+    }
+    if(!hunters.length){
+      if(c.resetAt&&c.resetAt<=s.now){c.hp=c.maxHp;c.resetAt=0;}
+      continue;
+    }
+    c.resetAt=s.now+6000;
+    if(s.now<c.attackAt)continue;
+    c.attackAt=s.now+1000;
+    // One simultaneous exchange, capped at a quarter bar. Split actual HP
+    // removed between both teams without awarding the entire kill by seat order.
+    const power=hunters.map(h=>6+specs[h.role].power+rankPower(h)+(h.route.strike?10:0));
+    const total=power.reduce((sum,n)=>sum+n,0);
+    const taken=Math.min(c.hp,Math.floor(c.maxHp/4),total);
+    c.hp-=taken;
+    let weight=0;
+    const offset=Math.floor(s.now/1000)%hunters.length;
+    for(let i=0;i<hunters.length;i++){
+      const index=(i+offset)%hunters.length,h=hunters[index],r=h.route;
+      const amount=Math.floor((weight+power[index])*taken/total)-Math.floor(weight*taken/total);
+      weight+=power[index];
+      r.strike=false;
+      r.contribution+=amount;
+      recordDamage(s,h,amount);
+      emit(s,'hunt',h,c,amount);
+      if(c.hp){
+        h.last='Fighting in '+lanes[c.lane]+' · !guard or !cut';
+        damage(s,{...c,team:1-h.team},h,6,'hit');
+      }else{
+        r.exitAt=s.now;
+        if(!r.contribution){h.last='Camp already cleared';continue;}
+        reward(s,h,15);
+        protect(s,h,h,24);
+        h.last='Camp secured · +15 XP and a shield';
+      }
+    }
+    if(!c.hp){c.readyAt=s.now+16000;c.engaged=false;c.resetAt=0;}
+  }
 }
 function recover(s,h){
   if(h.hp||h.reviveAt>s.now)return;
@@ -411,11 +496,15 @@ function combat(s,m,units){
   if(!present(m))return;
   const hero=isHero(m),tower=m.type==='tower';
   const range=tower?.108:hero?specs[m.role].range:m.kind?.061:.027;
-  const target=findTarget(m,units,range);
+  // Once the lane is open, the two rallied ranged minions run for the core
+  // past midfield. Melee escorts keep fighting. Defenders can still kill the
+  // runners, but cannot stall every wave just by standing in its path.
+  const pressing=m.kind&&m.rallied&&elapsed(s)>=breakAt&&onLane(m.team,m.p)>.5&&!turret(s,1-m.team,m.lane).hp;
+  const target=pressing?null:findTarget(m,units,range);
   const ready=m.fireAt<=s.now;
   const atStructure=!tower&&distance(m,objective(s,m))<=(hero?.085:.057);
   if(atStructure&&(!target||m.mode==='siege')){
-    if(ready&&siege(s,m,hero?(m.role===2?10:6):m.rallied?10:3)){
+    if(ready&&siege(s,m,hero?(m.role===2?10:6):m.rallied?20:6)){
       m.fireAt=s.now+1200;return;
     }
     if(!target)return;
@@ -426,7 +515,7 @@ function combat(s,m,units){
     damage(s,m,target,amount,tower?'tower':range>.05?'shot':'hit');
     m.fireAt=s.now+1200;
   }else if(!tower){
-    const speed=hero?(m.fastUntil>s.now?.054:.037):m.rallied?.051:.032;
+    const speed=hero?(m.fastUntil>s.now?.034:.026):m.rallied?.032:.024;
     move(s,m,speed*stepMs/1000);
   }
 }
@@ -452,7 +541,11 @@ function invalid(s,cmd,h){
     return '';
   }
   if(h&&!h.hp)return 'Respawn in '+secs(delay(s,h.reviveAt))+' · choose !class ranger now.';
-  if(h?.route)return 'Crossing the jungle · wait for arrival.';
+  if(h?.route){
+    if(!atCamp(s,h))return 'Crossing the jungle · wait for arrival.';
+    if(cmd==='!cut'&&h.route.strike)return 'Your next strike is already charged.';
+    if(cmd!=='!guard'&&cmd!=='!cut')return 'Fighting a guardian · !guard or !cut.';
+  }
   if(abilities[verb]){
     const [level]=abilities[verb];
     if((h?.level||1)<level)return 'Unlock !'+verb+' at level '+level+'.';
@@ -486,10 +579,8 @@ function parse(s,text,{player}={}){
 }
 function entryError(s,cmd,player,returning){
   if(returning)return invalid(s,cmd,returning);
-  const count=[0,0];
-  for(const h of s.people.values())count[h.team]++;
-  const team=Number(count[0]>count[1]);
-  const preview=makeHero(s,player.key,team,slot(s,team),0);
+  const team=nextTeam(s);
+  const preview=makeHero(s,player.key,team,slot(s,team),Math.floor((Number(player.key)-1)/2)%roles.length);
   // A lane shortcut may coincide with the next automatic assignment.
   if(cmd==='!gank '+paths[preview.lane])return '';
   return invalid(s,cmd,preview);
@@ -501,12 +592,17 @@ function execute(s,h,cmd){
   const [verb,arg]=cmd.slice(1).split(' ');
   const lane=paths.includes(arg)?paths.indexOf(arg):h.lane;
   if(abilities[verb])h.cooldowns[verb]=s.now+abilities[verb][1];
+  if(atCamp(s,h)){
+    if(verb==='guard'){protect(s,h,h,14);h.last='Shield raised';}
+    else{h.route.strike=true;h.last='Next strike charged';}
+    return;
+  }
   switch(verb){
     case 'rally':rally(s,h);break;
     case 'class':{
       const ratio=h.hp/h.maxHp;
       h.role=classes.indexOf(arg);
-      h.maxHp=health(h.role,h.level);
+      h.maxHp=health(s,h.role,h.level);
       h.hp=ratio?Math.max(1,Math.floor(ratio*h.maxHp)):0;
       h.last=roles[h.role]+' · '+specs[h.role].skill+' at level 2';
       break;
@@ -536,7 +632,7 @@ function execute(s,h,cmd){
       break;
     case 'dash':{
       const source={...targetLoc(h),team:h.team};
-      move(s,h,arg==='back'?-.114:.081);
+      move(s,h,arg==='back'?-.064:.05);
       emit(s,'dash',source,h);
       if(arg!=='back'){
         const target=foes(s,h,.078,'cut')[0];
@@ -551,12 +647,15 @@ function act(s,raw,{player}){
   if(!h)return {error:'Join the match first.'};
   const error=invalid(s,cmd,h);
   if(error)return {error};
+  activity(s,player);
   execute(s,h,cmd);
   s.turn++;
   return result(s,'#'+h.n+' · '+h.last);
 }
 function recommendation(s,h){
-  if(!h||!present(h)||s.ended)return null;
+  if(!h||h.inactive||s.ended)return null;
+  if(atCamp(s,h))return h.shield<6&&!waiting(s,h,'guard')?'!guard':h.route.strike?null:'!cut';
+  if(!present(h))return null;
   const hurt=h.hp<h.maxHp*.55;
   const near=foes(s,h,.115,'cut');
   const ally=friends(s,h).find(a=>a.hp<a.maxHp*.72);
@@ -583,6 +682,7 @@ function tick(s,ctx){
   let advanced=false;
   while(s.nextStep<=now){
     s.now=s.nextStep;s.nextStep+=stepMs;advanced=true;
+    benchIdle(s);
     if(s.now>=s.nextWave&&elapsed(s)<duration)spawnWave(s);
     for(const c of s.camps)if(!c.hp&&s.now>=c.readyAt)c.hp=c.maxHp;
     const crew=fighters(s);
@@ -591,10 +691,11 @@ function tick(s,ctx){
       if(h.shieldUntil<=s.now){h.shield=0;h.protector=null;}
       if(h.route)travel(s,h);
     }
-    if(s.bot&&s.nextBot<=s.now){
-      s.nextBot=s.now+2600;
-      const cmd=recommendation(s,s.bot);
-      if(cmd&&!invalid(s,cmd,s.bot))execute(s,s.bot,cmd);
+    resolveCamps(s,crew);
+    for(const bot of s.bots)if(bot.nextOrder<=s.now){
+      bot.nextOrder=s.now+3200;
+      const cmd=recommendation(s,bot);
+      if(cmd&&!invalid(s,cmd,bot))execute(s,bot,cmd);
     }
     const units=[...crew,...s.minions];
     for(const tower of s.towers)if(tower.hp)combat(s,tower,units);
@@ -613,13 +714,15 @@ function tick(s,ctx){
 
 const skillTip='Level 2 !skill · 3 !dash · 4 !ult · 5 !rally';
 const hint='Clear a lane with !push, duel with !cut, then !siege with minions. '+skillTip;
-const help='The League of Chatters · !join to fight. !class ranger at spawn. !push clears minions, !cut targets heroes, !guard shields allies. !hunt a camp or !gank top/mid/bot. !siege needs a local minion. '+skillTip+'. !league for status.';
+const help='The League of Chatters · !join to fight. !class ranger at spawn. !push clears minions, !cut targets heroes, !guard shields allies. !hunt a camp, then !guard or !cut. !gank top/mid/bot. !siege needs a local minion. '+skillTip+'. !league checks in. After 60s idle, !join returns you to your team.';
 const labels={
   '!push':'Clear the wave','!cut':'Target heroes','!guard':'Shield yourself and an ally',
   '!siege':'Strike the structure','!hunt':'Hunt your camp','!dash':'Dash forward','!dash back':'Escape','!rally':'Empower five minions'
 };
 const common=cmd=>pick(cmd,labels[cmd]);
 function label(h,cmd){
+  if(h.route&&cmd==='!cut')return 'Charge next strike';
+  if(h.route&&cmd==='!guard')return 'Block guardian hits';
   const [verb,arg]=cmd.slice(1).split(' ');
   if(verb==='class')return 'Become '+roles[classes.indexOf(arg)];
   if(verb==='gank')return 'Ambush '+lanes[paths.indexOf(arg)];
@@ -633,17 +736,20 @@ function next(s,p){
 }
 function playerChoices(s,p){
   const h=teamHero(s,p);
-  if(!h||s.ended||h.route)return [];
+  if(!h||s.ended)return [];
+  if(h.route)return ['!guard','!cut'].filter(cmd=>!invalid(s,cmd,h)).map(cmd=>pick(cmd,label(h,cmd)));
   const primary=recommendation(s,h);
   const options=['!push','!cut','!guard','!siege','!skill','!dash','!dash back','!ult','!rally','!hunt',
     ...paths.map(lane=>'!gank '+lane),...paths.filter(l=>l!==paths[h.lane]).map(lane=>'!hunt '+lane),
     ...classes.map(role=>'!class '+role)];
-  return [...new Set([primary,...options])].filter(cmd=>cmd&&!invalid(s,cmd,h)).map(cmd=>pick(cmd,label(h,cmd)));
+  const choices=[...new Set([primary,...options])].filter(cmd=>cmd&&!invalid(s,cmd,h)).map(cmd=>pick(cmd,label(h,cmd)));
+  if(h.inactive)choices.unshift(pick('!join','Return to '+teams[h.team]));
+  return choices;
 }
 function member(s,p){
   const h=teamHero(s,p);
   if(!h)return;
-  return {team:h.team,lane:h.lane,unit:h.role,hp:h.hp,maxHp:h.maxHp,recovering:!h.hp,role:roles[h.role],level:h.level,
+  return {team:h.team,lane:h.lane,unit:h.role,hp:h.hp,maxHp:h.maxHp,recovering:!h.hp,inactive:h.inactive,role:roles[h.role],level:h.level,
     detail:teams[h.team]+' · '+lanes[h.lane]+' · '+h.kills+'/'+h.deaths+'/'+h.assists};
 }
 const score=s=>'Ruby '+s.cores[0]+' · Azure '+s.cores[1];
@@ -661,10 +767,13 @@ function stats(s,p){
     'Next unlock':h.level<5?unlocks[h.level]+' · '+(thresholds[h.level]-h.xp)+' XP':'Elite',
     Skill:power('skill',spec.skill),Dash:power('dash','Dash'),Ultimate:power('ult',spec.ult),
     Rally:h.level>=5&&h.xp<h.rallyAt?(h.rallyAt-h.xp)+' XP to recharge':power('rally','Rally'),
-    'Next step':s.ended?null:h.route?'Crossing the jungle':!h.hp?'Respawn in '+secs(delay(s,h.reviveAt)):recommendation(s,h),
+    ...(!s.ended&&s.now-h.lastActiveAt>=warnMs?{Activity:h.inactive?'At base · !join to return':'Idle in '+secs(h.lastActiveAt+idleMs-s.now)+' · !league to stay'}:{}),
+    'Next step':s.ended?null:h.inactive?'!join':atCamp(s,h)?'Guardian '+s.camps[h.route.to].hp+' HP · '+(recommendation(s,h)||'Strike charged'):
+      h.route?'Crossing the jungle':!h.hp?'Respawn in '+secs(delay(s,h.reviveAt)):recommendation(s,h),
     'Last action':h.last
   },shared:{
     'Time left':clock(s),Cores:score(s),Kills:s.kills.join(' – '),
+    'Active players':'Ruby '+s.active[0]+' · Azure '+s.active[1]+(s.bots.length?' · '+s.bots.length+' CPU':''),
     ...Object.fromEntries(lanes.map((name,l)=>[name,'Ruby '+turret(s,0,l).hp+' · Azure '+turret(s,1,l).hp])),
     'Next wave':nextWave(s)?secs(nextWave(s)):'—'
   }};
@@ -679,18 +788,21 @@ function query(s,p,text){
 }
 function publicHero(s,h){
   const {id,n,team,lane,p,hp,maxHp,role,level,xp,kills,deaths,assists,damage,shield,mode,bot,route:r}=h;
-  return {id,n,team,lane,p,hp,maxHp,role,level,xp,kills,deaths,assists,damage,shield,mode,bot,
-    streak:h.streak,xpNext:thresholds[level]??h.rallyAt,respawn:delay(s,h.reviveAt),
-    route:r?{lane:r.lane,p:r.p,to:r.to,landingP:landing(s,h.team,r.to),progress:cap((s.now-r.depart)/r.duration,0,1)}:null};
+  const progress=r&&(r.exitAt?.5+.5*cap((s.now-r.exitAt)/r.exit,0,1):
+    (mode==='hunt'?.5:1)*cap((s.now-r.depart)/r.approach,0,1));
+  return {id,n,team,lane,p,hp,maxHp,role,level,xp,kills,deaths,assists,damage,shield,mode,bot,inactive:h.inactive,
+    ...(bot?{cpuSeat:h.cpuSeat}:{}),streak:h.streak,xpNext:thresholds[level]??h.rallyAt,respawn:delay(s,h.reviveAt),
+    route:r?{lane:r.lane,p:r.p,to:r.to,landingP:r.landingP,progress}:null};
 }
 function view(s){
   const scene={league:true,realtime:true,now:s.now,started:s.started!==null,elapsed:elapsed(s),duration,
-    remaining:duration-elapsed(s),final:final(s),winner:s.winner,kills:[...s.kills],cores:[...s.cores],coreMax,
+    remaining:duration-elapsed(s),final:final(s),winner:s.winner,kills:[...s.kills],cores:[...s.cores],coreMax:s.scale.core,
+    active:[...s.active],substitutes:s.bots.length,
     teamDeaths:[...s.teamDeaths],teamAssists:[...s.teamAssists],teamDamage:[...s.teamDamage],
     towers:s.towers.map(({id,team,lane,p,hp,maxHp})=>({id,team,lane,p,hp,maxHp})),
-    heroes:fighters(s).map(h=>publicHero(s,h)),
+    heroes:[...s.people.values(),...s.bots].map(h=>publicHero(s,h)),
     minions:s.minions.filter(a=>a.hp).map(({id,team,lane,p,hp,maxHp,kind,rallied})=>({id,team,lane,p,hp,maxHp,kind,rallied:!!rallied})),
-    camps:s.camps.map(({id,lane,hp,maxHp,readyAt})=>({id,lane,hp,maxHp,respawn:delay(s,readyAt)})),
+    camps:s.camps.map(({id,lane,hp,maxHp,readyAt,engaged})=>({id,lane,hp,maxHp,engaged,respawn:delay(s,readyAt)})),
     events:s.events.filter(e=>e.at>s.now-800),wave:s.wave,nextWave:nextWave(s),
     alert:s.ended?'':s.started===null?'!join to start':final(s)?'Final push · stronger sieges':
       elapsed(s)>=breakAt&&elapsed(s)<breakAt+5000?'Plating down · !siege with minions':''};
@@ -701,5 +813,5 @@ function view(s){
 }
 export const league={
   realtime:true,individual:true,keepProgress:true,capacity:80,verbs,interactions:['!guard','!cut','!push'],
-  create,join,leave,checkout:teamHero,tick,parse,orderError,entryError,act,view,member,stats,playerChoices,query,next
+  create,join,leave,activity,checkout:teamHero,tick,parse,orderError,entryError,act,view,member,stats,playerChoices,query,next
 };

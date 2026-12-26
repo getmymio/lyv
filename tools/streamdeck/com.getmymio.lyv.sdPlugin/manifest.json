@@ -1,0 +1,49 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.getmymio.lyv",
+  "Name": "Lyv! Launchpad",
+  "Author": "Mymio",
+  "Description": "Use your Stream Deck to run saved Lyv! Launchpad buttons in Rehearsal or Live.",
+  "Version": "1.0.0.0",
+  "SDKVersion": 2,
+  "Nodejs": {
+    "Version": "24"
+  },
+  "CodePath": "plugin.mjs",
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "13"
+    },
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Icon": "art/plugin",
+  "Category": "Lyv! Launchpad",
+  "CategoryIcon": "art/category",
+  "Actions": [
+    {
+      "Name": "Run Lyv! button",
+      "Tooltip": "Run a saved Launchpad button in the mode selected for this key.",
+      "UUID": "com.getmymio.lyv.run",
+      "Icon": "art/action",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": false,
+      "PropertyInspectorPath": "setup.html",
+      "States": [
+        {
+          "Image": "art/key",
+          "TitleAlignment": "bottom",
+          "FontSize": 10
+        }
+      ]
+    }
+  ]
+}

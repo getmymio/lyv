@@ -52,7 +52,7 @@ test('portable plan inputs can be copied independently and reject malformed cues
   assert.notEqual(show.planId, original.id);
   assert.deepEqual(show.plans.at(-1).cues, original.cues);
   assert.throws(() => apply({type: 'plan.save', planId: show.planId, name: 'Too long', cues: [{title: 'Opening', seconds: Infinity}]}),
-    /1 to 3600 seconds/);
+    /1 to 14400 seconds/);
   assert.throws(() => apply({type: 'plan.save', name: 'Duplicates', cues: [
     {id: 'same', title: 'Opening'}, {id: 'same', title: 'Ending'},
   ]}), /own ID/);
@@ -164,6 +164,32 @@ test('cycle and momentary controls select and reset their exact local lanes', ()
   assert.equal(model.widgets.clock,true);
   apply({type:'tile.press',tileId:'push-clock',gesture:'up'});
   assert.equal(model.widgets.clock,false);
+});
+
+test('legacy cue notes, scene hints and full scripts survive save without operating OBS', () => {
+  const {model,apply} = workspace();
+  const cue = {id:'legacy',title:'Opening',notes:'Private notes',script:'x'.repeat(5000),seconds:14400,scene:'Holding'};
+  apply({type:'plan.save',name:'From Mymio',cues:[cue]});
+  assert.deepEqual(model.show.plans.at(-1).cues,[cue]);
+  for (const extra of [{seconds:14401},{notes:'x'.repeat(2401)},{scene:'x'.repeat(257)},{script:'x'.repeat(5001)}]) {
+    assert.throws(()=>apply({type:'plan.save',name:'Invalid',cues:[{...cue,...extra}]}));
+  }
+  apply({type:'cue.start',planId:model.show.plans.at(-1).id});
+  assert.equal(model.show.run.index,0);
+});
+
+test('desktop production buttons retain exactly the configured names and operations', () => {
+  const {model,apply}=workspace();
+  const obs=(operation,params={})=>({type:'integration.run',target:'obs',operation,...params});
+  const actions=[obs('studio.preview',{scene:'Interview'}),obs('studio.take',{scene:'Interview'}),
+    obs('audio.toggle',{source:'Mic'}),obs('source.hide',{scene:'Interview',source:'Camera'}),
+    obs('media.restart',{source:'Opening'}),obs('replay.save'),
+    ...['add','set','reset'].map(operation=>({type:'counter.adjust',id:'wins',operation,amount:operation==='reset'?0:-3}))];
+  const make=rows=>({type:'board.create',name:'Production',tiles:rows.map((a,i)=>({label:'Action '+i,id:'act-'+i,commands:[a]}))});
+  apply(make(actions));
+  for (const [i,action] of actions.entries()) assert.deepEqual(resolveTileAction(model,{tileId:'act-'+i}).actions,[action]);
+  for (const bad of [obs('studio.take'),obs('source.toggle',{source:'Camera'}),obs('audio.mute'),obs('media.delete'),
+    {...actions[6],amount:1e9},{...actions[6],operation:'remove'},{...actions[6],amount:.1}]) assert.throws(()=>apply(make([bad])));
 });
 
 test('desktop integration actions stay separate and advance only on an authorized matching commit', () => {

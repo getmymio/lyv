@@ -1,4 +1,5 @@
 import * as T from '../vendor/three/three.core.min.js';
+import {tryWebGPU} from './webgpu.js';
 import {workshop} from './port-kit.js';
 import {pawn,die} from './port-pieces.js';
 import {paint,roofs} from './port-layout.js';
@@ -6,13 +7,9 @@ import {sea,promenade,prize,sail} from './port-quays.js';
 import {landmark,house,wheel,wheelPivot,cabinRadius,cabinCount,cabin} from './port-models.js';
 
 async function renderer(){
-  if(navigator.gpu&&new URLSearchParams(location.search).get('gpu')!=='webgl2'){
-    let gpu;
-    try{
-      const {WebGPURenderer}=await import('../vendor/three/three.webgpu.min.js');
-      gpu=new WebGPURenderer({antialias:true});gpu._getFallback=null;
-      await gpu.init();return gpu;
-    }catch{gpu?.dispose();gpu?.backend?.device?.destroy()}
+  if(new URLSearchParams(location.search).get('gpu')!=='webgl2'){
+    const gpu=await tryWebGPU({antialias:true});
+    if(gpu)return gpu;
   }
   const {WebGLRenderer}=await import('../vendor/three/three.module.min.js');
   return new WebGLRenderer({antialias:true,powerPreference:'high-performance'});

@@ -343,7 +343,8 @@ export function stage(host, { choose, showShopLink = false } = {}) {
     deadline = showTimer ? state.deadline_ms : null;
     seconds = Number.isFinite(config.seconds) && config.seconds > 0 ? config.seconds : 20;
     if (timer) timer.firstElementChild.max = seconds * 1000;
-    if (count) count.textContent = words[6] + ' ' + number.format(state.round ?? 0) + (phase === 'open' ? '  ·  ' + number.format(state.answered ?? 0) + ' ' + words[7] : '');
+    const guessLabel = words === labels.en && state.answered === 1 ? 'guess' : words[7];
+    if (count) count.textContent = words[6] + ' ' + number.format(state.round ?? 0) + (phase === 'open' ? '  ·  ' + number.format(state.answered ?? 0) + ' ' + guessLabel : '');
     if (hint) hint.textContent = [string(question.hint || question.category), string(question.mask)].filter(Boolean).join('  ·  ');
     if (choices) {
       choices.forEach(({ bar, percentage }, index) => {

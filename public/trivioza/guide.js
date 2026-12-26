@@ -2,149 +2,203 @@ import { stage } from './stage.js';
 import { rehearsal } from './rehearsal.js';
 
 const welcomeKey = 'trivioza.quick-guide.v1.seen';
-const phaseHints = {
-  board: 'The practice round picks an unused clue.',
-  intro: 'Read the question before the answer window opens.',
-  open: 'Chat is open. A practice viewer will send an answer.',
-  locked: 'Answers are locked. The reveal is next.',
-  reveal: 'The answer is revealed and the practice score is ready.',
-  scoreboard: 'Test complete. Replay this round or return to your show settings.',
-};
 
-export function setupGuide(getExample) {
-  const dialog = document.getElementById('guide');
-  const welcome = document.getElementById('guide-welcome');
-  const reopen = document.getElementById('guide-open');
-  const advance = document.getElementById('guide-advance');
-  const playback = document.getElementById('guide-playback');
-  const hint = document.getElementById('guide-step');
-  const demo = stage(document.getElementById('guide-screen'), { showShopLink: true });
-  let test;
-  let steps = [];
-  let step;
-  let clock;
-  let endsAt;
-  let remaining;
-  let answered;
-  let paused;
-  let seen = false;
-  let opener = reopen;
-  let destination;
-
-  try { seen = localStorage.getItem(welcomeKey) === '1'; }
-  catch { /* The guide remains available without browser storage. */ }
-
-  function hideWelcome() {
-    seen = true;
-    welcome.hidden = true;
-    try { localStorage.setItem(welcomeKey, '1'); }
-    catch { /* Keep the prompt dismissed in this tab. */ }
+// Use the same renderer as the broadcast, but only ever give it local examples.
+// Seeking reconstructs the viewer's guess and scores without posting any commands.
+export function practiceTour(example, timed = false) {
+  const seconds = timed ? Number(example.config.seconds) || 20 : 6;
+  const test = rehearsal({ ...example, config: { ...example.config, seconds } });
+  const steps = [];
+  function add(phase, name, title, caption, duration) {
+    steps.push({ phase, name, title, caption, duration });
+  }
+  if (!test.answer) {
+    add('intro', 'Setup', 'Choose a saved price', 'In Show settings, choose a market and category with a saved price. Then try the round again.', 0);
+  } else {
+    const board = example.phase === 'board';
+    if (board) add('board', 'Clue', 'Choose a clue', 'After Start show, pick an unused value on the board to reveal its question.', 3200);
+    add('intro', 'Read', board ? 'Read the clue' : 'Start show',
+      board ? 'Give chat a moment to read. Viewers can answer after you open chat.' :
+      'Read the first question aloud. In Guided mode you decide when answers open.', 3800);
+    add('open', 'Chat', 'Open chat', 'Watch the clock while a practice viewer sends a guess.', seconds * 1000);
+    add('locked', 'Lock', 'Lock answers', 'Close entries early or let the timer run out. Late guesses no longer count.', 3400);
+    add('reveal', 'Reveal', 'Reveal answer', 'Check the answer and points with your viewers before moving on.', 3800);
+    add('scoreboard', 'Scores', 'Show scoreboard', 'Next question continues the show. Try Guided to call each step or Autopilot for hands-free hosting.', 0);
   }
 
-  function stopClock() {
+  const guessAt = Math.min(1600, seconds * 500);
+  return {
+    steps, answer: test.answer, guessAt,
+    frame(index, elapsed) {
+      const { phase, duration } = steps[index];
+      const answered = phase === 'open' ? elapsed >= guessAt :
+        ['locked', 'reveal', 'scoreboard'].includes(phase);
+      // Use relative time for the demo clock. stage.tick receives the same origin.
+      return test.state(phase, answered, duration);
+    },
+  };
+}
+
+export function setupGuide(getExample, mode) {
+  const byId = id => document.getElementById(id);
+  const guide = byId('guide');
+  const preview = document.querySelector('.preview-panel');
+  const triggers = [...document.querySelectorAll('[data-open-guide]')];
+  const demo = stage(byId('guide-screen'));
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const timeline = byId('guide-chapters');
+  const playback = byId('guide-playback');
+  const dismiss = byId('guide-dismiss');
+  const back = byId('guide-back');
+  const next = byId('guide-advance');
+  let seen = false;
+  let running = false;
+  let opener, tour, step, elapsed, started, clock, replied;
+
+  function remember() {
+    seen = true;
+    try { localStorage.setItem(welcomeKey, '1'); } catch { /* Session only. */ }
+  }
+
+  function stop() {
     clearInterval(clock);
     clock = undefined;
   }
 
-  function renderDemo() {
-    const { phase } = steps[step];
-    const done = phase === 'scoreboard';
-    const playable = Boolean(test.answer);
-    const left = paused ? remaining : Math.max(0, endsAt - performance.now());
-    const deadline = phase === 'open' ? Date.now() + left : null;
-    demo.render(test.state(phase, answered, deadline));
-    const instruction = !playable ? 'Choose a market and category with a saved shop price to practise Price Check.' :
-      phase === 'open' && answered ? `Practice viewer answered “${test.answer}”.` : phaseHints[phase];
-    hint.textContent = paused && !done ? 'Paused. ' + instruction : instruction;
-    playback.hidden = !playable;
-    advance.hidden = !playable;
-    playback.textContent = done ? 'Replay test' : paused ? 'Resume' : 'Pause';
-    if (done && document.activeElement === advance) playback.focus();
-    advance.disabled = done;
+  function close(target) {
+    if (guide.hidden) return;
+    stop();
+    demo.clear();
+    guide.hidden = true;
+    preview.hidden = false;
+    for (const button of triggers) button.setAttribute('aria-expanded', 'false');
+    target?.focus({ preventScroll: false });
   }
 
-  function enter(index) {
+  function render() {
+    const { title, caption, duration } = tour.steps[step];
+    const state = tour.frame(step, elapsed);
+    replied = state.answered;
+    demo.render(state);
+    demo.tick(elapsed);
+    byId('guide-number').textContent = String(step + 1).padStart(2, '0');
+    byId('guide-action').textContent = title;
+    const hint = byId('guide-step');
+    if (state.phase === 'open' && replied) {
+      if (!hint.querySelector('.guide-guess')) {
+        const bubble = document.createElement('span');
+        bubble.className = 'guide-guess';
+        const viewer = document.createElement('b');
+        viewer.textContent = 'Practice viewer';
+        bubble.append(viewer, tour.answer);
+        hint.replaceChildren(bubble, ' One guess received.');
+      }
+    } else hint.textContent = caption;
+    guide.dataset.phase = state.phase;
+    for (const [index, button] of [...timeline.children].entries()) {
+      button.setAttribute('aria-current', index === step ? 'step' : 'false');
+      button.classList.toggle('past', index < step);
+      if (index !== step || !elapsed) button.style.removeProperty('--elapsed');
+    }
+    dismiss.textContent = duration ? 'Skip' : 'Done';
+    byId('guide-setup').hidden = Boolean(duration);
+    timeline.hidden = playback.parentElement.hidden = !tour.answer;
+    if (!step && document.activeElement === back) playback.focus({preventScroll:true});
+    back.disabled = step === 0;
+    next.textContent = duration ? 'Next' : 'Done';
+    playback.textContent = !duration ? 'Replay' : clock ? 'Pause' : elapsed || step ? 'Resume' : 'Play';
+  }
+
+  function enter(index, play) {
+    stop();
+    elapsed = 0;
     step = index;
-    const { phase, duration } = steps[step];
-    if (phase === 'locked') answered = Boolean(test.answer);
-    remaining = duration;
-    endsAt = performance.now() + remaining;
-    if (phase === 'scoreboard' || !test.answer) stopClock();
-    else if (!paused && !clock) clock = setInterval(tick, 120);
-    renderDemo();
+    if (play && tour.steps[step].duration && !document.hidden) start();
+    render();
   }
 
   function tick() {
-    if (!dialog.open) return stopClock();
-    const { phase, duration } = steps[step];
-    const left = endsAt - performance.now();
-    if (left <= 0) enter(step + 1);
-    else if (phase === 'open' && test.answer && !answered && duration - left >= Math.min(1800, duration / 2)) {
-      answered = true;
-      renderDemo();
-    } else if (phase === 'open') demo.tick();
+    const { duration, phase } = tour.steps[step];
+    elapsed = Math.min(duration, performance.now() - started);
+    if (elapsed >= duration) return enter(step + 1, true);
+    timeline.children[step].style.setProperty('--elapsed', elapsed / duration);
+    if (phase === 'open') {
+      if (!replied && elapsed >= tour.guessAt) render();
+      else demo.tick(elapsed);
+    }
   }
 
-  function replay() {
-    stopClock();
-    paused = false;
-    answered = false;
-    enter(0);
+  function start() {
+    started = performance.now() - elapsed;
+    clock = setInterval(tick, 80);
   }
 
-  for (const button of document.querySelectorAll('[data-open-guide]')) {
-    button.addEventListener('click', () => {
-      opener = button;
-      destination = undefined;
-      const example = getExample();
-      test = rehearsal(example);
-      const answerDuration = (Number(example.config.seconds) || 20) * 1000;
-      steps = test.answer ? [
-        ...(example.phase === 'board' ? [{ phase: 'board', duration: 1700 }] : []),
-        { phase: 'intro', duration: 1700 },
-        { phase: 'open', duration: answerDuration },
-        { phase: 'locked', duration: 1100 },
-        { phase: 'reveal', duration: 2600 },
-        { phase: 'scoreboard', duration: 0 },
-      ] : [{ phase: 'intro', duration: 0 }];
-      dialog.showModal();
-      replay();
-      hideWelcome();
-    });
+  function pause() {
+    if (!clock) return;
+    stop();
+    render();
   }
 
-  advance.addEventListener('click', () => {
-    if (step < steps.length - 1) enter(step + 1);
+  function open(button) {
+    remember();
+    opener = button ?? byId('guide-open');
+    const timed = button?.id === 'browser-test';
+    tour = practiceTour(getExample(), timed);
+    guide.hidden = false;
+    preview.hidden = !running;
+    byId('guide-heading').textContent = timed ? 'Timed practice' : 'Host your first round';
+    for (const trigger of triggers) trigger.setAttribute('aria-expanded', 'true');
+    timeline.replaceChildren(...tour.steps.map(({name, title}, index) => {
+      const chapter = document.createElement('button');
+      chapter.type = 'button';
+      chapter.textContent = name;
+      chapter.setAttribute('aria-label', (index + 1) + '. ' + name + ' — ' + title);
+      chapter.addEventListener('click', () => enter(index, false));
+      return chapter;
+    }));
+    enter(0, !motion.matches);
+    if (button) {
+      byId('guide-heading').focus({preventScroll:true});
+      guide.scrollIntoView({block:'start'});
+    }
+  }
+
+  for (const button of triggers) button.addEventListener('click', () => open(button));
+  back.addEventListener('click', () => enter(step - 1, false));
+  next.addEventListener('click', () => {
+    if (step === tour.steps.length - 1) close(opener);
+    else enter(step + 1, Boolean(clock));
   });
   playback.addEventListener('click', () => {
-    if (steps[step].phase === 'scoreboard') return replay();
-    if (paused) {
-      paused = false;
-      endsAt = performance.now() + remaining;
-      clock = setInterval(tick, 120);
-    } else {
-      remaining = Math.max(0, endsAt - performance.now());
-      paused = true;
-      stopClock();
-    }
-    renderDemo();
+    if (clock) return pause();
+    if (step === tour.steps.length - 1) return enter(0, true);
+    start();
+    render();
   });
-  document.getElementById('guide-dismiss').addEventListener('click', () => {
-    hideWelcome();
-    reopen.focus();
+  dismiss.addEventListener('click', () => close(opener));
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented || guide.hidden) return;
+    if (guide.contains(event.target)) close(opener);
+    else if (event.target === document.body) close();
   });
-
-  for (const link of dialog.querySelectorAll('[data-guide-jump]')) {
-    link.addEventListener('click', () => {
-      destination = document.getElementById(link.hash.slice(1));
-      dialog.close();
-    });
+  for (const link of document.querySelectorAll('#guide-setup a, .studio-links a, a.skip')) {
+    link.addEventListener('click', () => close(byId(link.hash.slice(1))));
   }
-  dialog.addEventListener('close', () => {
-    stopClock();
-    demo.clear();
-    const target = destination ?? (welcome.contains(opener) ? reopen : opener);
-    target.focus({ preventScroll: !destination });
-  });
-  return idleAndReady => { welcome.hidden = seen || !idleAndReady; };
+  byId('settings').addEventListener('input', () => close());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  motion.addEventListener('change', () => { if (motion.matches) pause(); });
+
+  return (active, ready) => {
+    if (active !== running) {
+      running = active;
+      close();
+    }
+    if (seen || !ready || mode !== 'rehearsal') return;
+    seen = true;
+    if (active || location.hash) return;
+    try {
+      if (localStorage.getItem(welcomeKey) === '1' || localStorage.getItem('lyv.guides.auto') === 'off') return;
+    } catch { /* The tour still works without storage. */ }
+    open();
+  };
 }

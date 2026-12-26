@@ -497,6 +497,14 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     const linking=text.startsWith('!link ');
     const access=linking||text==='!join'||text==='!password';
     if (!access && (s.phase!=='open' || msg.at<s.opened || (s.unlock && !s.game.queueMoves))) return true;
+    // League check-ins are deliberate chat input. Never count private panel
+    // polls, pass requests or queued messages from a pause as player activity.
+    if (s.id==='rift' && s.game.activity && player && (text==='!join'||text==='!league') &&
+        s.phase==='open' && msg.at>=s.opened && !s.timer.remaining(identity,s.state.now) &&
+        s.state.now>=(player.checkInAt??0)) {
+      s.game.activity(s.state,player);
+      player.checkInAt=s.state.now+actionMs;
+    }
     const reply=s.game.query?.(s.state,player,text);
     if (text==='!game' || text==='!score'||reply) { help(msg,player,text,reply); return true; }
     if (!access && s.unlock && player?.key===s.lastMover) return true;
@@ -602,7 +610,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       const member=s.game.member?.(s.state,p,{...ctx,player:p});
       return {number:Number(p.key),label:p.named?p.label:'Player '+p.key,score:p.score,ready:s.game.individual&&ready.has(p),
         team:member?.team,lane:member?.lane,unit:member?.unit,
-        ...(id==='rift'&&member?{hp:member.hp,maxHp:member.maxHp,recovering:member.recovering}:{}),
+        ...(id==='rift'&&member?{hp:member.hp,maxHp:member.maxHp,recovering:member.recovering,inactive:member.inactive}:{}),
         role:member?.role??(s.id==='battler'?'Recruiter':'Explorer'),
         level:member?.level??Math.floor(p.score/10)+1,
         detail:member?.detail??(p.moves+' picks · '+p.score/10+' wins backed')};

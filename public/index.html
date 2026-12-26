@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#121718">
+  <meta name="theme-color" content="#101216">
+  <meta name="description" content="Plan a show, rehearse cues and manage your stream and chat in the Lyv control room.">
   <title>Lyv! · Control room</title>
   <link rel="icon" href="/lyv.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
@@ -12,33 +13,55 @@
   <link rel="stylesheet" href="/live.css">
   <link rel="stylesheet" href="/launchpad.css">
   <link rel="stylesheet" href="/media-room.css">
+  <link rel="stylesheet" href="/studio.css">
+  <link rel="stylesheet" href="/games/host.css">
+  <link rel="stylesheet" href="/guides/player.css">
+  <link rel="stylesheet" href="/guides/desk.css">
+  <link rel="stylesheet" href="/guides/games.css">
   <script type="module" src="/app.js"></script>
 </head>
-<body>
+<body class="studio">
+  <a class="skip" href="#content" id="skip">Skip to workspace</a>
   <div class="shell">
-    <aside class="sidebar">
-      <div class="identity"><a class="wordmark" href="#dashboard" aria-label="Lyv by Mymio control room">Lyv<span>!</span></a><span class="brand-credit">by Mymio</span></div>
+    <aside class="sidebar" id="studio-rail" aria-label="Workspace">
+      <div class="identity">
+        <a class="wordmark" href="#dashboard" aria-label="Lyv by Mymio control room"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M4 16v6M11 8v20M18 3v30M25 10v16M32 15v6"/></svg>Lyv<span>!</span></a>
+        <a class="brand-credit" href="/home" target="_blank" rel="noopener noreferrer" aria-label="Open MyMio Home or Lyv setup help">by Mymio</a>
+        <button class="icon-only rail-close" aria-label="Close navigation" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+      </div>
       <nav id="navigation" aria-label="Control room"></nav>
-      <a class="sidebar-display" id="workspace-display" href="/display?monitor=1" target="_blank" rel="noopener">Open rehearsal display ↗</a>
-      <button type="button" class="quiet small" id="workspace-backup">Workspace backup</button>
+      <div class="rail-tools">
+        <a class="sidebar-display" id="workspace-display" href="/display?monitor=1" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg><span>Rehearsal display</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
+        <button type="button" class="quiet small" id="workspace-backup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2 5M4 5v7h7M12 7v5l3 2"/></svg>Workspace backup</button>
+      </div>
     </aside>
+    <div class="shade" hidden></div>
     <main class="workbench">
       <header class="topbar">
-        <div>
-          <p class="room-label">Local control room</p>
-          <h1 id="page-title">Dashboard</h1>
-        </div>
+        <button type="button" id="rail-open" class="icon-only" aria-label="Open navigation" aria-controls="studio-rail" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+        <h1 id="page-title">Dashboard</h1>
+        <button class="jump" id="find-tool" aria-label="Find a tool" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.75"/><path d="m15 15 6 6"/></svg><span>Find a tool</span><kbd>Ctrl K</kbd></button>
+        <button type="button" id="guide-toggle" hidden aria-controls="quick-guide" aria-expanded="false" aria-label="Show me how" title="Show me how"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke-width="1" stroke-linejoin="round"/></svg><span>Show me how</span></button>
         <div class="status-line">
-          <label class="workspace-mode">Control mode <select id="workspace-mode"><option value="rehearsal">Rehearsal</option><option value="live">Live</option></select></label>
-          <span class="status-pill"><span class="status-dot"></span><span id="connection" role="status">Connecting</span></span>
+          <span class="service-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 13h5l3-9 4 16 3-7h5"/></svg><span id="connection" role="status">Connecting</span></span>
           <span class="clock" id="clock" aria-label="Local time"></span>
+          <label class="workspace-mode"><span class="sr">Control mode</span><select id="workspace-mode"><option value="rehearsal">Rehearsal</option><option value="live">Live</option></select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></label>
         </div>
       </header>
-      <div class="feedback" id="feedback" role="status" hidden></div>
-      <div class="content" id="content" aria-live="off"><section class="panel empty"><h2>Connecting to your control room</h2><p>Waiting for the local service.</p></section></div>
+      <section id="quick-guide" class="tour" aria-labelledby="tour-title" hidden></section>
+      <div class="feedback" id="feedback" hidden>
+        <span role="status" id="feedback-message"></span>
+        <button type="button" id="feedback-close" class="icon-only" aria-label="Dismiss notification"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+      </div>
+      <div class="content" id="content" tabindex="-1" aria-live="off"><section class="panel empty"><h2>Connecting to your control room</h2><p>Waiting for the local service.</p><noscript>Enable JavaScript to operate Lyv.</noscript></section></div>
     </main>
   </div>
-  <dialog id="editor"></dialog>
+  <dialog id="finder" aria-label="Find a tool">
+    <div class="finder-line"><input id="tool-query" type="search" placeholder="Find a tool or task" aria-label="Find a tool or task" autocomplete="off" autofocus><button type="button" class="quiet" id="finder-close">Close</button></div>
+    <div id="tool-results"></div>
+    <span class="sr" role="status" id="tool-count"></span>
+  </dialog>
+  <dialog id="editor" aria-label="Edit workspace"></dialog>
   <dialog id="backup-dialog" aria-labelledby="backup-title">
     <div class="panel-heading"><div><h2 id="backup-title">Workspace backup</h2><p>Save or restore both control modes, cue plans, boards, graphics, quizzes, and show records.</p></div></div>
     <div class="stack">

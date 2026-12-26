@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {get as httpGet} from 'node:http';
 import {createPadRemote} from '../src/pad-remote.mjs';
+import {shortcutDestination} from '../src/pad-discovery.mjs';
 
-async function setup(t) {
+async function setup(t,options={}) {
   const calls = [];
   const model = {revision:0,mode:'live',show:{boardId:'main',plans:[{script:'A private cue script'}],boards:[
     {id:'main',name:'Main',tiles:[
@@ -22,7 +23,7 @@ async function setup(t) {
       {id:'external',label:'Go live on provider',commands:[{type:'destination.set',id:'twitch',status:'ready'}]},
     ]},
   ]},room:{messages:[{text:'A private chat message'}]},credential:'A private token'};
-  const remote = createPadRemote({address:'127.0.0.1',port:0,workspace:() => model,press:command => {
+  const remote = createPadRemote({...options,address:'127.0.0.1',port:0,workspace:() => model,press:command => {
     assert.equal(command.expected,model.revision);
     calls.push(command);
     model.revision++;
@@ -83,6 +84,126 @@ test('codes are single-use, origin-gated, and expose only permitted board inform
   assert.equal(remote.pairingInfo().code,null);
   assert.equal((await post('/api/pad/pair',{code})).status,403);
   assert.equal((await get('/api/pad/state',{Cookie:cookie.split(';')[0]})).status,200);
+});
+
+test('PC pairing consumes the link and typed code together and limits attempts',async t=>{
+  const {remote,post}=await setup(t);
+  const first=remote.issueCode();
+  assert.match(first.manualCode,/^\d{8}$/u);
+  const pair=code=>post('/api/pad/pair',{code});
+  const response=await pair(first.manualCode.slice(0,4)+' '+first.manualCode.slice(4));
+  assert.equal(response.status,200);
+  const output=await response.text();
+  assert.ok(!output.includes(first.manualCode)&&!output.includes(first.code));
+  assert.equal(remote.pairingInfo().manualCode,null);
+  assert.equal((await pair(first.code)).status,403);
+  const second=remote.issueCode();
+  assert.equal((await pair(second.code)).status,200);
+  assert.equal((await pair(second.manualCode)).status,403);
+  const last=remote.issueCode();
+  for(let i=0;i<6;i++)assert.equal((await pair('invalid')).status,403);
+  assert.equal((await pair(last.manualCode)).status,429);
+});
+
+test('paired PCs only get explicitly granted, bounded Core controls',async t=>{
+  const seen=[];
+  const game={phase:'locked',revision:23,answer:'secret-answer',config:{mode:'guided'}};
+  const {remote,post}=await setup(t,{quizState:()=>game,quizControl:({action,expected})=>{
+    seen.push([action,expected]);game.phase='reveal';game.revision++;
+  },alertControl:operation=>{seen.push(operation);return {muted:true,draft:'private draft'};}});
+  const pair=async permissions=>{
+    const {manualCode}=remote.issueCode(permissions);
+    const response=await post('/api/pad/pair',{code:manualCode});
+    const value=await response.json();
+    assert.doesNotMatch(JSON.stringify(value),/secret-answer/);
+    return {value,send:body=>post('/api/pad/control',body,{Cookie:response.headers.get('set-cookie').split(';')[0]})};
+  };
+  const plain=await pair();
+  const reveal={target:'quiz',operation:'reveal',expected:23};
+  assert.equal((await plain.send(reveal)).status,403);
+  assert.equal((await plain.send({target:'alerts',operation:'mute'})).status,403);
+  const {send,value}=await pair({allowQuiz:true,allowAlerts:true});
+  assert.deepEqual(value.quiz,{phase:'locked',revision:23,operation:'reveal'});
+  assert.equal((await send({...reveal,operation:'stop'})).status,403);
+  assert.equal((await send({...reveal,expected:22})).status,409);
+  assert.equal((await send(reveal)).status,200);
+  assert.equal((await send(reveal)).status,409);
+  assert.equal((await send({target:'alerts',operation:'assist'})).status,403);
+  const mute=await send({target:'alerts',operation:'mute'});
+  assert.equal(mute.status,200);
+  assert.doesNotMatch(await mute.text(),/private draft|secret-answer/);
+  assert.deepEqual(seen,[['reveal',23],'mute']);
+  assert.equal((await plain.send({target:'alerts',operation:'mute'})).status,403);
+});
+
+function requestName(port,path='/',method='GET',hostname='mymio.local') {
+  return new Promise((resolve,reject)=>{
+    const req=httpGet({hostname:'127.0.0.1',port,path,method,headers:{Host:hostname+(port===80?'':':'+port)}},res=>{
+      res.resume();
+      resolve([res.statusCode,res.headers.location]);
+    });
+    req.once('error',reject);
+  });
+}
+
+test('only the host PC can reach the app chooser through the LAN name',async()=>{
+  const address='192.168.1.20',numeric='http://192.168.1.20:8782/';
+  const home=async()=>'http://mymio.localhost/';
+  const choose=(remote,path='/',headers={},lookup=home)=>shortcutDestination(
+    {url:path,socket:{remoteAddress:remote,localAddress:address},headers},numeric,lookup);
+  assert.equal(await choose(address),'http://mymio.localhost/');
+  assert.equal(await choose(address,'/launchpad'),numeric);
+  assert.equal(await choose(address,'/',{},async()=>null),numeric);
+  assert.equal(await choose('192.168.1.22','/?desktop=1',{'x-forwarded-for':address}),numeric);
+  assert.equal(await choose('192.168.1.22','/',{host:'mymio.local',origin:'http://mymio.localhost'}),numeric);
+});
+
+test('mymio.local is a pairing shortcut, never a second operator listener',async t=>{
+  let stopped=0,lost;
+  const {remote,origin}=await setup(t,{discovery:{shortcutPort:0,announce:async(address,port,exit)=>{
+    assert.equal(address,'127.0.0.1');
+    assert.ok(port>0);lost=exit;
+    return {status:'ready',close:async()=>{stopped++;}};
+  }}});
+  await remote.discovered;
+  const info=remote.pairingInfo();
+  assert.equal(info.url,origin+'/');
+  assert.match(info.friendlyUrl,/^http:\/\/mymio\.local:\d+\/$/);
+  const port=Number(new URL(info.friendlyUrl).port);
+  assert.notEqual(port,remote.server.address().port);
+  for(const path of ['/','/launchpad/','/launchpad?pin=private']){
+    assert.deepEqual(await requestName(port,path),[302,origin+'/']);
+  }
+  for(const path of ['/api/session','/api/pad/pair','/api/yap','/trivioza/']){
+    assert.equal((await requestName(port,path))[0],404);
+  }
+  assert.equal((await requestName(port,'/','GET','other.local'))[0],403);
+  assert.deepEqual(await requestName(port,'/launchpad','GET','mymio.local.'),[302,origin+'/']);
+  assert.equal((await requestName(port,'/','POST'))[0],405);
+  lost();
+  assert.equal(remote.pairingInfo().friendlyUrl,null);
+  await remote.close();
+  assert.equal(stopped,1);
+});
+
+test('busy shortcut port uses the Launchpad port while a name conflict falls back to IP only',async t=>{
+  const existing=await setup(t);
+  for(const status of ['ready','conflict','unavailable']) {
+    let advertised;
+    const {remote,origin}=await setup(t,{discovery:{shortcutPort:existing.remote.server.address().port,
+      announce:async(address,port)=>{
+        advertised=port;
+        return {status,close:async()=>{}};
+      }}});
+    await remote.discovered;
+    const port=remote.server.address().port;
+    const ok=status==='ready';
+    assert.equal(advertised,port);
+    assert.equal(remote.pairingInfo().friendlyUrl,ok?'http://mymio.local:'+port+'/':null);
+    assert.equal(remote.pairingInfo().discovery,status);
+    assert.equal((await requestName(port,'/launchpad'))[0],ok?302:403);
+    assert.equal((await fetch(origin)).status,200);
+  }
 });
 
 test('a paired device can revoke only its own session', async t => {

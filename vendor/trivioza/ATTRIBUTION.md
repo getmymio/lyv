@@ -1,6 +1,6 @@
 # Trivioza offline data
 
-Lyv bundles Trivioza from [Mymio Trivioza revision 5b13f76](https://github.com/getmymio/mymio-trivioza/tree/5b13f76a368759122639099b11dd09c1039e498a). The Trivioza source is under the [GNU Affero General Public License v3](LICENSE). The Lyv build runs the engine through `bridge.py` and adapts the browser transport, controls and OBS URLs in [public/trivioza](../../public/trivioza). The upstream repository provides the tools and authoring data to recreate the shipped seed.
+Lyv bundles Trivioza from [Mymio Trivioza revision 5b13f76](https://github.com/getmymio/mymio-trivioza/tree/5b13f76a368759122639099b11dd09c1039e498a). The Trivioza source is under the [GNU Affero General Public License v3](LICENSE). The [MyMio Core agent](../../mymio-core/agent.py) runs the engine. [public/trivioza](../../public/trivioza) contains the Lyv browser controls and OBS overlay. The upstream repository provides the tools and authoring data to recreate the shipped seed.
 
 The release includes a local quiz bank in `seed.json.gz`. It covers seven languages and eleven markets using GBP, USD, CAD, PLN, EUR, CHF, SEK and MXN. Trivioza seeds its SQLite database without a network connection.
 

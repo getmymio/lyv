@@ -1,68 +1,66 @@
-import {spawn} from 'node:child_process';
-import {createInterface} from 'node:readline';
+import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {WorkspaceError} from './store.mjs';
 
-const bridge = fileURLToPath(new URL('../vendor/trivioza/bridge.py',import.meta.url));
-const unavailable = () => new WorkspaceError(503,'Trivioza needs Python 3.11 or newer. Install it on your PATH, or set LYV_PYTHON to its executable, then reopen the quiz.');
+const unavailable = () => new WorkspaceError(503,'MyMio Core is offline. Open MyMio Core from your Lyv folder, then reload Trivioza.');
 
 export function createTrivioza({file, onState, onUnavailable, now=Date.now}) {
-  const pending = new Map();
+  const descriptor = resolve(file)+'.core.json';
   const states = new Map();
   const ticking = new Set();
-  let child;
-  let sequence = 0;
+  let instance;
+  let pending = 0;
+  let queue = Promise.resolve();
   let closed = false;
 
-  function start() {
-    const python = process.env.LYV_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
-    const processHandle = spawn(python,['-B','-X','utf8','-u',bridge,resolve(file)],{
-      stdio:['pipe','pipe','inherit'],windowsHide:true,
-    });
-    const reader = createInterface({input:processHandle.stdout,crlfDelay:Infinity});
-    const reset = () => {
-      if (processHandle !== child) return;
-      child = undefined;
-      reader.close();
-      states.clear();
-      onUnavailable();
-      for (const job of pending.values()) {
-        clearTimeout(job.timer);
-        job.reject(unavailable());
+  function disconnect() {
+    instance = undefined;
+    if (!states.size) return;
+    states.clear();
+    onUnavailable();
+  }
+
+  async function send(mode,operation,params) {
+    if (closed) throw unavailable();
+    let response;
+    let result;
+    try {
+      const core = JSON.parse(await readFile(descriptor,'utf8'));
+      if (core.product !== 'MyMio Core' || core.version !== 1 ||
+          !Number.isInteger(core.port) || core.port < 1 || core.port > 65535 ||
+          typeof core.instance !== 'string' || !/^[a-f0-9]{32}$/u.test(core.instance) ||
+          typeof core.token !== 'string' || !/^[a-f0-9]{64}$/u.test(core.token)) throw unavailable();
+      const base = 'http://127.0.0.1:'+core.port;
+      const options = {redirect:'error',signal:AbortSignal.timeout(4000)};
+      if (instance !== core.instance) {
+        disconnect();
+        const info = await fetch(base+'/health',options);
+        const health = await info.json();
+        if (!info.ok || health.product !== core.product || health.version !== core.version ||
+            health.instance !== core.instance) throw unavailable();
+        instance = core.instance;
       }
-      pending.clear();
-    };
-    processHandle.on('error',reset);
-    processHandle.on('close',reset);
-    processHandle.stdin.on('error',() => processHandle.kill());
-    reader.on('line',line => {
-      let message;
-      try { message = JSON.parse(line); }
-      catch { processHandle.kill(); return; }
-      const {id,result,error,status} = message;
-      const job = pending.get(id);
-      if (!job) return;
-      clearTimeout(job.timer);
-      pending.delete(id);
-      if (error) job.reject(new WorkspaceError(status,error));
-      else job.resolve(result);
-    });
-    return processHandle;
+      response = await fetch(base+'/v1/trivioza',{...options,method:'POST',headers:{
+        'Content-Type':'application/json','X-Mymio-Core-Token':core.token,
+      },body:JSON.stringify({mode,operation,...params})});
+      result = await response.json();
+      if (response.status === 403 || response.status === 404) throw unavailable();
+    } catch {
+      disconnect();
+      throw unavailable();
+    }
+    if (!response.ok) throw new WorkspaceError(response.status,result.error);
+    return result;
   }
 
   async function request(mode,operation,params) {
-    if (closed) throw unavailable();
-    if (pending.size >= 128) throw new WorkspaceError(429,'Trivioza is busy. Try again in a moment.');
-    child ??= start();
-    const running = child;
-    const id = ++sequence;
-    return new Promise((resolve,reject) => {
-      const timer = setTimeout(() => running.kill(),10000);
-      timer.unref();
-      pending.set(id,{resolve,reject,timer});
-      running.stdin.write(JSON.stringify({id,mode,operation,...params})+'\n');
-    });
+    if (pending >= 128) throw new WorkspaceError(429,'Trivioza is busy. Try again in a moment.');
+    pending++;
+    // Preserve chat arrival order even when several viewers answer together.
+    const result = queue.then(() => send(mode,operation,params));
+    queue = result.catch(() => {});
+    try { return await result; }
+    finally { pending--; }
   }
 
   function publish(mode,state) {
@@ -85,8 +83,8 @@ export function createTrivioza({file, onState, onUnavailable, now=Date.now}) {
       publish(mode,state);
       return states.get(mode);
     },
-    async control(mode,{action,payload={}}) {
-      const state = await request(mode,'control',{action,payload});
+    async control(mode,{action,payload={},expected}) {
+      const state = await request(mode,'control',{action,payload,expected});
       publish(mode,state);
       return states.get(mode);
     },
@@ -106,18 +104,12 @@ export function createTrivioza({file, onState, onUnavailable, now=Date.now}) {
       for (const [mode,state] of states) {
         if (state.phase === 'idle' || state.complete || ticking.has(mode)) continue;
         ticking.add(mode);
-        void request(mode,'tick').then(updated => publish(mode,updated)).catch(() => {}).finally(() => ticking.delete(mode));
+        void request(mode,'state').then(updated => publish(mode,updated)).catch(() => {}).finally(() => ticking.delete(mode));
       }
     },
     async close() {
       closed = true;
-      if (!child) return;
-      const running = child;
-      const done = new Promise(resolve => running.once('close',resolve));
-      const timer = setTimeout(() => running.kill(),2000);
-      running.stdin.end();
-      await done;
-      clearTimeout(timer);
+      await queue;
     },
   };
 }

@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101216">
   <title>Lyv! · Paired Launchpad</title>
   <link rel="stylesheet" href="/pad.css">
   <script type="module" src="/pad.js"></script>
@@ -12,23 +13,42 @@
     <header><strong class="brand">Lyv<span>!</span></strong><p id="pad-status" role="status">Connecting</p></header>
     <p id="feedback" role="alert" hidden></p>
     <form id="pairing">
+      <svg class="remote-mark" viewBox="0 0 64 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <rect x="4" y="3" width="45" height="32" rx="4"/><path d="M26 35v8M16 43h20"/>
+        <rect x="11" y="10" width="12" height="8" rx="2" fill="currentColor"/><rect x="28" y="10" width="12" height="8" rx="2"/>
+        <rect x="11" y="22" width="12" height="7" rx="2"/><rect x="28" y="22" width="12" height="7" rx="2"/>
+        <rect class="handset" x="41" y="14" width="19" height="31" rx="4"/><path d="M48 40h5"/>
+      </svg>
       <h1>Pair Launchpad</h1>
-      <p>Enter the one-time code from the Lyv! operator workspace.</p>
-      <label>Pairing code<input id="pairing-code" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" required></label>
+      <p id="pairing-hint">In Lyv! on your host PC, open Launchpad and generate a code. Enter the eight digits here.</p>
+      <label>Pairing code<input id="pairing-code" inputmode="numeric" placeholder="0000 0000" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" aria-describedby="pairing-hint" required></label>
       <button type="submit" class="primary">Pair device</button>
     </form>
     <section id="board" aria-label="Paired action board" hidden>
-      <nav aria-label="Board controls">
+      <nav aria-label="Board controls" class="tools">
         <label>Board<select id="board-select" aria-label="Board"></select></label>
         <button type="button" id="lock" aria-pressed="false">Lock</button>
         <button type="button" id="fullscreen" hidden>Full screen</button>
         <button type="button" id="wake" aria-pressed="false" hidden>Keep screen awake</button>
       </nav>
+      <p id="lock-state" hidden>Buttons locked. Tap Unlock to use this board.</p>
       <div id="tiles"></div>
+      <p id="pad-receipt" role="status"></p>
+      <section class="optional-controls" id="quiz-controls" hidden>
+        <strong>Trivioza</strong>
+        <button type="button" id="quiz-step" class="primary"></button>
+      </section>
+      <section class="optional-controls" id="alert-controls" hidden>
+        <strong>Yap! alerts</strong>
+        <button type="button" data-alert="pause">Pause queue</button>
+        <button type="button" data-alert="resume">Resume queue</button>
+        <button type="button" data-alert="mute">Mute</button>
+        <button type="button" data-alert="unmute">Unmute</button>
+      </section>
       <nav id="pages" aria-label="Board pages" hidden>
         <button type="button" id="previous">Previous</button><span id="page-label"></span><button type="button" id="next">Next</button>
       </nav>
-      <footer><small id="expiry"></small><button type="button" id="unpair">Disconnect this device</button></footer>
+      <footer><small id="expiry"></small><button type="button" id="replace-code">Enter a new code</button><button type="button" id="unpair">Disconnect this device</button></footer>
     </section>
   </main>
 </body>

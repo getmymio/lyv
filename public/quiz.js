@@ -93,7 +93,7 @@ function runEditor(quiz, clock, field, mode) {
       <label class="check"><input name="viewerAnswers" type="checkbox"${field(key,'viewerAnswers',quiz.viewerAnswers) ? ' checked' : ''}>Accept viewer answers in chat</label>
       <p class="muted">Viewers type <code>!answer A</code>, <code>!answer B</code>, and so on. Each person can answer once per question. Team scoring stays separate.</p>
       <div class="actions"><button class="primary">${game ? 'Start another quiz' : 'Start quiz'}</button></div></form>` :
-      '<p class="muted">Add at least one question to start.</p>';
+      '<p class="muted">Add your first question below or load the example quiz to practice. Teams are optional.</p>';
     return section(game ? 'Quiz finished' : 'Run quiz', `${game?.teams.length ? scoreRows(game,true) : ''}${start}`, {actions:display+visibility});
   }
   const question = quiz.questions[game.index];
@@ -126,8 +126,8 @@ function runEditor(quiz, clock, field, mode) {
 export function renderQuiz({room, clock = Date.now(),mode}, field = (_form,_name,value) => value) {
   const quiz = room?.quiz ?? {title:'Quiz night',seconds:25,questions:[],teams:[],game:null,visible:false};
   const playing = Boolean(quiz.game && quiz.game.phase !== 'finished');
-  const trivioza = section('Trivioza','<p class="muted">Seven ready-to-play formats with their own question bank and OBS output.</p>',{
-    actions:`<a class="button" href="/live/trivioza/?mode=${mode === 'live' ? 'live' : 'rehearsal'}">Open Trivioza</a>`,
+  const trivioza = section('Trivioza','<p class="muted">Seven game shows with built-in questions and OBS output.</p>',{
+    actions:`<a class="button ${quiz.questions.length?'':'primary'}" href="/live/trivioza/?mode=${mode === 'live' ? 'live' : 'rehearsal'}">Open Trivioza</a>`,
   });
   return `<div class="stack">${trivioza}${runEditor(quiz,clock,field,mode)}${questionBank(quiz,field,playing)}${teamsPanel(quiz,field,playing)}</div>`;
 }

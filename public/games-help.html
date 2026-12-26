@@ -5,41 +5,110 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lyv! · Chat game guide</title>
   <link rel="icon" href="/lyv.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css">
   <style>
-    body { min-width: 0; }
-    main { max-width: 70rem; margin: auto; padding: 2rem clamp(1rem, 5vw, 4rem) 5rem; }
-    nav { display: flex; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 2.5rem; }
-    h2 { margin-top: 2.1rem; margin-bottom: .65rem; color: var(--accent); font-size: 1.55rem; }
-    p,li { margin-block: .85rem; max-width: 82ch; }
-    table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
-    th,td { text-align: left; vertical-align: top; padding: .85rem; border-bottom: 1px solid var(--line); }
-    th { color: var(--accent); }
-    thead,tbody tr:nth-child(even) { background: var(--surface); }
-    code { color: #ffda9f; font-size: .96rem; overflow-wrap: anywhere; }
-    @media(max-width: 660px) {
-      table, tbody, tr, th, td { display: block; }
-      thead { position: absolute; clip-path: inset(100%); }
-      th,td { padding: .35rem .75rem; border: 0; }
-      tr { padding-block: .6rem; border-bottom: 1px solid var(--line); }
+    :root {
+      color-scheme:dark;
+      font:16px/1.6 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+      --background:#101216; --surface:#191c22; --raised:#23272e;
+      --text:#f5f6fa; --muted:#abb4c2; --line:#333842; --accent:#73efc2;
+      --ink:#062c23; --warn:#ffd08a; --radius:14px;
+      --mono:ui-monospace,"Cascadia Code",Consolas,monospace;
+    }
+    * { box-sizing:border-box }
+    body { margin:0; background:var(--background); color:var(--text) }
+    .book {
+      display:grid; grid-template-columns:14rem minmax(0,1fr); gap:clamp(2rem,5vw,5rem);
+      max-width:89rem; margin:auto; padding:0 clamp(1rem,4vw,4rem) 6rem;
+    }
+    a { color:var(--accent); text-underline-offset:.19em }
+    a:hover { text-decoration-thickness:2px }
+    :focus-visible { outline:3px solid var(--accent); outline-offset:3px }
+    :target { scroll-margin-top:1.5rem }
+    .skip { position:fixed; top:1rem; left:1rem; transform:translateY(-180%); z-index:2; background:var(--surface); padding:.75rem }
+    .skip:focus { transform:none }
+    nav { position:sticky; top:0; height:100dvh; overflow:auto; padding:1.5rem .5rem }
+    nav>a { display:flex; align-items:center; gap:.8rem; text-decoration:none; min-height:44px; color:var(--muted); border-radius:.5rem; padding:.4rem .6rem }
+    nav>a:hover { color:var(--text); background:var(--raised) }
+    .brand { color:var(--text); margin-bottom:1.25rem; border-bottom:1px solid var(--line); padding-bottom:1rem; border-radius:0 }
+    .brand strong { font-size:1.9rem; line-height:1; letter-spacing:-.06em }
+    .brand span { color:var(--accent) }
+    nav p { color:var(--text); font-weight:650; margin:1rem .6rem .3rem }
+    main { min-width:0; padding-top:2.5rem; overflow-wrap:anywhere }
+    h1,h2,h3 { color:var(--text); line-height:1.16; margin:0; text-wrap:balance }
+    h1 { font-size:clamp(2.1rem,4.4vw,3.8rem); letter-spacing:-.045em }
+    h2 { border-top:1px solid var(--line); padding-top:2rem; margin-top:2.6rem; font-size:clamp(1.45rem,2.4vw,2rem); letter-spacing:-.025em }
+    h2:target,h3:target { color:var(--accent) }
+    h3 { font-size:1.18rem; margin-top:1.8rem }
+    p,li { margin-block:.9rem; max-width:74ch }
+    h1+p { font-size:1.12rem; color:var(--muted); max-width:60ch }
+    .start { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem 1.1rem; margin-top:1.5rem }
+    .start a { display:inline-flex; align-items:center; min-height:44px; padding:.48rem .15rem }
+    .start a:first-child { color:var(--ink); background:var(--accent); font-weight:670; text-decoration:none; border-radius:.56rem; padding-inline:1rem }
+    .start a:first-child:hover { filter:brightness(1.1) }
+    ul,ol { padding-left:1.75rem }
+    li { padding-left:.4rem }
+    li::marker { color:var(--accent); font-weight:700; font-variant-numeric:tabular-nums }
+    table { border-collapse:collapse; width:100%; margin:1.3rem 0; font-size:.94rem; background:var(--surface); border-radius:var(--radius); overflow:hidden }
+    th,td { text-align:left; vertical-align:top; padding:.86rem; border-bottom:1px solid var(--line) }
+    th { color:var(--muted); font-weight:560; background:var(--raised) }
+    tbody tr:last-child td { border-bottom:0 }
+    tr:target { outline:2px solid var(--accent); outline-offset:-2px }
+    table.commands { table-layout:fixed }
+    .commands th:first-child { width:17% }
+    .commands th:nth-child(2) { width:23% }
+    .commands th:nth-child(3) { width:21% }
+    code { color:var(--warn); font:.95em/1.45 var(--mono); overflow-wrap:anywhere; user-select:all }
+    .commands code { display:inline-block; max-width:100%; margin:.12rem 0; padding:.1rem .28rem; background:var(--background); border-radius:.24rem }
+    .back { display:inline-flex; align-items:center; min-height:44px }
+    .contents-link,.close-link { display:none }
+    @media(max-width:69rem){
+      table,tbody,tr,td { display:block }
+      thead { position:absolute; clip-path:inset(100%); width:1px; height:1px; overflow:hidden }
+      td { padding:.25rem .9rem; border:0 }
+      td:first-child { color:var(--accent); font-size:1rem }
+      tr { padding-block:.85rem; border-bottom:1px solid var(--line) }
+      .commands td:nth-child(2)::before,.commands td:nth-child(3)::before { display:block; font-size:.89rem; margin-block:.4rem .25rem; color:var(--muted); font-weight:650 }
+      .commands td:nth-child(2)::before { content:"Main chat orders" }
+      .commands td:nth-child(3)::before { content:"Personal actions" }
+    }
+    @media(max-width:54rem){
+      .book { display:flex; flex-direction:column; gap:.5rem }
+      nav { position:static; height:auto; overflow:visible; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:.5rem 0 }
+      nav a { padding:.4rem .25rem; font-size:.94rem; overflow-wrap:anywhere }
+      nav p { display:none }
+      .brand { margin-bottom:.3rem; padding-block:.9rem; flex-wrap:wrap }
+      .contents-link,.close-link { display:flex; justify-content:flex-end; border-bottom:1px solid var(--line); border-radius:0; margin-bottom:.3rem; color:var(--accent) }
+      nav:not(:target)>a:not(.brand,.contents-link),nav:target .contents-link { display:none }
+      main { padding-top:.8rem }
     }
   </style>
 </head>
 <body>
-<main>
-<nav aria-label="Host guide">
-  <a href="/#games">Lyv! Games</a>
+<a class="skip" href="#guide">Skip to the guide</a>
+<div class="book">
+<nav id="contents" aria-label="Host guide">
+  <a class="brand" href="/#games"><strong>Lyv<span>!</span></strong> Back to Games</a>
+  <a class="contents-link" href="#contents">Guide contents</a>
+  <a class="close-link" href="#guide">Close contents</a>
+  <p>Host a round</p>
   <a href="#pick-a-game">Chat commands</a>
+  <a href="#try-a-round-on-this-computer">Rehearsal</a>
   <a href="#running-a-live-round">Live and OBS</a>
   <a href="#game-audio">Game audio</a>
-  <a href="#individual-jobs">Individual jobs</a>
-  <a href="#endless-dungeon">Endless Dungeon</a>
-  <a href="#co-op-farm">Chatterfield Farm</a>
   <a href="#private-player-stats">Player login</a>
-  <a href="#hosting-a-tower-race">Tower race</a>
+  <a href="#individual-jobs">Player roles</a>
+  <p>Game rules</p>
+  <a href="#endless-dungeon">Endless Dungeon</a>
+  <a href="#hosting-a-tower-race">Rage Climber</a>
+  <a href="#co-op-farm">Chatterfield Farm</a>
+  <a href="#forest-village">Forest Village</a>
+  <a href="#league-of-chatters">The League of Chatters</a>
+  <a href="#streamopoly">Streamopoly</a>
 </nav>
-<h1>Hosting chat games in Lyv!</h1>
-<p>Start with <strong>Chatterfield Farm</strong> for a relaxed team game, <strong>Rage Climber</strong> for a race or <strong>The League of Chatters</strong> for a squad battle. Actions in these three games take effect immediately. Each player has an independent <strong>800 ms cooldown</strong>, including gear and class changes. Choose from <strong>six games</strong>. Every one accepts a single player. The layouts aim for 20 people and support larger groups.</p>
+<main id="guide" tabindex="-1">
+<h1>Host a chat game</h1>
+<p>Start a rehearsal, try a command and check the stream preview before inviting chat. All six games work with one player. The layouts aim for 20 and support larger groups.</p>
+<div class="start"><a href="/#games">Open Games</a><a href="#pick-a-game">Compare games</a><a href="#running-a-live-round">Set up OBS</a></div>
 <h2 id="try-a-round-on-this-computer">Try a round on this computer</h2>
 <ol>
 <li>Open <a href="/#games">Games</a> in <strong>Rehearsal</strong>, choose <strong>Chatterfield Farm</strong> and select <strong>Start rehearsal</strong>. Leave at least 0.8 seconds between moves by the same player.</li>
@@ -53,8 +122,8 @@
 <table>
 <thead><tr><th>OBS source</th><th>Size</th><th>Live URL at the default port</th></tr></thead>
 <tbody>
-<tr><td>Copy 16:9 OBS</td><td>1920 × 1080</td><td><code>http://127.0.0.1:8780/display?widget=games&amp;source=live&amp;layout=landscape</code></td></tr>
-<tr><td>Copy 9:16 OBS</td><td>1080 × 1920</td><td><code>http://127.0.0.1:8780/display?widget=games&amp;source=live&amp;layout=portrait</code></td></tr>
+<tr><td>Copy 16:9 OBS</td><td>1920 × 1080</td><td><code>http://mymio.localhost:8780/display?widget=games&amp;source=live&amp;layout=landscape</code></td></tr>
+<tr><td>Copy 9:16 OBS</td><td>1080 × 1920</td><td><code>http://mymio.localhost:8780/display?widget=games&amp;source=live&amp;layout=portrait</code></td></tr>
 </tbody>
 </table>
 <p>Both views use the entire frame for play. The current objectives and timer sit in the top corners. Commands stay on the bottom edge. Portrait rearranges the map around the same players, moves and tower cutoff. Omitting <code>layout</code> lets the viewport choose. Rehearsal links omit <code>&amp;source=live</code> and use separate games and records.</p>
@@ -74,18 +143,26 @@
 <ul>
 <li>In turn-based games, send a main order to start the timer. Your latest valid order counts. Send a personal action to change a job, choose a tool or help a teammate. The private panel lists your available moves. A mint dot on the board means an individual order is in.</li>
 <li>Use <code>!score</code> to find your seat and score. Your name appears briefly with your number when you act. Numbered labels and stats stay small so the field is visible. The host can replace all names with player numbers.</li>
+</ul>
+<h3 id="league-of-chatters">The League of Chatters</h3>
+<ul>
 <li>In <strong>The League of Chatters</strong>, Ruby starts in the lower left and Azure in the upper right. All viewers fight at once. Each team sends five minions down each lane. Plan for about 3½ minutes of combat with 20 players, up to five minutes.</li>
 <li>Choose a class within six seconds of joining or during your five-second respawn. Type <code>!class medic</code> to heal allies. Your level survives a knockout.</li>
-<li>Use <code>!push</code> to prioritize minions or <code>!cut #8</code> to target a nearby enemy. Move through the jungle with <code>!gank mid</code> or race to a monster with <code>!hunt top</code>.</li>
+<li>New players join the side with fewer active humans. Your team stays fixed for the match. After 60 seconds without an order or check-in you rest at base. Send <code>!join</code>, <code>!league</code> or a valid order to return. CPU allies fill the difference until the teams are even.</li>
+<li>Use <code>!push</code> to prioritize minions or <code>!cut #8</code> to target a nearby enemy. Take a jungle path with <code>!gank mid</code>. Longer crossings take more time.</li>
+<li>Try <code>!hunt top</code> to challenge a guardian. It hits back every second. Use <code>!guard</code> to block damage or <code>!cut</code> to charge your next strike. Surviving contributors earn 15 XP and a shield. An abandoned guardian recovers after six seconds. A defeated one returns after 16 seconds.</li>
 <li>Each enemy hero kill gives at least 18 XP. Assists, camps, minions, healing, shields and towers also grant XP. Unlock <code>!skill</code>, <code>!dash</code>, <code>!ult</code> and <code>!rally</code> at levels 2–5.</li>
-<li>Escort allied minions into range and use <code>!siege</code> to destroy a 330 HP tower. Follow that lane to the enemy’s 500 HP core. Plating limits siege damage to 40% until wave 14 at 2:36 elapsed. Siege deals full damage until 4:30, then 180% until 5:00. If time expires, compare core HP, then combined tower HP, then champion kills. An exact tie is a draw.</li>
+<li>Once plating falls and your lane’s enemy tower is down, use <code>!rally</code>. Your two ranged minions head straight for the core after crossing midfield. Protect them with the three melee minions or intercept the enemy’s runners with <code>!push</code>.</li>
+<li>Heroes, minions, guardians, towers and cores gain maximum HP as more humans play. Health bars keep the same percentage when the active count changes. Escort allied minions into range and use <code>!siege</code> to destroy a tower. Follow that lane to the core. Plating falls on wave 14 at 2:36. Siege damage rises again at 4:30. At 5:00, core HP decides the winner, then combined tower HP, then champion kills. An exact tie is a draw.</li>
 <li><strong>Keep the results board on screen for 45 seconds after combat.</strong> If at least two humans finish the match, each can honor one other player on either team in Twitch chat. Type <code>!honor @Username</code> or use the number on the board, such as <code>!honor #8</code>. Only the last valid choice counts. Honors leave the team result unchanged.</li>
 <li>Both layouts show up to ten players per team and cycle through extra pages every seven seconds. Rows show players present at the finish. Team totals include players who left and the CPU. Damage counts HP taken from champions, minions, camp monsters and structures, excluding shields and overkill.</li>
 <li><strong>MVP</strong> goes to the human player with the highest score. Start with KDA and add two points per honor. For player or team KDA, add kills and assists, then divide by deaths, using 1 for zero deaths. Ties go to more honors, then kills, assists, damage and finally the lower player number.</li>
+</ul>
+<h3>Timing and leaving a game</h3>
+<ul>
 <li>For slower turn-based games, choose <strong>15 extra seconds</strong> or manual turns. The clock waits for the first valid main order. Allow 1.1 seconds between your own commands in these games. Replayed and duplicate messages are ignored.</li>
 <li>A player can exit with <code>!game leave</code>. Ending or clearing the round closes access. Campaign records have their own files, <code>.local/workspace.json.games-rehearsal-campaigns.json</code> and <code>.local/workspace.json.games-live-campaigns.json</code>. Earlier game records remain separate.</li>
 </ul>
-<p>After each checkpoint shift or nonogram pane, the game pauses for three seconds to reveal individual results. Green marks a correct answer, red marks a miss and a dash indicates no submission.</p>
 <h2 id="private-player-stats">Private player stats</h2>
 <ol>
 <li>Start a live round and open <strong>Private player stats</strong>. Select <strong>Open temporary HTTPS link</strong> with cloudflared installed, or forward your own HTTPS address to the dedicated player listener on <code>127.0.0.1:8784</code> and choose <strong>Enable address</strong>. Keep the host dashboard private. Only the player link belongs in chat.</li>
@@ -96,16 +173,17 @@
 </ol>
 <p>Whispers require a phone-verified sending account and <code>user:manage:whispers</code>. Twitch limits the sender to 40 unique recipients per day and may silently drop a whisper. Pairing remains available without a whisper. See the <a href="https://dev.twitch.tv/docs/api/reference/whispers">Twitch whisper requirements</a>.</p>
 <h2 id="pick-a-game">Pick a game</h2>
+<p>Choose Chatterfield Farm for relaxed teamwork, Rage Climber for a race or The League of Chatters for a squad battle.</p>
 <p>The table shows opening commands and timing. Live games show the cooldown per player. Other games show the normal turn length. In-play prompts show changing targets, prices, weather and festival rules. The two board games have three host-selectable maps apiece. Set the map before chat places the first order.</p>
-<table>
+<table class="commands" aria-label="Commands by game">
 <thead><tr><th>Game and clock</th><th>Main chat orders</th><th>Personal actions</th><th>How to play</th></tr></thead>
 <tbody>
 <tr><td><a href="#endless-dungeon"><strong>Endless Dungeon</strong></a> · up to 26s</td><td><code>!strike in 2</code> <code>!skill</code> <code>!guard</code> <code>!dodge</code> <code>!search</code> <code>!flare</code> <code>!cast</code> <code>!heal 7</code> <code>!give 7</code> <code>!revive 7</code> <code>!forge blade</code></td><td><code>!scout</code> <code>!hero</code> <code>!class ranger</code> <code>!room 3</code> <code>!bold</code> <code>!safe</code> <code>!steady</code></td><td>Clear three rooms on each of six floors and slay the dragon by turn 60. Search a marked chest to charge <code>!flare</code>. <a href="#dungeon-floors">Choose a path on floor 2 and unlock <code>!break</code> on 3</a>. When down, use <code>!rally</code> or <code>!revenge</code>.</td></tr>
 <tr><td><strong>Rage Climber</strong> · Live · 0.8s</td><td><code>!hop</code> <code>!vault</code> <code>!dash</code> <code>!jump 70 85</code> <code>!turn</code> <code>!rest</code> <code>!push 7</code> <code>!brace</code></td><td><code>!rope</code> <code>!spikes</code></td><td>Reach ledge 28 first. Hop +1, vault +2 for 2 stamina or dash +3 for 4. Push a nearby rival for 2 stamina. Turn to dodge or brace to counter. Below the rising red line you’re out.</td></tr>
 <tr><td><strong>Chatterfield Farm</strong> · Live · 0.8s</td><td><code>!sow grain</code> <code>!water</code> <code>!mulch</code> <code>!reap</code> <code>!work</code> <code>!sell</code></td><td><code>!talk baker</code> <code>!quest</code> <code>!go mill</code> <code>!deliver</code> <code>!skip</code> <code>!upgrade</code></td><td>Grow crops, work with animals and complete town requests. Ship enough goods together to earn the market charter.</td></tr>
-<tr><td><strong>Forest Village</strong> · live</td><td><code>!mine</code> → <code>!stoke</code><br><code>!hunt</code> → <code>!cook</code><br><code>!fell</code> <code>!tend</code> <code>!rest</code></td><td><code>!winter</code> <code>!rescue</code><br><code>!build walls</code><br><code>!build sled</code><br><code>!build beacon</code></td><td>Keep hope alive through three blizzards. Your survivor repeats a duty every six seconds until you change jobs or need warmth. Chat commands have a personal 0.8 s cooldown. Gather timber for upgrades, feed the furnace, cook and follow flares to bring people home. Pair on the player page to see your cold, duty, supplies and suggested next action.</td></tr>
+<tr id="forest-village"><td><strong>Forest Village</strong> · Live · 0.8s</td><td><code>!mine</code> → <code>!stoke</code><br><code>!hunt</code> → <code>!cook</code><br><code>!fell</code> <code>!tend</code> <code>!rest</code></td><td><code>!winter</code> <code>!rescue</code><br><code>!build walls</code><br><code>!build sled</code><br><code>!build beacon</code></td><td>Keep hope alive through three blizzards. Your survivor repeats a duty every six seconds until you change jobs or need warmth. Chat commands have a personal 0.8 s cooldown. Gather timber for upgrades, feed the furnace, cook and follow flares to bring people home. Pair on the player page to see your cold, duty, supplies and suggested next action.</td></tr>
 <tr><td><strong>The League of Chatters</strong> · Live · 0.8s</td><td><code>!push</code> <code>!cut</code> <code>!guard</code> <code>!siege</code> <code>!hunt</code> <code>!gank mid</code></td><td><code>!class ranger</code> <code>!skill</code> <code>!dash</code> <code>!ult</code> <code>!rally</code> <code>!league</code> <code>!honor #8</code></td><td>Fight in Top, Mid or Bot. Gain XP from kills, assists and jungle camps. Unlock a class skill at level 2, a dash at 3, an ultimate at 4 and a rally at 5. Break a tower before attacking the core. Honor another player after the fight.</td></tr>
-<tr><td><strong>Streamopoly</strong> · 14s</td><td><code>!roll</code> <code>!roll 2</code> <code>!buy 1</code> <code>!bid 1 5</code> <code>!build 1</code> <code>!sell 1</code> <code>!work 1</code></td><td><code>!market 1</code> <code>!portfolio</code></td><td>Highest net worth after 16 markets wins. Roll for full rewards or choose 1–3 steps for a smaller prize. Trading moves your piece one space. Use district numbers 1–6. Buy for 10c, bid 3, 5 or 7c for a discount, upgrade for 7c or sell while hot. All orders settle together. Supports 1–120 viewers, with a rival for one viewer. Choose a map before the first order. Use the player pass for private landing previews.</td></tr>
+<tr id="streamopoly"><td><strong>Streamopoly</strong> · 14s</td><td><code>!roll</code> <code>!roll 2</code> <code>!buy 1</code> <code>!bid 1 5</code> <code>!build 1</code> <code>!sell 1</code> <code>!work 1</code></td><td><code>!market 1</code> <code>!portfolio</code></td><td>Highest net worth after 16 markets wins. Roll for full rewards or choose 1–3 steps for a smaller prize. Trading moves your piece one space. Use district numbers 1–6. Buy for 10c, bid 3, 5 or 7c for a discount, upgrade for 7c or sell while hot. All orders settle together. Supports 1–120 viewers, with a rival for one viewer. Choose a map before the first order. Use the player pass for private landing previews.</td></tr>
 </tbody>
 </table>
 <section aria-labelledby="endless-dungeon">
@@ -165,6 +243,8 @@
 <p>Equip <code>!spikes</code> for ice or <code>!rope</code> for windy dashes. The red line follows the highest ledge reached. Exactly seven ledges below that peak is safe. Anyone lower is out, even after rejoining. First to ledge 28 wins.</p>
 <h2 id="browser-rendering">Browser rendering</h2>
 <p>The browser uses local Three.js assets with WebGPU and a WebGL 2 fallback. Append <code>&amp;gpu=webgl2</code> to either display link to force WebGL 2. Use <code>&amp;gpu=off</code> for a simple vector view. This view keeps the players and labels, and simplifies the scenery and props. Motion pauses on hidden tabs and respects the browser's reduced motion setting.</p>
+<a class="back" href="#contents">Back to contents</a>
 </main>
+</div>
 </body>
 </html>

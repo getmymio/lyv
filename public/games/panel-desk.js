@@ -17,7 +17,7 @@ const liveTools=`
   <div class="gm-chat" data-link hidden>
     <input readonly aria-label="Shareable player link">
     <div class="actions">
-      <a class="button quiet" target="_blank" rel="noopener noreferrer">Open ↗</a>
+      <a class="button quiet" target="_blank" rel="noopener noreferrer">Open player page</a>
       <button type="button" data-panel="copy">Copy player link</button>
     </div>
   </div>
@@ -38,7 +38,7 @@ const rehearsalTools=`
   <div class="actions" data-inbox hidden>
     <strong></strong>
     <code></code>
-    <a class="button small" target="_blank" rel="noopener noreferrer" hidden>Open local player page ↗</a>
+    <a class="button small" target="_blank" rel="noopener noreferrer" hidden>Open local player page</a>
   </div>`;
 
 export function mountPlayerDesk(root,{json,session,mode}) {
@@ -81,7 +81,7 @@ export function mountPlayerDesk(root,{json,session,mode}) {
     row.hidden=true;
     row.querySelector('code').textContent='';
     row.querySelector('a').removeAttribute('href');
-    control('inbox').textContent='Check '+viewer()+'’s simulated whispers';
+    control('inbox').textContent='Check '+viewer()+'’s inbox';
   }
   function render() {
     const guide=find('[data-guide]');
@@ -90,7 +90,7 @@ export function mountPlayerDesk(root,{json,session,mode}) {
       badge('Local rehearsal');
       control('inbox').hidden=preview;
       guide.textContent=ended?'Check the local inbox for a code from this round.':
-        (preview?'Start a rehearsal. ':'')+'Use Try a move to play or send !join or !password. Check that viewer’s inbox here. No Twitch messages are sent.';
+        (preview?'Start a rehearsal. ':'')+'Choose a chatter in Try a move and send !join or !password. Check their inbox here for a local code. No Twitch messages are sent.';
       return;
     }
     const enable=!preview && !ended;
@@ -172,7 +172,7 @@ export function mountPlayerDesk(root,{json,session,mode}) {
         if (action==='stop') feedback('Player access closed. Codes revoked.');
       } else if (viewer()===name) {
         const row=find('[data-inbox]'), link=row.querySelector('a');
-        row.querySelector('strong').textContent=name+' · Simulated whisper';
+        row.querySelector('strong').textContent=name+'’s rehearsal inbox';
         row.querySelector('code').textContent=result.code || 'No code yet. Send !join in Try a move.';
         if (url) link.href=url;
         link.hidden=!url;

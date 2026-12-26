@@ -1,6 +1,7 @@
 export const navigation = Object.freeze({
   dashboard: ['Dashboard', '<rect x="3" y="4" width="7" height="7"/><rect x="14" y="4" width="7" height="11"/><rect x="3" y="15" width="7" height="5"/><path d="M14 19h7"/>'],
   livedesk: ['Live desk', '<circle cx="12" cy="12" r="2"/><path d="M16 6a7 7 0 0 1 0 12M8 6a7 7 0 0 0 0 12M19 3a12 12 0 0 1 0 18M5 3a12 12 0 0 0 0 18"/>'],
+  chattools: ['Chat tools', '<path d="M4 4h16v12H9l-5 4V4Zm4 4h8m-8 4h5"/>'],
   guests: ['Guest Room', '<rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 5-3a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1l-5-3"/>'],
   obs: ['OBS', '<circle cx="12" cy="11" r="8"/><path d="M9 10c-1-3 2-5 4-4m1 4c3-1 4 2 3 4m-5 1c-2 3-5 1-5-1M8 20h8"/>'],
   cues: ['Cue Cards', '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>'],

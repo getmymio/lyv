@@ -3,6 +3,7 @@ import {closeSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmS
 import {dirname} from 'node:path';
 
 import {applyRoom, initialRoom, projectRoom} from './room.mjs';
+import {validStreamWidgets} from './stream-widgets.mjs';
 import {applyShow, initialShow} from './show.mjs';
 
 const FORMAT_VERSION = 1;
@@ -76,7 +77,7 @@ function validWorkspace(state) {
     objects(show.boards) && show.boards.every(board => objects(board.tiles) && board.tiles.every(tile => objects(tile.commands))) &&
     objects(show.setups) && show.setups.every(setup => objects(setup.checklist)) && objects(show.checklist) &&
     (!run || object(run) && Number.isInteger(run.index) && Boolean(show.plans.find(plan => plan.id === run.planId)?.cues[run.index])) &&
-    objects(room?.schedule) && objects(room.messages) && objects(room.destinations) &&
+    objects(room?.schedule) && validStreamWidgets(room) && objects(room.messages) && objects(room.destinations) &&
     strings(room.filters?.words) && strings(room.viewers) &&
     (!room.poll || object(room.poll) && objects(room.poll.options) && strings(room.poll.voters)) &&
     object(room.widgets) && ['timer','goal','lowerThird'].every(id => object(room.widgets[id])) &&
@@ -176,7 +177,7 @@ export function createStore({file, time = Date.now, createId = randomUUID}) {
   }
   return {
     snapshot,
-    output: mode => projectRoom(branch(state,mode), time()),
+    output: (mode,messages) => projectRoom(branch(state,mode), time(),messages),
     recordLive(key, value) {
       mutate(next => {
         next.program.room[key] = structuredClone(value);

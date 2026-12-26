@@ -33,6 +33,7 @@ test('Mymio Launchpad bookmarks and the local pairing page reach the right Lyv l
   const other=await (await fetch(host+'/api/pad?mode=live')).json();
   assert.equal(other.mode,'rehearsal');
   assert.equal(other.code,null);
+  assert.equal(other.manualCode,null);
   assert.equal((await fetch(paired+'api/pad/state')).status,401);
 });
 

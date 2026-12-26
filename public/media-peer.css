@@ -10,7 +10,20 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-.media-guest { margin: 0; background: var(--media-background); color: var(--media-text); }
+.media-guest {
+  --media-background:#101216;--media-surface:#191c22;--media-text:#f5f6fa;
+  --media-muted:#abb4c2;--media-edge:#424956;--media-accent:#73efc2;
+  margin:0;background:var(--media-background);color:var(--media-text);
+}
+.media-guest :is(.controls,.settings) {gap:12px}
+.media-guest .settings {padding:12px 16px;border-radius:14px;background:var(--media-surface)}
+.media-guest .settings label {min-width:0;min-height:44px;flex:1 1 16rem;color:var(--media-text);cursor:pointer}
+.media-guest .settings input {flex-shrink:0;width:18px;height:18px;accent-color:var(--media-accent)}
+.media-guest .settings select {min-width:0}
+.media-guest #status {line-height:1.55;overflow-wrap:anywhere}
+.media-guest button:hover:not(:disabled) {border-color:var(--media-accent)}
+.media-guest .recording summary {min-height:44px;padding:.6rem}
+.media-guest :focus-visible {outline:3px solid var(--media-accent);outline-offset:3px}
 .media-guest main { max-width: 880px; padding: clamp(16px,4vw,44px); margin: 0 auto; }
 .media-guest h1 { margin: 8px 0 4px; font-size: clamp(2rem,7vw,3.5rem); line-height: 1.05; letter-spacing: -.055em; }
 .media-guest header p { margin: 8px 0 20px; color: var(--media-muted); }

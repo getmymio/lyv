@@ -5,6 +5,11 @@ import {leagueEffects} from './league-effects.js';
 const roles=['lancer','ranger','artificer','warden','medic','shade'];
 const sy=.735,cz=Math.sqrt(1-sy*sy);
 const sat=t=>Math.max(0,Math.min(1,t));
+// Fill the entire simulation tick. Take longer to change formation when a
+// wave arrives or stalls, otherwise short hops look like stop-motion dashes.
+export function movementDuration(distance,portrait,stepMs){
+  return Math.max(.2,Math.min(.35,stepMs/1000),distance/(portrait?265:190));
+}
 export function leagueWorld(T,renderer,images,disk,labels,lost){
   const canvas=renderer.domElement,device=renderer.backend?.device;
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,7000);
@@ -26,6 +31,7 @@ export function leagueWorld(T,renderer,images,disk,labels,lost){
 
   function configure(next){
     const s=next.encounter,fresh=!layout||layout.w!==next.w||s.now<layout.encounter.now||s.elapsed<layout.encounter.elapsed||s.elapsed-layout.encounter.elapsed>1400;
+    const step=fresh?200:s.elapsed-layout.encounter.elapsed;
     layout=next;
     const {w,h,portrait:v}=next;
     if(fresh){
@@ -37,19 +43,20 @@ export function leagueWorld(T,renderer,images,disk,labels,lost){
     // Get the last rendered point before replacing any movement target.
     // Names are anchored to those same character transforms during movement.
     const old=positions,ids=new Set(),tags=new Map();
-    for(const g of labels.querySelectorAll('[data-player]'))tags.set(Number(g.dataset.player),g);
+    for(const g of labels.querySelectorAll('[data-player],[data-troop]'))
+      tags.set(g.dataset.troop??Number(g.dataset.player),g);
     actors=[];pins=[];
     for(const m of Object.values(s.points)){
       const q=old.get(m.id)||{px:m.x,py:m.y,tx:m.x,ty:m.y,attackAt:-5,hitAt:-5};
       const dist=Math.hypot(q.px-m.x,q.py-m.y);
       if(q.tx!==m.x||q.ty!==m.y||paused){
         q.ax=q.px;q.ay=q.py;q.start=t;
-        q.duration=paused||m.respawn||q.respawn?0:Math.min(.38,Math.max(.11,dist/(v?420:310)));
+        q.duration=paused||m.respawn||q.respawn?0:movementDuration(dist,v,step);
         q.tx=m.x;q.ty=m.y;
       }
       Object.assign(q,{id:m.id,k:m.k,type:m.type,hp:m.hp,maxHp:m.maxHp,team:m.team,lane:m.lane,
         respawn:m.respawn,rank:m.level||1,role:roles[m.role]||(m.kind?'ranger':'lancer'),creep:m.creep,
-        face:m.heading,shield:m.shield,rallied:m.rallied,tag:tags.get(m.n),dirty:true});
+        face:m.heading,shield:m.shield,rallied:m.rallied,tag:tags.get(m.n)??tags.get(m.id),dirty:true});
       ids.add(q.id);positions.set(q.id,q);
       if(q.type)pins.push(q);else if(!m.respawn)actors.push(q);
     }

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src ws://127.0.0.1:*">
+  <title>Choose a Lyv! button</title>
+  <link rel="stylesheet" href="setup.css">
+  <script src="setup.js" defer></script>
+</head>
+<body>
+  <form id="setup">
+    <label>Lyv port<input type="number" id="port" min="1" max="65535" step="1" value="8780" required></label>
+    <label>Workspace<select id="mode"><option value="rehearsal">Rehearsal</option><option value="live">Live</option></select></label>
+    <p id="warning" hidden>Live buttons can change what viewers see or hear.</p>
+    <label>Board<select required id="board"></select></label>
+    <label>Button<select required id="tile"></select></label>
+    <p id="behavior"></p>
+    <div><button type="button" id="reload">Refresh</button><button type="submit" id="save" disabled>Assign key</button></div>
+    <p id="status" role="status">Connecting to Stream Deck…</p>
+  </form>
+</body>
+</html>

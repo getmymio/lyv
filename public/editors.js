@@ -24,7 +24,17 @@ const actionChoices = [
 
 const external = (target,operation,params = {}) => ({type:'integration.run',target,operation,...params});
 const liveChoices = [
+  ['Pause Yap alerts',external('yap','pause')],['Resume Yap alerts',external('yap','resume')],
+  ['Mute Yap alerts',external('yap','mute')],['Unmute Yap alerts',external('yap','unmute')],
   ['Switch OBS scene',external('obs','scene')],
+  ['Preview OBS scene',external('obs','studio.preview')],['Take expected OBS preview live',external('obs','studio.take')],
+  ['Mute OBS input',external('obs','audio.mute')],['Unmute OBS input',external('obs','audio.unmute')],
+  ['Toggle OBS input mute',external('obs','audio.toggle')],
+  ['Show OBS source',external('obs','source.show')],['Hide OBS source',external('obs','source.hide')],
+  ['Toggle OBS source',external('obs','source.toggle')],
+  ['Play OBS media',external('obs','media.play')],['Pause OBS media',external('obs','media.pause')],
+  ['Restart OBS media',external('obs','media.restart')],['Stop OBS media',external('obs','media.stop')],
+  ['Save OBS replay',external('obs','replay.save')],
   ['Start OBS recording',external('obs','record.start')],['Stop OBS recording',external('obs','record.stop')],
   ['Pause OBS recording',external('obs','record.pause')],['Resume OBS recording',external('obs','record.resume')],
   ['Take guest live',external('guest','stage',{onAir:true})],['Take guest off air',external('guest','stage',{onAir:false})],
@@ -37,6 +47,7 @@ const liveChoices = [
 
 const actionKey = command => command.type === 'integration.run'
   ? JSON.stringify([command.type,command.target,command.operation,command.onAir,command.muted,command.enabled])
+  : command.type === 'counter.adjust' ? JSON.stringify([command.type,command.id,command.operation])
   : JSON.stringify(Object.entries(command).sort(([first],[second]) => first.localeCompare(second)));
 
 const formValue = form => Object.fromEntries(new FormData(form));
@@ -44,11 +55,18 @@ const getActions = board => board.tiles.flatMap(tile => [...tile.commands,...(ti
   ...(tile.variants ?? []).flatMap(variant => variant.commands)]);
 
 function integrationFields(item,prefix) {
+  if (item.type==='counter.adjust' && item.operation!=='reset') return `<label>${item.operation==='add'?'Amount to add or subtract':'New value'}
+    <input name="${prefix}-amount" type="number" min="-999999999" max="999999999" step="1" value="${html(item.amount)}" required></label>`;
   if (item.type !== 'integration.run') return '';
   const input = (key,label,list = '',maximum = 200) => `<label>${label}<input name="${prefix}-${key}" value="${html(item[key] ?? '')}"
     ${list ? `list="${list}"` : ''} maxlength="${maximum}" required></label>`;
   let fields = '';
-  if (item.target === 'obs' && item.operation === 'scene') fields = input('scene','OBS scene','pad-obs-scenes',120);
+  if (item.target === 'obs') {
+    if (item.operation==='scene' || /^(studio|source)\./.test(item.operation))
+      fields += input('scene',item.operation==='studio.take'?'Required preview scene':'OBS scene','pad-obs-scenes',256);
+    if (item.operation.startsWith('source.')) fields += input('source','Source in that scene','pad-obs-sources',256);
+    if (/^(audio|media)\./.test(item.operation)) fields += input('source','OBS input','pad-obs-inputs',256);
+  }
   if (item.target === 'guest') fields = input('id','Guest Room source','pad-guest-sources',80);
   if (item.target === 'restream') fields = input('destinationId','Restream destination','pad-restream-destinations');
   if (item.operation === 'poll') fields = `${input('question','Question','',120)}
@@ -107,9 +125,11 @@ function rowsMarkup(type, model) {
     <div class="list-row"><strong>Cue ${index + 1}</strong>${rowButtons(index,model.cues.length)}</div>
     <div class="field-row">
       <label>Title<input name="cue-title-${index}" maxlength="100" required value="${html(cue.title)}"></label>
-      <label>Timer in seconds, optional<input name="cue-time-${index}" type="number" min="1" max="3600" value="${html(cue.seconds || '')}"></label>
+      <label>Timer in seconds, optional<input name="cue-time-${index}" type="number" min="1" max="14400" value="${html(cue.seconds || '')}"></label>
     </div>
-    <label>Notes or script<textarea name="cue-script-${index}" rows="2" maxlength="4000">${html(cue.script)}</textarea></label>
+    <label>Script<textarea name="cue-script-${index}" rows="3" maxlength="5000">${html(cue.script ?? '')}</textarea></label>
+    <label>Operator notes<textarea name="cue-notes-${index}" rows="2" maxlength="2400">${html(cue.notes ?? '')}</textarea></label>
+    <label>OBS scene reminder (manual switch)<input name="cue-scene-${index}" maxlength="256" value="${html(cue.scene ?? '')}"></label>
   </section>`).join('') : model.tiles.map((tile,index) => tileMarkup(tile,index,model)).join('');
 }
 
@@ -130,6 +150,10 @@ function choicesFor({show,room,mode},board) {
       [action.type === 'audience.feature' ? 'Clear featured chat' : label,action])
     : [...actionChoices];
   for (const check of show.checklist) choices.push([`Toggle check · ${check.label}`,{type:'checklist.toggle',id:check.id}]);
+  for (const counter of room.counters ?? []) {
+    for (const [operation,label] of [['add','Adjust'],['set','Set'],['reset','Reset']])
+      choices.push([`${label} counter · ${counter.name}`,{type:'counter.adjust',id:counter.id,operation,amount:operation==='add'?1:0}]);
+  }
   if (mode === 'live') choices.push(...liveChoices);
   else for (const destination of room.destinations) {
     for (const status of ['ready','offline','reconnecting']) choices.push([`Rehearsal · ${destination.name} ${status}`,{type:'destination.set',id:destination.id,status}]);
@@ -146,16 +170,26 @@ function fillIntegrationLists(dialog) {
     const list = dialog.querySelector('#'+id);
     if (list) list.replaceChildren(...entries.map(({id,name}) => new Option(name,id)));
   };
-  void json('/api/obs').then(data => fill('pad-obs-scenes',(data?.scenes ?? []).map(scene => ({id:scene,name:scene})))).catch(() => {});
+  void json('/api/obs').then(data => {
+    const names = list => [...new Set(list)].map(name=>({id:name,name}));
+    fill('pad-obs-scenes',names(data?.scenes ?? []));
+    const inputs = (data?.inputs ?? []).map(input=>input.name);
+    fill('pad-obs-inputs',names(inputs));
+    fill('pad-obs-sources',names([...(data?.items ?? []).map(item=>item.name),...inputs]));
+  }).catch(() => {});
   void json('/api/media').then(data => fill('pad-guest-sources',data?.slots ?? [])).catch(() => {});
   void json('/api/live').then(data => fill('pad-restream-destinations',data?.providers.find(item => item.key === 'restream')?.destinations ?? [])).catch(() => {});
 }
 
 function readIntegration(values,prefix,current,selected) {
+  if (selected.type==='counter.adjust') {
+    if (selected.operation==='reset' || actionKey(selected)!==actionKey(current)) return selected;
+    return {...selected,amount:Number(values[prefix+'-amount'] ?? current.amount)};
+  }
   if (selected.type !== 'integration.run') return selected;
   const item = {...selected,...(actionKey(selected) === actionKey(current) ? current : {})};
   const value = key => values[`${prefix}-${key}`];
-  for (const key of ['scene','id','destinationId','question']) if (value(key) !== undefined) item[key] = value(key);
+  for (const key of ['scene','source','id','destinationId','question']) if (value(key) !== undefined) item[key] = value(key);
   if (value('options') !== undefined) item.options = value('options').split(/\r?\n/u).map(option => option.trim()).filter(Boolean);
   if (value('duration') !== undefined) item.duration = Number(value('duration')) || undefined;
   return item;
@@ -167,6 +201,8 @@ function readRows(form, type, model) {
     model.cues = model.cues.map((cue,index) => ({...cue,
       title:values['cue-title-'+index],
       script:values['cue-script-'+index],
+      notes:values['cue-notes-'+index],
+      scene:values['cue-scene-'+index],
       seconds: Number(values['cue-time-'+index]) || null,
     }));
   } else {
@@ -217,9 +253,9 @@ export function openEditor(dialog, {show,room,mode}, kind, id, send) {
   if (reorderable) {
     const label = kind === 'plan' ? 'cue plan' : 'Launchpad board';
     dialog.innerHTML = formHeader(kind,label,current) +
-      `<label>Name<input name="name" maxlength="80" required value="${html(model.name)}"></label>
+      `<label>Name<input name="name" maxlength="${kind==='plan'?100:80}" required value="${html(model.name)}"></label>
       <div class="editor-rows" id="editor-rows">${rowsMarkup(kind,model)}</div>
-      ${kind === 'board' ? '<datalist id="pad-obs-scenes"></datalist><datalist id="pad-guest-sources"></datalist><datalist id="pad-restream-destinations"></datalist>' : ''}
+      ${kind === 'board' ? '<datalist id="pad-obs-scenes"></datalist><datalist id="pad-obs-inputs"></datalist><datalist id="pad-obs-sources"></datalist><datalist id="pad-guest-sources"></datalist><datalist id="pad-restream-destinations"></datalist>' : ''}
       <div><button type="button" class="small" data-edit-operation="add">Add ${kind === 'plan' ? 'cue' : 'button'}</button></div>` +
       footer(current ? deleteButton('Delete ' + (kind === 'plan' ? 'plan' : 'board')) : '');
   } else if (kind === 'setup') {
@@ -243,6 +279,7 @@ export function openEditor(dialog, {show,room,mode}, kind, id, send) {
   const errorNode = dialog.querySelector('#editor-feedback');
   const fail = text => { errorNode.textContent = text; errorNode.hidden = false; };
   let saving = false;
+  dialog.oncancel=event=>{if(saving)event.preventDefault();};
   async function save(payload) {
     if (saving) return;
     saving = true;
@@ -318,7 +355,7 @@ export function openEditor(dialog, {show,room,mode}, kind, id, send) {
     const list = kind === 'plan' ? model.cues : model.tiles;
     readRows(form,kind,model);
     const items = kind === 'plan' ? model.cues : model.tiles;
-    if (operation === 'add' && list.length < (kind === 'plan' ? 40 : 12)) {
+    if (operation === 'add' && list.length < (kind === 'plan' ? 60 : 12)) {
       items.push(kind === 'plan' ? {title:'',script:'',seconds:0} : {label:'',commands:[{type:'cue.next'}]});
     } else if (operation === 'remove') {
       items.splice(index,1);

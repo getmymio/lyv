@@ -1,14 +1,18 @@
+import {showArt} from './show-art.js';
 import {badge, button, command, count, date, detail, editor, html, row, rows, section, timecode, title} from './ui.js';
 import {renderAutomation} from './automation.js';
+import {streamWidgets} from './stream-widgets.js';
 
 const activeShow = (room) => room.schedule.find(session => session.status === 'live' || session.status === 'running' || session.status === 'on_air');
 const approved = item => item.status === 'visible';
 const pending = item => item.status === 'held' || item.status === 'pending' || item.status === 'review';
 const currentPlan = show => show.plans.find(plan => plan.id === (show.run?.planId ?? show.planId));
 const timers = (seconds, key, end = '') => `<span data-timer="${key}" data-end="${html(end)}" data-seconds="${html(seconds)}">${timecode(seconds)}</span>`;
-const link = (label, to) => `<a href="#${to}" class="button quiet small">${label}</a>`;
-const metrics = items => `<div class="metrics">${items.map(([label, value]) => `<div class="metric"><strong>${count(value)}</strong><span class="legend">${html(label)}</span></div>`).join('')}</div>`;
+const link = (label, to,style='quiet small') => `<a href="#${to}" class="button ${style}">${label}</a>`;
 const activityLabels = {
+  'mymio.import':'Mymio settings imported', 'counter.import':'Stream counters imported',
+  'counter.create':'Stream counter created','counter.remove':'Stream counter removed','counter.toggle':'Counter visibility changed',
+  'counter.rename':'Stream counter renamed','counter.adjust':'Counter value updated','chatFeed.save':'Rolling chat settings saved',
   'audience.submit':'Simulated message received', 'audience.review':'Message reviewed', 'audience.feature':'Featured message changed',
   'audience.filters':'Message filter saved', 'automation.switch':'Chat rules updated', 'automation.save':'Chat rule saved',
   'automation.remove':'Chat rule removed', 'automation.toggle':'Chat rule status changed',
@@ -33,43 +37,62 @@ export function dashboard({room, show, audit, mode, live, clock}) {
   const next = room.schedule.filter(item => item.status === 'planned' && Date.parse(item.at) >= (clock ?? Date.now()))
     .slice().sort((first, second) => new Date(first.at) - new Date(second.at))[0];
   const done = show.checklist.filter(item => item.done).length;
-  const program = `<div class="program">
-    <div class="program-head">${badge(rehearsal ? session ? 'Rehearsal running' : 'No rehearsal running' : live?.show ? 'Show log running' : 'Live workspace', session || live?.show ? 'good' : '')}<span class="legend">${html(setup?.name || 'Show setup')}</span></div>
-    <div><h2>${html(session?.title || live?.show || next?.title || plan?.name || 'Ready for your show')}</h2>
-    <p>${html(cue ? 'Current cue · ' + cue.title : next ? 'Scheduled · ' + date(next.at) : 'Set up your show and connect the channels you want to operate.')}</p>
-    <div class="program-control">${link('Open live desk','livedesk')}${link(session ? 'Open schedule' : 'Schedule a show', 'schedule')}${link('Open cue cards','cues')}</div></div>
-  </div>`;
-  const checklist = show.checklist.length
-    ? `<ul class="checklist">${show.checklist.map(item => `<li><label class="check"><input type="checkbox" data-checklist="${html(item.id)}"${item.done ? ' checked' : ''}><span>${html(item.label)}</span></label></li>`).join('')}</ul>`
-    : '<p class="muted">Choose a show setup to load its checklist.</p>';
-  const onAir = rehearsal ? room.messages.find(item => item.id === room.featured && approved(item)) : live?.message;
-  const displayItems = [room.widgets.lowerThird.visible && room.widgets.lowerThird.text,
-    room.widgets.timer.visible && room.widgets.timer.title, room.widgets.goal.visible && room.widgets.goal.title,
-    room.widgets.sponsor?.visible && room.widgets.sponsor.title, room.widgets.clock?.visible && room.widgets.clock.title,
-    room.graphics?.program?.title, room.quiz?.visible && 'Quiz', rehearsal ? room.poll?.question : live?.poll].filter(Boolean);
-  const channelCount = live?.providers.filter(provider => provider.status === 'ready').length;
-  return `<div class="layout"><div class="stack">${program}
-    ${metrics(rehearsal ? [['Waiting for review',room.messages.filter(pending).length],['Checks complete',done],['Destinations ready',room.destinations.filter(item => item.status === 'ready').length]] : [['Checks complete',done],...(live ? [['Waiting for review',live.waiting],['Channels connected',channelCount]] : [])])}
-    ${section('Show setup', rows(show.setups.map(item => row(`<strong>${html(item.name)}</strong>`,
-      (show.setupId === item.id ? badge('Active','good') : button('Apply','setup.apply',{setupId:item.id})) + editor('Edit','setup',item.id,'small'))), 'Save a setup with your preferred plan and board.'), {
-      actions: editor('New setup','setup','', 'small') + (show.prior ? button('Restore previous','setup.restore') : ''),
-    })}
-    ${section('Recent activity', rows((audit ?? []).slice(0,7).map(item => row(
-      `<strong>${html(item.message ?? item.label ?? activityLabels[item.type] ?? title(item.type ?? item.action ?? 'Update'))}</strong>`,
-      `<small>${html(date(item.at ?? item.timestamp))}</small>`)), 'Actions taken in this workspace appear here.'))}
-  </div><div class="stack">
-    ${section('Readiness checklist', checklist, {actions: done ? button('Reset','checklist.reset') : '',
-      detail: show.checklist.length ? `${done} of ${show.checklist.length} complete` : ''})}
-    ${section('On the display', (onAir ? `<p class="script">${html(onAir.text)}</p><p class="helper">From ${html(onAir.name)}</p>` : '') +
-      (displayItems.length ? `<div class="inline">${displayItems.map(label => badge(label)).join('')}</div>` : onAir ? '' :
-        '<p class="muted">Feature a message or turn on a widget to show it on the local display.</p>'),
-      {actions:link('Widgets','widgets')})}
-    ${rehearsal ? section('Simulated destinations', rows(room.destinations.map(item =>
-      row(`<strong>${html(item.name)}</strong>`,badge(title(item.status),item.status === 'ready' ? 'good' : 'warn')))),
-      {actions:link('Settings','schedule')}) : section('Live connections', rows((live?.providers ?? []).map(item =>
-        row(`<strong>${html(item.name)}</strong>`,badge(title(item.status),item.status === 'ready' ? 'good' : item.status === 'disconnected' ? '' : 'warn'))),
-      'Waiting for connection status.'), {actions:link('Live desk','livedesk')})}
-  </div></div>`;
+  const running = session || live?.show;
+  const name=session?.title || live?.show || next?.title || plan?.name || setup?.name || 'Your next show';
+  const lead=rehearsal
+    ? session ? command('End rehearsal','broadcast.end',{id:session.id},'danger')
+      : next ? command('Start rehearsal','broadcast.start',{id:next.id},'primary')
+        : editor('Schedule a show','schedule','','primary')
+    : link('Open live desk','livedesk','primary');
+  const message=cue ? 'Current cue: '+cue.title : running ? rehearsal ? 'Your simulation is private.' : 'Show log running.'
+    : next ? 'Scheduled for '+date(next.at) : rehearsal ? 'Practice privately before you go live.' : 'Connect channels and manage your broadcast.';
+  const program=`<section class="show-feature">${showArt(plan)}
+    <div class="show-heading"><h2>${html(name)}</h2><p>${html(message)}</p></div>
+    <div class="actions">${lead}${link(cue?'Continue cues':'Open cue cards','cues')}</div>
+  </section>`;
+  const total=show.checklist.length;
+  const ready=`<section class="panel readiness">
+    <div class="panel-heading"><h2>Show checklist</h2>${done?button('Reset','checklist.reset',{},'quiet small'):''}</div>
+    ${total?`<div class="check-progress"><progress aria-label="Show checklist" value="${done}" max="${total}"></progress><span>${done} of ${total}</span></div>
+    <ul class="checklist">${show.checklist.map(item=>`<li><label class="check">
+      <input type="checkbox" data-checklist="${html(item.id)}"${item.done?' checked':''}><span>${html(item.label)}</span></label></li>`).join('')}</ul>`:
+       '<p class="muted">Choose a show setup to load its checklist.</p>'}
+  </section>`;
+  const first=cue ? show.run.index : 0;
+  const items=plan?.cues??[];
+  const rundown=section('Run of show',items.length?`<ol class="rundown">${items.slice(first,first+4).map((item,i)=>
+    `<li${cue&&i===0?' aria-current="step"':''}><span>${String(first+i+1).padStart(2,'0')}</span>
+      <div><strong>${html(item.title)}</strong>${item.script?`<p>${html(item.script)}</p>`:''}</div>
+      <span>${item.seconds?timecode(item.seconds):'Manual'}</span></li>`).join('')}</ol>
+      ${items.length>first+4?link('All '+items.length+' cues','cues'):''}`:
+      '<p class="muted">Add cues to plan the order of your show.</p>',{
+    actions:cue?button(first+1<items.length?'Next cue':'Finish run',first+1<items.length?'cue.next':'cue.end',{}):
+        items.length?command('Start cues','cue.start',{planId:plan.id},'small'):editor('Create plan','plan','','small'),
+    id:'rundown'});
+  const onAir=rehearsal?room.messages.find(item=>item.id===room.featured&&approved(item)):live?.message;
+  const displayItems=[room.widgets.lowerThird.visible&&room.widgets.lowerThird.text,
+    room.widgets.timer.visible&&room.widgets.timer.title,room.widgets.goal.visible&&room.widgets.goal.title,
+    room.widgets.sponsor?.visible&&room.widgets.sponsor.title,room.widgets.clock?.visible&&room.widgets.clock.title,
+    room.graphics?.program?.title,room.quiz?.visible&&'Quiz',rehearsal?room.poll?.question:live?.poll,
+    ...(room.counters??[]).filter(c=>c.visible).map(c=>c.name)].filter(Boolean);
+  const waiting=rehearsal?room.messages.filter(pending).length:live?.waiting;
+  const channels=rehearsal?room.destinations:live?.providers??[];
+  const routes=section(rehearsal?'Simulated channels':'Live connections',rows(channels.map(item=>
+    row(`<strong>${html(item.name)}</strong>`,badge(title(item.status),item.status==='ready'?'good':item.status==='offline'||item.status==='disconnected'?'':'warn'))),
+    'Waiting for connection status.'),{actions:rehearsal?link('Manage','schedule'):link('Live desk','livedesk'),id:'channel-state'});
+  const output=section('On the display',(onAir?`<p class="script">${html(onAir.text)}</p><p class="helper">From ${html(onAir.name)}</p>`:'')+
+    (displayItems.length?`<div class="inline">${displayItems.map(label=>badge(label)).join('')}</div>`:onAir?'':'<p class="muted">Feature a message or turn on a widget to show it here.</p>')+
+    (waiting==null?'':`<a class="review-link" href="#${rehearsal?'audience':'livedesk'}">${waiting?count(waiting)+' waiting for review':'No messages waiting for review'}</a>`),
+    {actions:link('Widgets','widgets')});
+  const setups=section('Show setup',rows(show.setups.map(item=>row(`<strong>${html(item.name)}</strong>`,
+    (show.setupId===item.id?badge('Active','good'):button('Apply','setup.apply',{setupId:item.id}))+editor('Edit','setup',item.id,'small'))),
+    'Save a setup with your preferred plan and board.'),{actions:editor('New setup','setup','','small')+(show.prior?button('Restore previous','setup.restore'):'')});
+  const activity=section('Recent activity',rows((audit??[]).slice(0,7).map(item=>row(
+    `<strong>${html(item.message??item.label??activityLabels[item.type]??title(item.type??item.action??'Update'))}</strong>`,
+    `<small>${html(date(item.at??item.timestamp))}</small>`)),'Your workspace changes will appear here.'));
+  return `<div class="home"><div class="home-lead">${program}${ready}</div>
+    <div class="home-main"><div class="stack">${rundown}${setups}</div>
+    <div class="stack">${routes}${output}</div></div>${activity}</div>`;
 }
 
 export function cues({show,mode}) {
@@ -80,20 +103,23 @@ export function cues({show,mode}) {
   const running = cue ? `<div class="stack">
     <div class="inline">${badge(`Cue ${show.run.index + 1} of ${plan.cues.length}`,'good')}
     ${cue.seconds ? `<strong>${timers(Math.max(0,cue.seconds-elapsed),'cue',+new Date(show.run.enteredAt)+cue.seconds*1000)}</strong>` : ''}</div>
-    <div><h2 class="reading">${html(cue.title)}</h2>${cue.script ? `<p class="script">${html(cue.script)}</p>` : ''}</div>
+    <div><h2 class="reading">${html(cue.title)}</h2>${cueInfo(cue)}${cue.script ? `<p class="script">${html(cue.script)}</p>` : ''}</div>
     <div class="actions">${show.run.index ? button('Previous','cue.previous',{}) : ''}${button(next ? 'Next cue' : 'Finish run', next ? 'cue.next' : 'cue.end',{},'primary')}
     ${cue.seconds ? button('Reset timer','cue.reset',{}) : ''}${next ? button('End run','cue.end',{}) : ''}</div>
     ${next ? `<p class="muted">Up next · ${html(next.title)}</p>` : ''}
-  </div>` : `<div class="empty"><div><h2>Ready when you are</h2><p>Start the selected run of show to see its first cue.</p></div>
-    ${plan?.cues.length ? command('Start ' + plan.name,'cue.start',{planId:plan.id},'primary') : editor('Create a plan','plan','','primary')}</div>`;
+  </div>` : plan?.cues.length ? `<div class="cue-intro">
+    <div><h3>${html(plan.name)}</h3><p>${plan.cues.length} ${plan.cues.length===1?'cue':'cues'}${plan.cues.every(c=>c.seconds)?' lasting '+timecode(plan.cues.reduce((s,c)=>s+c.seconds,0)):''}</p></div>
+    <div class="cue-sample"><strong>${html(plan.cues[0].title)}</strong><p class="script">${html(plan.cues[0].script)}</p></div>
+    <div class="actions">${command('Start cues','cue.start',{planId:plan.id},'primary')}${editor('Edit plan','plan',plan.id,'quiet')}</div></div>`:
+    `<div class="empty"><p>Create a plan to start your first cue.</p>${editor('Create a plan','plan','','primary')}</div>`;
   const plans = rows(show.plans.map(item => row(`<strong>${html(item.name)}</strong><p>${item.cues.length} ${item.cues.length === 1 ? 'cue' : 'cues'}</p>`,
     (item.id === plan?.id ? badge('Selected','good') : button('Select','plan.select',{planId:item.id})) +
     editor('Edit','plan',item.id,'small') +
     `<button type="button" class="small quiet" data-export="${html(item.id)}">Export</button>`)));
-  const prompter = `<a class="button small" href="/teleprompter.html${mode === 'live' ? '?mode=live' : ''}" target="_blank" rel="noopener">Open teleprompter ↗</a>`;
+  const prompter = `<a class="button small" href="/teleprompter.html${mode === 'live' ? '?mode=live' : ''}" target="_blank" rel="noopener">Open teleprompter</a>`;
   return `<div class="layout"><div class="stack">${section(cue ? 'Current cue' : 'Run of show',running,{actions:prompter})}
     ${plan?.cues.length ? section('Cue order',rows(plan.cues.map((item,index) => row(
-      `<strong>${index+1}. ${html(item.title)}</strong>${item.script ? `<p>${html(item.script)}</p>` : ''}`,
+      `<strong>${index+1}. ${html(item.title)}</strong>${cueInfo(item)}${item.script ? `<p>${html(item.script)}</p>` : ''}`,
       item.seconds ? badge(timecode(item.seconds)) : '',show.run?.index === index)))) : ''}
   </div><div class="stack">${section('Saved plans',plans,{actions:editor('New plan','plan','','small')})}
     ${section('Import a plan','<label class="muted">Choose an exported JSON plan<input id="import-plan" type="file" accept=".json,application/json"></label>')}
@@ -156,6 +182,11 @@ export function audience({room,mode}, field) {
   </div></div>`;
 }
 
+function cueInfo(cue){
+  return (cue.scene?`<p>OBS scene · ${html(cue.scene)} (manual)</p>`:'')+
+    (cue.notes?`<p class="script muted">Producer notes · ${html(cue.notes)}</p>`:'');
+}
+
 export function widgets({room}, field) {
   const {lowerThird,timer,goal}=room.widgets;
   const sponsor = room.widgets.sponsor ?? {title:'Sponsor',text:'',visible:false};
@@ -172,7 +203,7 @@ export function widgets({room}, field) {
     actions:(graphic ? button('Take live','graphic.take',{},'primary small') : '') + (program ? button('Clear live graphic','graphic.clear') : ''),
     detail:program ? `${program.title} is live.` : 'Stage a text card before publishing it to the displays.',
   });
-  return `${graphicStage}
+  return `${streamWidgets(room,field)}${graphicStage}
   <div class="widget-list">
     ${section('Lower third',`<p class="reading">${html(lowerThird.text || 'No text')}</p><form data-form="lowerThird">
       <label>Text<input name="text" maxlength="120" required value="${html(field('lowerThird','text',lowerThird.text))}"></label>
@@ -211,7 +242,7 @@ export function schedule({room,show,mode}) {
         <p>${html(date(item.at))}${rehearsal ? ' · '+html(item.destinations.map(id => room.destinations.find(destination => destination.id === id)?.name ?? id).join(', ')) : ` · ${Math.round((item.seconds ?? 3600)/60)} min`}${setup ? ' · '+html(setup.name) : ''}</p>`,
         openCues + (isLive ? command('End simulation','broadcast.end',{id:item.id},'small danger') :
           finished ? button('Remove from schedule','schedule.delete',{id:item.id}) : editor('Edit','schedule',item.id,'small') + (!rehearsal || live ? '' : command('Start simulation','broadcast.start',{id:item.id},'small primary'))));
-    }), rehearsal ? 'Save a show and run a private rehearsal.' : 'Save a show and choose where to publish it in Live desk.'),{actions:editor('New session','schedule','','small') + (rehearsal ? '' : link('Live desk','livedesk'))})}
+    }), rehearsal ? 'Schedule your first show to test the opening, destinations and closing cues in private.' : 'Save a show and choose where to publish it in Live desk.'),{actions:editor('New session','schedule','','primary') + (rehearsal ? '' : link('Live desk','livedesk'))})}
     ${rehearsal ? `<div class="stack">${section('Destination readiness',rows(room.destinations.map(item => row(
       `<strong>${html(item.name)}</strong>`,
       `<label class="output-destination"><span class="legend">Simulated status</span><select aria-label="${html(item.name)} simulated status" data-destination="${html(item.id)}">

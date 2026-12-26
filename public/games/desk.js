@@ -1,4 +1,4 @@
-import {html} from '../ui.js';
+import {html,icon} from '../ui.js';
 import {catalogue,artStyle,artNames,illustration,stage,subscribe,resultTitle} from './stage.js';
 import {mountPlayerDesk} from './panel-desk.js';
 import {createGameAudio} from './game-audio.js';
@@ -10,33 +10,51 @@ const check=(name,title,checked=false)=>`<label class="gm-check"><input type="ch
 // Keep catalogue searches useful when a concept shipped under its own title.
 const searchTerms={
   farm:'co-op farm simulator animals crops vegetables chicken coop town quests',
-  village:'Life is Feudal Frostpunk',climber:'jump king'
+  village:'Life is Feudal Frostpunk',climber:'jump king',rift:'moba minion'
 };
+const symbols={
+  search:icon('<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/>'),
+  sources:icon('<rect x="2" y="4" width="15" height="12" rx="2"/><path d="M6 20h6m-3 0v-4"/><rect x="14" y="9" width="8" height="12" rx="1.5" fill="var(--surface-raised)"/>'),
+  guide:icon('<path d="m12 6-3-1H3v14h6l3 1 3-1h6V5h-6l-3 1v14"/>'),
+  time:icon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>'),
+  instant:icon('<path d="M14 2 4 14h7l-1 8 10-12h-7Z"/>'),
+  compact:icon('<path d="M8 5h13M8 12h13M8 19h13M3 5h1m-1 7h1m-1 7h1"/>')
+};
+const speed=({seconds,individual})=>seconds?seconds+(individual?'s turns':'s votes'):'Instant';
 function library(v) {
   return `<div class="gm-filter">
-    <input type="search" placeholder="Find a game" aria-label="Find a game" maxlength="64">
-    <span aria-live="polite"></span>
+    <label class="gm-search">${symbols.search}<input type="search" placeholder="Find a game" aria-label="Find a game" maxlength="64"></label>
+    <select aria-label="Filter games by pace" name="timing">
+      <option value="">All speeds</option><option value="instant">Instant actions</option><option value="timed">Timed turns</option>
+    </select>
+    <output aria-live="polite"></output>
+    <button type="button" class="small" data-gm="compact" aria-pressed="false">${symbols.compact}Compact</button>
     </div><div class="gm-library">${Object.entries(v.preview).filter(([id])=>Object.hasOwn(catalogue,id)).map(([id,{seconds,individual}])=>{
-    const [name,type,story,accent]=catalogue[id];
-    return `<button class="gm-card" data-game="${id}" style="--tone:${accent}" type="button">
-      <span class="gm-art">${illustration(id)}</span>
+    const [name,type,story]=catalogue[id];
+    return `<button class="gm-card" data-game="${id}" type="button" aria-label="${html(name)}" aria-describedby="gm-details-${id}">
+      <span class="gm-art" aria-hidden="true">${illustration(id)}</span>
       <span class="gm-card-info">
-        <span class="gm-kind">${type} · ${artNames[artStyle(id)]} <span>${seconds?seconds+(individual?'s turn':'s vote'):'Instant'}</span></span>
-        <strong>${html(name)}</strong><span>${html(story)}</span>
+        <strong>${html(name)}</strong>
+        <span id="gm-details-${id}">
+          <span class="gm-kind">${html(type)} <span>${seconds?symbols.time:symbols.instant} ${speed({seconds,individual})}</span></span>
+          <span class="gm-story">${html(story)}</span>
+        </span>
         ${v.records[id]?`<small>${v.records[id]} won</small>`:''}
       </span></button>`;
-  }).join('')}</div>`;
+  }).join('')}</div>
+  <div class="gm-no-match" hidden><h3>No matching games</h3>
+    <p>Try a different title or show all speeds.</p>${button('reset','Clear filters')}</div>`;
 }
 
 function settings(v,live,id){
-  return `<div class="panel gm-stack">
+  return `<div class="panel gm-stack gm-round">
     <h2>Round setup</h2>
     ${live?'<small>Connect chat in <a href="#livedesk">Live desk</a>. Only approved commands count. Hiding OBS keeps the game running.</small>':''}
     ${v.seconds?`<label>Round timer<select name="pace">
       <option value="normal">${v.seconds} seconds</option><option value="relaxed">${v.seconds+15} seconds</option>
       <option value="manual">Host closes each turn</option></select></label>
       <small>${v.individual?'Every player locks in one move. The first move starts the clock. Change it before time runs out.':'The first vote starts the clock. Each viewer can change their vote until it closes.'}</small>`:
-      v.realtime?'<small>Live controls · Each player can act every 0.8s. Early commands are ignored.</small>':
+      v.realtime?'<small>Players can act every 0.8 seconds. Earlier commands are ignored.</small>':
       '<small>Each valid move plays immediately. Quiet chat pauses progress naturally.</small>'}
     ${check('visible','Show on OBS at start',!live)}
     ${check('anonymous','Replace names with player numbers')}
@@ -75,38 +93,46 @@ function chatCommands(v){
   if(v.id==='dungeon')commands.push('!scout');
   if(v.scene?.league)commands.push('!class ranger','!gank bot','!skill','!dash','!ult','!rally','!league');
   if(v.id==='village'&&v.realtime)commands.push('!build sled','!build beacon','!rescue','!winter');
-  return commands;
+  return [...new Set(commands)];
 }
 
 function rehearsal(port) {
-  return `<div class="panel gm-stack">
+  return `<div class="panel gm-stack gm-practice">
     <div class="gm-row"><h2>Try a move</h2>
       <select aria-label="Simulated chatter" name="viewer">
       ${['Cedar','Moss','River','Sky'].map(n=>`<option>${n}</option>`).join('')}</select></div>
-    <div class="actions gm-suggestions"></div>
     <form class="gm-chat">
-      <input name="chat" aria-label="Chat command" placeholder="Type a command" maxlength="120" autocomplete="off">
+      <input name="chat" aria-label="Chat command" placeholder="Try !join" maxlength="120" autocomplete="off">
       <button class="primary" type="submit">Send</button>
     </form>
+    <div class="actions gm-suggestions" role="group" aria-label="Send a suggested command"></div>
     <label class="gm-row">Rehearsal size<select name="size"><option>20</option><option>50</option><option>80</option>${port?'<option>120</option>':''}</select></label>
     ${button('crowd','Add players')}
     ${button('interact','Send crowd to work')}
-    <small>Rehearsal chat stays local. Try !game for help, !score for points or !game leave to drop out.</small>
+    <small>Rehearsal chat stays local. Use !game for help, !score for points or !game leave to drop out.</small>
   </div>`;
 }
 
-export function mountGames(target,{json,session,mode,send}){
+export function mountGames(target,{json,session,mode,send,showGuide}){
   const live=mode==='live';
   const url=location.origin+'/display?widget=games'+(live?'&source=live':'');
   const link=portrait=>url+(portrait?'&layout=portrait':'&layout=landscape');
   target.innerHTML=`<section class="gm-desk">
     <div class="gm-bar">
-      <div><h2></h2><p class="helper"></p></div>
-      <div class="actions"><a class="button small quiet" href="/games-help.html" target="_blank" rel="noopener">Host guide ↗</a>
-        ${button('copy','Copy 16:9 OBS','small')}
-        <a class="button small quiet" target="_blank" rel="noopener" data-monitor="wide">1920 × 1080 ↗</a>
-        ${button('portrait','Copy 9:16 OBS','small')}
-        <a class="button small quiet" target="_blank" rel="noopener" data-monitor="tall">1080 × 1920 ↗</a></div>
+      <div><h2 tabindex="-1"></h2><p class="helper"></p></div>
+      <div class="actions">
+        <a class="button small quiet" href="/games-help.html" target="_blank" rel="noopener">${symbols.guide}Host guide</a>
+        <button type="button" class="small" data-gm="sources" aria-controls="gm-sources" aria-expanded="false">${symbols.sources}OBS sources</button>
+      </div>
+    </div>
+    <div id="gm-sources" hidden>
+      <p>Paste a link into an OBS browser source. Both layouts show the same ${live?'live round':'rehearsal'}. Previews open muted.</p>
+      <div class="gm-source"><strong>Landscape</strong><span>1920 × 1080</span>
+        ${button('copy','Copy 16:9 link','small')}
+        <a class="button small quiet" target="_blank" rel="noopener" aria-label="Preview landscape in a new tab" data-monitor="wide">Preview</a></div>
+      <div class="gm-source"><strong>Portrait</strong><span>1080 × 1920</span>
+        ${button('portrait','Copy 9:16 link','small')}
+        <a class="button small quiet" target="_blank" rel="noopener" aria-label="Preview portrait in a new tab" data-monitor="tall">Preview</a></div>
     </div>
     <input class="gm-copy" aria-label="Copy this text" readonly hidden>
     <p role="status" class="gm-feedback"></p><p role="alert" class="gm-warning"></p>
@@ -148,11 +174,11 @@ export function mountGames(target,{json,session,mode,send}){
     find('.gm-feedback').textContent=message;
     find('.gm-feedback').classList.toggle('danger',error);
   };
-  async function copy(text){
+  async function copy(text,what){
     const field=find('.gm-copy');
     try {
       await navigator.clipboard.writeText(text);
-      feedback('Copied to clipboard.');
+      feedback(what+' copied.');
     } catch {
       field.hidden=false; field.value=text; field.focus(); field.select();
       feedback('Copy the selected text.');
@@ -171,16 +197,30 @@ export function mountGames(target,{json,session,mode,send}){
         b.hasAttribute('data-move')&&((latest.phase!=='open'&&!latest.scene?.results?.left)||latest.animating);
     }
   }
-  let query='';
+  let query='',timing='',previous='',compact=false;
+  function setCompact(value){
+    compact=value;
+    find('.gm-library').classList.toggle('gm-compact',compact);
+    find('[data-gm=compact]').setAttribute('aria-pressed',String(compact));
+  }
   function filterLibrary(){
     let count=0;
     for(const card of area.querySelectorAll('.gm-card')){
       const id=card.dataset.game;
-      const visible=[...catalogue[id].slice(0,3),artNames[artStyle(id)],searchTerms[id]||''].join(' ').toLowerCase().includes(query.trim().toLowerCase());
+      const info=latest.preview[id];
+      const visible=(!timing||timing===(info.seconds?'timed':'instant'))&&
+        [...catalogue[id].slice(0,3),artNames[artStyle(id)],searchTerms[id]||'',speed(info)].join(' ').toLowerCase().includes(query.trim().toLowerCase());
       card.hidden=!visible;
       if(visible) count++;
     }
-    find('.gm-filter span').textContent=count+' game'+(count===1?'':'s');
+    find('.gm-filter output').textContent=count+' game'+(count===1?'':'s');
+    find('.gm-no-match').hidden=!!count;
+  }
+  function focusScreen(){
+    const card=previous&&find('.gm-card[data-game="'+previous+'"]');
+    const focus=card&&!card.hidden?card:find('.gm-bar h2');
+    focus.focus({preventScroll:true});
+    focus.scrollIntoView({block:'nearest'});
   }
   function render(v){
     if (closed || (!offline && latest && v.revision<latest.revision)) return;
@@ -197,30 +237,35 @@ export function mountGames(target,{json,session,mode,send}){
       editingMix=false;
       pendingMix=null;
       layout=next;
+      showGuide?.(id||'games',mode,!idle);
       board?.destroy(); board=null;
       players?.destroy(); players=null;
-      find('.gm-bar h2').textContent=id?catalogue[id][0]:'Choose a chat game';
-      find('.gm-bar p').textContent=id?catalogue[id][2]:'Play solo or with chat. Add both OBS sources to show the same round in landscape and portrait.';
+      find('.gm-bar h2').textContent=id?catalogue[id][0]:'Game library';
+      find('.gm-bar p').textContent=id?catalogue[id][2]:'Select a game to preview and set up a '+(live?'live round.':'rehearsal.');
       if (!id) {
         area.innerHTML=library(v);
         const search=find('.gm-filter input');
+        const pace=find('[name=timing]');
         search.value=query;
+        pace.value=timing;
         search.oninput=()=>{query=search.value;filterLibrary();};
+        pace.onchange=()=>{timing=pace.value;filterLibrary();};
+        find('[data-gm=reset]').onclick=()=>{
+          query=search.value=timing=pace.value='';
+          filterLibrary();
+          search.focus();
+        };
+        setCompact(compact);
         filterLibrary();
         for(const svg of area.querySelectorAll('svg.gm-illustration')) svg.pauseAnimations?.();
         lock(); return;
       }
-      area.innerHTML=`<div class="gm-layout"><div class="gm-stack">
+      area.innerHTML=`<div class="gm-layout">
         <div class="gm-preview"></div>
-        ${audioControls(id,idle?v.preview[id].mix:v.mix,idle)}
-        <div class="panel gm-stack gm-instructions"><h3>How to play</h3><p></p></div>
-        ${idle?'':`<div class="gm-results">
-          <div class="panel"><h3>Round activity</h3><ol aria-live="polite"></ol></div>
-          <div class="panel"><h3>Top players</h3><ol></ol></div>
-        </div>`}
-        </div><aside class="gm-stack">${idle?settings(v.preview[id],live,id):
-          `<div class="panel gm-stack">
+        <aside class="gm-stack" aria-label="Game controls">${idle?settings(v.preview[id],live,id):
+          `<div class="panel gm-stack gm-round">
             <div class="gm-row"><h2 class="gm-phase"></h2><span class="badge gm-state"></span></div>
+            <strong class="gm-players"></strong>
             <p class="gm-explain"></p>
             <div class="gm-host" hidden><h3>Host move</h3><div class="actions"></div><small>Choose before the first chat order.</small></div>
             ${ended?button('again','Play again','primary')+button('clear','Back to games'):
@@ -230,7 +275,16 @@ export function mountGames(target,{json,session,mode,send}){
             <small class="gm-record"></small>
           </div>
           ${live||ended&&!v.scene?.results?.left?'':rehearsal(v.scene?.port)}`}
-        </aside></div>`;
+        </aside>
+        <div class="gm-stack gm-details">
+          <div class="gm-stack gm-instructions"><h3>How to play</h3><p></p></div>
+          ${audioControls(id,idle?v.preview[id].mix:v.mix,idle)}
+          ${idle?'':`<div class="gm-results">
+            <div class="panel"><h3>Round activity</h3><ol aria-live="polite"></ol></div>
+            <div class="panel"><h3>Top players</h3><ol></ol></div>
+          </div>`}
+        </div>
+      </div>`;
       area.insertAdjacentHTML('beforeend','<div class="gm-stack gm-player-desk"></div>');
       players=mountPlayerDesk(find('.gm-player-desk'),{json,session,mode});
       board=stage(find('.gm-preview'));
@@ -245,20 +299,27 @@ export function mountGames(target,{json,session,mode,send}){
     players.update(data);
     find('.gm-instructions p').textContent=[data.prompt,data.hint].filter(Boolean).join(' ');
     if (!idle) {
-      find('.gm-phase').textContent=ended?resultTitle(v):paused?'Paused':v.realtime?'Live actions':v.individual?(v.id==='checkpoint'?'Inspecting':'Orders'):v.seconds?'Voting':'Playing';
+      find('.gm-phase').textContent=ended?resultTitle(v):paused?'Paused':v.realtime?'Round running':v.individual?(v.id==='checkpoint'?'Inspecting':'Orders'):v.seconds?'Voting':'Playing';
+      const active=v.scene?.active;
+      const summary=Array.isArray(active)&&v.scene.league&&!ended?['Ruby','Azure'].map((team,i)=>
+        team+' '+active[i]+(active[i]<active[1-i]?' + '+v.scene.substitutes+' CPU':'')).join(' / '):'';
+      find('.gm-players').textContent=summary||v.players+' player'+(v.players===1?'':'s');
       find('.gm-state').textContent=v.visible?'OBS on':'OBS hidden';
       find('.gm-state').classList.toggle('good',v.visible);
       find('[data-gm="visibility"]').textContent=v.visible?'Hide from OBS':'Show on OBS';
       find('.gm-explain').textContent=ended?v.note:paused?'Play and timers are frozen.':v.animating?
         'Showing the result…':
-        v.realtime?'Commands act immediately · 0.8s per player.':!v.seconds?'Moves play as they arrive.':v.individual?(v.id==='checkpoint'?'One ruling per inspector. ':'One move per player. ')+v.votes+' submitted.':
+        v.realtime?'One action per player every 0.8 seconds.':!v.seconds?'Moves play as they arrive.':v.individual?(v.id==='checkpoint'?'One ruling per inspector. ':'One move per player. ')+v.votes+' submitted.':
           v.pace==='manual'?'Close the vote when chat is ready.':
           !v.votes?'Waiting for the first vote to start the '+v.seconds+'s timer.':'One vote per viewer. The latest choice counts.';
-      find('.gm-record').textContent=`${v.wins} wins in ${v.plays} completed · Best ${v.best} pts`+
-        (live?' · Twitch replies '+(v.bot?'on':'off'):'');
+      const record=find('.gm-record');
+      record.textContent=(v.plays?`${v.wins} of ${v.plays} won. Best score ${v.best}. `:'')+
+        (live?'Twitch replies '+(v.bot?'on':'off'):'');
+      record.hidden=!record.textContent;
       if (!ended) find('[data-gm="pause"]').textContent=paused?'Resume':'Pause';
       const [activity,leaders]=root.querySelectorAll('.gm-results ol');
-      activity.innerHTML=v.events.map(s=>`<li>${html(s)}</li>`).join('')||'<li>Waiting for chat</li>';
+      const activityList=v.events.map(s=>`<li>${html(s)}</li>`).join('')||'<li>Waiting for chat</li>';
+      if(activity.innerHTML!==activityList)activity.innerHTML=activityList;
       leaders.innerHTML=v.leaders.map(p=>`<li class="gm-row"><span>${html(p.label)}</span><b>${p.score} pts</b></li>`).join('')||'<li>Join with any move</li>';
       const host=find('.gm-host');
       host.hidden=ended||!v.hostChoices?.length;
@@ -313,10 +374,18 @@ export function mountGames(target,{json,session,mode,send}){
   }
   async function run(action,move){
     if (busy || closed) return;
+    if(action==='reset')return;
+    if(action==='compact')return setCompact(!compact);
     feedback('');
     find('.gm-copy').hidden=true;
-    if(action==='copy'||action==='portrait') return copy(link(action==='portrait'));
-    if(action==='prompt') return copy(latest.prompt+' '+chatCommands(latest).join(' / '));
+    if(action==='sources'){
+      const panel=find('#gm-sources');
+      panel.hidden=!panel.hidden;
+      find('[data-gm=sources]').setAttribute('aria-expanded',String(!panel.hidden));
+      return;
+    }
+    if(action==='copy'||action==='portrait') return copy(link(action==='portrait'),action==='portrait'?'Portrait link':'Landscape link');
+    if(action==='prompt') return copy(latest.prompt+' '+chatCommands(latest).join(' / '),'Chat prompt');
     if(offline || !latest) return;
     const v=latest;
     const round={round:v.round,turn:v.turn};
@@ -328,6 +397,7 @@ export function mountGames(target,{json,session,mode,send}){
       listening=setInterval(()=>++exampleTurn>=5?stopExample():example(),1600);
       return;
     }
+    const from=document.activeElement;
     busy=true;
     lock();
     try {
@@ -353,11 +423,21 @@ export function mountGames(target,{json,session,mode,send}){
         await send({type:'audience.submit',platform:'local',name:find('[name=viewer]').value,text});
         if(!move) field.value='';
       } else {
-        if(action==='finish' && !confirm(v.realtime?'End the live match?':'End this round early? The current turn will be lost.')) return;
+        if(action==='finish'){
+          const scope=live?'live round':'rehearsal';
+          const note=v.seconds?' The current turn will be lost.':'';
+          if(!confirm('End this '+scope+' of '+catalogue[v.id][0]+'?'+note))return;
+        }
         await control({action:action==='pause'&&v.phase==='paused'?'resume':action,...round,visible:!v.visible});
       }
     } catch(error){feedback(error.message,true);}
-    finally{busy=false;lock();}
+    finally{
+      busy=false;lock();
+      if(!closed&&document.activeElement===document.body){
+        if(from?.isConnected)from.focus({preventScroll:true});
+        else if(['start','again','back','finish','clear'].includes(action))focusScreen();
+      }
+    }
   }
   root.addEventListener('input',e=>{
     if(!e.target.closest('.gm-audio'))return;
@@ -371,7 +451,13 @@ export function mountGames(target,{json,session,mode,send}){
   root.addEventListener('click',e=>{
     const b=e.target.closest('button');
     if (!b || b.disabled) return;
-    if (b.dataset.game) {selected=b.dataset.game;render(latest);root.scrollIntoView({block:'nearest'});}
+    if (b.dataset.game) {
+      previous=selected=b.dataset.game;
+      render(latest);
+      focusScreen();
+      const guide=document.getElementById('quick-guide');
+      if(guide&&!guide.hidden)guide.scrollIntoView({block:'start'});
+    }
     else if(b.dataset.gm || b.dataset.move) void run(b.dataset.gm||'chat',b.dataset.host||b.dataset.move);
   });
   root.addEventListener('submit',e=>{e.preventDefault();void run('chat');});

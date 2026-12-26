@@ -1,4 +1,6 @@
 import {badge, count, date, html, row, rows, section, title} from './ui.js';
+import {createTwitchDesk} from './twitch-desk.js';
+import {sectionJump} from './studio.js';
 
 const button = (label, action, data = '', variant = 'small') =>
   `<button type="button" class="${variant}" data-live-action="${action}" data-live-value="${html(data)}">${html(label)}</button>`;
@@ -126,6 +128,7 @@ export function mountLiveDesk(content, {json, session, workspace}) {
   content.innerHTML = '<div class="stack" data-live-desk><section class="panel"><p>Loading provider connections…</p></section></div>';
   const root = content.firstElementChild;
   const source = new EventSource('/api/events?view=live');
+  const twitchDesk = createTwitchDesk({button,request,prompt,render});
 
   function accept(value) {
     if (!disposed && Array.isArray(value?.providers) && Array.isArray(value.messages)) {
@@ -146,6 +149,7 @@ export function mountLiveDesk(content, {json, session, workspace}) {
     const scroll = oldFeed?.scrollTop ?? 0;
     const expanded = new Set(Array.from(root.querySelectorAll('details[data-live-detail][open]'),item => item.dataset.liveDetail));
     const active = root.contains(document.activeElement) ? document.activeElement.dataset : null;
+    const jumping = active && document.activeElement.matches('.section-jump select');
     const held = desk.messages.filter(row => row.status === 'held').length;
     root.innerHTML = `<div class="panel output-note"><div><strong>Live channels</strong>
       <p>Connect your own accounts to read chat and run confirmed channel actions.</p></div>
@@ -162,8 +166,10 @@ export function mountLiveDesk(content, {json, session, workspace}) {
           {actions:button(desk.automationOptIn ? 'Pause live rules' : 'Enable live rules','rules')})}
       </div><div class="stack">
         ${section('Connections',rows(cards(desk.providers)),{detail:'Access tokens are kept in the running session.'})}
+        ${twitchDesk.panel(desk.providers.find(item=>item.key==='twitch'))}
         ${operators(desk,workspace())}
       </div></div>`;
+    sectionJump(root,root.querySelector('.layout'));
     const feed = root.querySelector('[data-live-feed]');
     if (feed) feed.scrollTop = scroll;
     for (const detail of root.querySelectorAll('details[data-live-detail]')) detail.open = expanded.has(detail.dataset.liveDetail);
@@ -171,6 +177,10 @@ export function mountLiveDesk(content, {json, session, workspace}) {
       const target = root.querySelector('[data-live-search]');
       target?.focus({preventScroll:true});
       target?.setSelectionRange(...hasSearch);
+    } else if (jumping || active?.jump !== undefined) {
+      const control = jumping ? root.querySelector('.section-jump select') :
+        root.querySelectorAll('.jump-list button')[active.jump];
+      control?.focus({preventScroll:true});
     } else if (active && (Object.hasOwn(active,'liveMode') || Object.hasOwn(active,'livePlatform'))) {
       root.querySelector(Object.hasOwn(active,'liveMode') ? '[data-live-mode]' : '[data-live-platform]')?.focus({preventScroll:true});
     } else if (active?.liveAction) {
@@ -225,6 +235,7 @@ export function mountLiveDesk(content, {json, session, workspace}) {
   dialog.addEventListener('close',() => { dialog.innerHTML = ''; });
 
   async function action(operation, target) {
+    if (operation.startsWith('twitch.')) return twitchDesk.handle(operation,target);
     const row = desk.messages.find(item => item.id === target);
     const provider = desk.providers.find(item => item.key === (row?.provider ?? target));
     if (operation === 'connect') {

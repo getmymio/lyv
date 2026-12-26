@@ -4,7 +4,10 @@ import { formats, stage, themeNames } from './stage.js';
 import { playSound } from './sound.js';
 
 const byId = id => document.getElementById(id);
-const text = (id, value) => { byId(id).textContent = value; };
+const text = (id, value) => {
+  const node = byId(id);
+  if (node.textContent !== value) node.textContent = value;
+};
 const host = byId('settings');
 const field = name => host.elements.namedItem(name);
 const named = { en:'English', pl:'Polski', de:'Deutsch', fr:'Français', it:'Italiano', sv:'Svenska', es:'Español' };
@@ -266,19 +269,19 @@ const preview = stage(byId('preview'), {
   showShopLink: true,
   choose(tile) { if (state?.phase === 'board') void run('choose', { tile }); },
 });
-const updateGuideWelcome = setupGuide(() => sample(readConfig()));
+const updateGuide = setupGuide(() => sample(catalog ? readConfig() : defaults), mode);
 
 function update() {
   const phase = state?.phase ?? 'idle';
   const online = status === 'online' || status === 'connecting' && Boolean(state);
   const live = phase !== 'idle';
-  updateGuideWelcome(!live && online && Boolean(catalog) && Boolean(state));
+  updateGuide(live, online && Boolean(catalog) && Boolean(state));
   const config = catalog ? readConfig() : defaults;
   const prices = config.format === 'price' ? priceSetup(config) : null;
   const priceReady = !prices || Boolean(prices.example);
   text('phase', phaseNames[phase] ?? 'Waiting');
   byId('phase').classList.toggle('live', live);
-  text('preview-mode', live ? 'Live sync' : 'Style preview');
+  text('preview-mode', live ? mode === 'live' ? 'Live sync' : 'Rehearsal' : 'Style preview');
   byId('preview-mode').classList.toggle('live', live);
   text('preview-caption', live ? 'This is what viewers see in OBS.' :
     'Start a show when you’re ready. The OBS source stays transparent while the show is stopped.');
@@ -292,7 +295,7 @@ function update() {
     const action = button.dataset.action;
     button.disabled = !online || !catalog || busy || !activeActions.includes(action) || action === 'start' && !priceReady;
     button.classList.toggle('primary', !button.disabled && action === next);
-    button.hidden = action === 'start' ? live : action === 'stop' ? !live : false;
+    button.hidden = !activeActions.includes(action);
   }
   for (const input of host.querySelectorAll('select,input')) input.disabled = live || !catalog || busy;
   if (prices && catalog) {
@@ -306,6 +309,9 @@ function update() {
   }
   byId('settings-save').disabled = !online || live || busy || !dirty;
   text('settings-state', !catalog ? 'Loading' : live ? 'Show running' : dirty ? 'Unsaved' : 'Saved');
+  byId('settings-state').classList.toggle('pending', dirty && !live);
+  text('settings-help', live ? 'Stop the show to change settings.' : 'Starting a show also saves your settings.');
+  byId('browser-test').hidden = live;
   const isEligible = online && phase === 'open';
   byId('test-button').disabled = !isEligible || busy;
   if (isEligible !== practiceEligible) {
@@ -354,6 +360,9 @@ async function run(action, payload = {}) {
 }
 
 byId('back-to-lyv').href = '/?mode='+mode+'#quiz';
+document.body.dataset.workspace = mode;
+text('workspace-description', mode === 'live' ? 'Host a quiz with your Twitch chat.' : 'Rehearse with simulated chat before going live.');
+byId('open-launchpad').href = '/?mode='+mode+'#launchpad';
 byId('switch-mode').href = '/live/trivioza/?mode='+(mode === 'live' ? 'rehearsal' : 'live');
 text('switch-mode',mode === 'live' ? 'Switch to Rehearsal' : 'Switch to Live');
 byId('practice').hidden = mode === 'live';
@@ -370,6 +379,7 @@ const connection = connect(next => {
   }
   update();
 }, next => {
+  const reconnecting = status !== 'connecting';
   status = next;
   const online = next === 'online';
   const workspace = mode === 'live' ? 'Live' : 'Rehearsal';
@@ -377,6 +387,7 @@ const connection = connect(next => {
   const indicator = byId('connection').parentElement;
   indicator.classList.toggle('online', online);
   indicator.classList.toggle('offline', !online);
+  if (online && reconnecting && !catalog) void getCatalog(true);
   update();
 });
 
@@ -388,6 +399,7 @@ async function getCatalog(first = false) {
     if (first) {
       prepareCatalog();
       writeConfig(config ?? defaults);
+      notice();
     } else if (config) {
       setRegions(config.language, config.region);
       if (dirty) dirty = saved !== JSON.stringify(readConfig());
@@ -411,7 +423,14 @@ host.addEventListener('input', event => {
   update();
 });
 host.addEventListener('submit', event => { event.preventDefault(); void run('configure'); });
-for (const button of actionButtons) button.addEventListener('click', () => { void run(button.dataset.action); });
+for (const button of actionButtons) button.addEventListener('click', async () => {
+  const keyboard = button.matches(':focus-visible');
+  await run(button.dataset.action);
+  if (keyboard && document.activeElement === document.body) {
+    const next = document.querySelector('.host-actions .primary:enabled:not([hidden])');
+    (next || byId('host-heading')).focus({preventScroll:true});
+  }
+});
 
 byId('practice-form').addEventListener('submit', async event => {
   event.preventDefault();

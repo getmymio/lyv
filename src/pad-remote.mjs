@@ -1,7 +1,8 @@
-import {randomBytes, timingSafeEqual} from 'node:crypto';
+import {randomBytes, randomInt, timingSafeEqual} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {isIPv4} from 'node:net';
+import {createShortcut} from './pad-discovery.mjs';
 
 const pairWindow = 5 * 60_000;
 const sessionWindow = 60 * 60_000;
@@ -98,11 +99,19 @@ function tokenFrom(request) {
   return cookie?.slice(cookieName.length+1) ?? '';
 }
 
-export function createPadRemote({address,port,workspace,press}) {
+// Never send the question bank, answers or any general Core request to a paired device.
+function quizView(state) {
+  const {phase='idle',revision=0,complete,config}=state ?? {};
+  const next={intro:'open',open:'lock',locked:'reveal',reveal:'scoreboard',scoreboard:'next'};
+  return {phase,revision,operation:complete || config?.mode==='autopilot' ? null : next[phase] ?? null};
+}
+
+export function createPadRemote({address,port,workspace,press,quizState,quizControl,alertControl,discovery}) {
   if (!privateAddress(address) || !Number.isInteger(port) || port < 0 || port > 65535) {
     throw new Error('Choose an explicit private IPv4 address and a valid Launchpad port.');
   }
   let invitation;
+  let shortcut;
   const sessions = new Map();
   const attempts = new Map();
   const streams = new Map();
@@ -125,10 +134,15 @@ export function createPadRemote({address,port,workspace,press}) {
   };
   function pairingInfo() {
     sweep();
-    return {url:origin()+'/',code:invitation?.code ?? null,expiresAt:invitation?.expiresAt ?? null,paired:sessions.size};
+    return {url:origin()+'/',...shortcut?.info(),code:invitation?.code ?? null,manualCode:invitation?.manualCode ?? null,
+      allowQuiz:invitation?.allowQuiz ?? false,allowAlerts:invitation?.allowAlerts ?? false,
+      expiresAt:invitation?.expiresAt ?? null,paired:sessions.size};
   }
-  function issueCode() {
-    invitation = {code:randomBytes(16).toString('base64url'),expiresAt:Date.now()+pairWindow};
+  function issueCode({allowQuiz=false,allowAlerts=false}={}) {
+    invitation = {code:randomBytes(16).toString('base64url'),manualCode:String(randomInt(100_000_000)).padStart(8,'0'),
+      allowQuiz:allowQuiz===true && Boolean(quizState && quizControl),
+      allowAlerts:allowAlerts===true && Boolean(alertControl) && workspace().mode==='live',
+      attempts:0,expiresAt:Date.now()+pairWindow};
     attempts.clear();
     return pairingInfo();
   }
@@ -148,21 +162,28 @@ export function createPadRemote({address,port,workspace,press}) {
     if (rate.used >= 6) throw new PadError(429,'Try pairing again in one minute.');
     rate.used++;
     attempts.set(peer,rate);
-    const candidate = Buffer.from(typeof supplied === 'string' ? supplied.trim() : '');
-    const expected = invitation && Buffer.from(invitation.code);
+    const text = typeof supplied === 'string' ? supplied.trim() : '';
+    const candidate = Buffer.from(text.replace(/^(\d{4})[ -](\d{4})$/u,'$1$2'));
+    const expected = invitation && Buffer.from(candidate.length===8 ? invitation.manualCode : invitation.code);
     if (!expected || candidate.length !== expected.length || !timingSafeEqual(candidate,expected)) {
+      if (invitation && ++invitation.attempts>=12) invitation=undefined;
       throw new PadError(403,'This pairing code is invalid or has expired. Ask for a fresh code in Lyv!.');
     }
     const previous = tokenFrom(request);
     if (!sessions.has(previous) && sessions.size >= 8) throw new PadError(409,'Wait for a paired session to expire before adding another device.');
+    const {allowQuiz,allowAlerts}=invitation;
     invitation = undefined;
     sessions.delete(previous);
+    sweep();
     const key = randomBytes(32).toString('base64url');
-    sessions.set(key,{peer,expiresAt:Date.now()+sessionWindow});
+    sessions.set(key,{peer,expiresAt:Date.now()+sessionWindow,allowQuiz,allowAlerts});
     return key;
   }
   const cookie = (key, maxAge) => `${cookieName}=${key}; HttpOnly; SameSite=Strict; Path=/api/pad/; Max-Age=${maxAge}`;
-  const stateFor = (state,key) => ({...state,expiresAt:sessions.get(key).expiresAt});
+  function stateFor(state,key) {
+    const {expiresAt,allowQuiz,allowAlerts}=sessions.get(key);
+    return {...state,expiresAt,...(allowQuiz?{quiz:quizView(quizState())}:{}),...(allowAlerts?{alerts:true}:{})};
+  }
   const packet = data => `event: state\ndata: ${JSON.stringify(data)}\n\n`;
   function send(client, value) {
     if (client.destroyed || client.writableLength > 64 * 1024) {
@@ -182,9 +203,13 @@ export function createPadRemote({address,port,workspace,press}) {
   },15_000);
   heartbeat.unref();
 
-  async function route(request, response) {
+  function localPeer(request) {
     const remote = request.socket.remoteAddress?.replace(/^::ffff:/u,'') ?? '';
-    if (request.socket.localAddress !== address || !privateAddress(remote) || request.headers.host !== host()) {
+    return request.socket.localAddress===address && privateAddress(remote);
+  }
+  async function route(request, response) {
+    if (localPeer(request) && shortcut?.matches(request.headers.host)) return shortcut.redirect(request,response);
+    if (!localPeer(request) || request.headers.host !== host()) {
       throw new PadError(403,'Open the private Launchpad address shown in Lyv!.');
     }
     const pathname = new URL(request.url,origin()).pathname;
@@ -226,6 +251,29 @@ export function createPadRemote({address,port,workspace,press}) {
       send(response,value);
       return;
     }
+    if (request.method === 'POST' && pathname === '/api/pad/control') {
+      authenticate(request);
+      const {target,operation,expected}=await payload(request);
+      const key=authenticate(request);
+      const session=sessions.get(key);
+      if (session.busy) throw new PadError(409,'Wait for the previous action to finish.');
+      session.busy=true;
+      try {
+        if (target==='quiz' && session.allowQuiz) {
+          const current=quizView(quizState());
+          if (expected!==current.revision) throw new PadError(409,'The quiz changed. Check the current question.');
+          if (!current.operation || operation!==current.operation) throw new PadError(403,'Use the current guided quiz step.');
+          await quizControl({action:operation,expected});
+        } else if (target==='alerts' && session.allowAlerts && ['pause','resume','mute','unmute'].includes(operation)) {
+          await alertControl(operation);
+        } else throw new PadError(403,'This device cannot use that control.');
+      } catch (error) {
+        if (error instanceof PadError) throw error;
+        throw new PadError(409,target==='quiz'?'Check Trivioza on the host PC.':'Check the Yap! connection in Live Launchpad.');
+      } finally { session.busy=false; }
+      authenticate(request);
+      return json(response,200,stateFor(limitedState(workspace()),key));
+    }
     if (request.method === 'POST' && pathname === '/api/pad/press') {
       const key = authenticate(request);
       const {expected,boardId,tileId,gesture} = await payload(request);
@@ -259,15 +307,23 @@ export function createPadRemote({address,port,workspace,press}) {
       else response.end();
     });
   });
-  server.on('close',() => clearInterval(heartbeat));
-  return {server,pairingInfo,issueCode,notify,close() {
+  server.once('listening',()=>{
+    if (discovery===false || address==='127.0.0.1' && !discovery?.announce) return;
+    shortcut=createShortcut({...discovery,address,port:server.address().port,origin,
+      handler:(request,response,redirect)=>localPeer(request)?redirect(request,response):response.writeHead(403).end()});
+  });
+  let withdrawing;
+  const withdraw=()=>withdrawing??=shortcut?.close();
+  server.on('close',() => {clearInterval(heartbeat);void withdraw();});
+  return {server,pairingInfo,issueCode,notify,get discovered(){return shortcut?.started;},async close() {
     clearInterval(heartbeat);
     for (const client of streams.keys()) client.end();
     sessions.clear();
     invitation = undefined;
-    return new Promise((resolve,reject) => {
+    await Promise.all([withdraw(),new Promise((resolve,reject) => {
       if (!server.listening) return resolve();
       server.close(error => error ? reject(error) : resolve());
-    });
+      server.closeAllConnections();
+    })]);
   }};
 }

@@ -1,10 +1,11 @@
 import {randomUUID} from 'node:crypto';
 import {reactToMessage} from './automation.mjs';
+import {twitchDeskActions,twitchDeskParams} from './providers/twitch-desk.mjs';
 
 const hosts = new Set(['api.twitch.tv', 'id.twitch.tv', 'www.googleapis.com', 'youtube.googleapis.com',
   'oauth2.googleapis.com', 'api.kick.com', 'id.kick.com', 'api.restream.io']);
 const capabilities = new Set(['status', 'reply', 'pin', 'delete', 'timeout', 'ban', 'poll', 'schedule', 'schedule.link',
-  'schedule.update', 'schedule.cancel', 'route']);
+  'schedule.update', 'schedule.cancel', 'route', ...twitchDeskActions]);
 const actionCapabilities = {'poll.close':'poll','schedule.retry':'schedule'};
 const scheduleActions = new Set(['schedule','schedule.retry','schedule.link','schedule.update','schedule.cancel']);
 const moderationActions = new Set(['delete','timeout','ban']);
@@ -236,6 +237,7 @@ export function createLiveService({providers, request = requestProvider, WebSock
     if (seen.size > 2000) seen.delete(seen.keys().next().value);
     const status = filters.some(word => folded(text).includes(word)) ? 'held' : 'visible';
     const row = {id:id(),provider:key,providerId,authorId,channelId,name:clean(event.name,80) || 'Viewer',text,at,status,
+      ...(key === 'twitch' && ['moderator','broadcaster'].includes(event.role) ? {role:event.role} : {}),
       ...(event.replayed === true ? {replayed:true} : {})};
     if (inbox.size >= 240) {
       const oldest = [...inbox.values()].find(item => item.id !== featured && item.status !== 'held') ?? inbox.values().next().value;
@@ -289,6 +291,7 @@ export function createLiveService({providers, request = requestProvider, WebSock
 
   function actionParams(key, operation, input, slot) {
     const params = {};
+    if(key==='twitch'&&twitchDeskActions.includes(operation))return twitchDeskParams(operation,input);
     if (['reply','delete','timeout','ban'].includes(operation) && input.id) {
       const row = inbox.get(input.id);
       if (!row || row.provider !== key) throw new LiveError(409, 'Choose a message from this connected provider.');
@@ -529,6 +532,7 @@ export function createLiveService({providers, request = requestProvider, WebSock
           const providerOperation = operation === 'schedule.link' || retry ? 'schedule' : operation;
           const result = await providers[key].execute(slot.session, providerOperation, params, context(key, slot));
           const response = {message:clean(result?.message,240) || 'The provider confirmed the action.', id:clean(result?.id ?? result?.poll?.id,200)};
+          if(key==='twitch'&&twitchDeskActions.includes(operation))response.desk=result.desk;
           if (operation === 'poll' && response.id) {
             onEvent(key,slot,{type:'poll',poll:result.poll ?? {id:response.id,question:params.question,open:true,
               options:params.options.map(label => ({label})),endsAt:params.seconds ? clock()+params.seconds*1000 : null}});

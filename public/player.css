@@ -1,11 +1,19 @@
 :root {
   color-scheme: dark;
   font: 16px/1.46 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-  --text:#f1f7f4;
-  --muted:#b2c2c7;
-  --surface:#18252c;
-  --line:#36484d;
-  --accent:#9de4bb;
+  --background:#101216;
+  --text:#f5f6fa;
+  --muted:#abb4c2;
+  --surface:#191c22;
+  --surface-raised:#23272e;
+  --line:#333842;
+  --accent:#73efc2;
+  --brand:#73efc2;
+  --accent-ink:#062c23;
+  --error:#ff958e;
+  --warn:#ffd08a;
+  --radius:14px;
+  --input-line:#677280;
   --sky:#25514e;
 }
 :root[data-game="dungeon"] { --accent:#ffd18a; --sky:#68413b }
@@ -24,7 +32,7 @@ body {
   margin:0;
   min-height:100vh;
   color:var(--text);
-  background:radial-gradient(ellipse 88% 34rem at 50% -18rem,var(--sky),transparent),#0f181e;
+  background:var(--background);
 }
 main {
   width:min(100%,33rem);
@@ -32,7 +40,7 @@ main {
   padding:1rem max(.95rem,env(safe-area-inset-left)) max(1rem,env(safe-area-inset-bottom)) max(.95rem,env(safe-area-inset-right));
   padding-top:max(.8rem,env(safe-area-inset-top));
 }
-main.playing { width:min(100%,59rem) }
+main.playing { width:min(100%,65rem) }
 h1,h2,p,dl,dd { margin:0; overflow-wrap:anywhere }
 h1,h2 { font-weight:750; letter-spacing:-.034em; line-height:1.12 }
 h1 { font-size:clamp(1.5rem,6.9vw,2.25rem); text-wrap:balance }
@@ -42,10 +50,10 @@ header,.identity,.totals,.stats>div,.choice { display:flex; align-items:center; 
 header { min-height:3rem; margin-bottom:.65rem }
 .identity { gap:.9rem; color:var(--muted); font-size:.94rem; font-weight:550 }
 .identity b { color:var(--text); font-size:1.95rem; font-weight:850; line-height:1; letter-spacing:-.07em }
-.identity b span { color:#9de4bb }
+.identity b span { color:var(--brand) }
 button,input,summary { color:inherit; font:inherit }
 button,summary { cursor:pointer; min-height:44px; font-weight:650; touch-action:manipulation }
-button { border:0; border-radius:.85rem; padding:.68rem 1rem; background:var(--accent); color:#111c23 }
+button { border:0; border-radius:.6rem; padding:.68rem 1rem; background:var(--accent); color:var(--accent-ink) }
 button:disabled { opacity:.66; cursor:wait }
 .secondary { background:transparent; color:var(--muted); border:1px solid var(--line); border-radius:2rem; padding:.5rem 1rem; font-size:.91rem }
 button:hover:not(:disabled) { filter:brightness(1.15) }
@@ -56,43 +64,51 @@ button:active:not(:disabled) { transform:translateY(1px) }
   isolation:isolate;
   display:flex;
   align-items:center;
-  min-height:9.35rem;
-  padding:1.3rem 1.35rem;
-  background:linear-gradient(109deg,#1b2831 0%,var(--sky) 84%);
-  border-radius:1.35rem;
-  box-shadow:inset 0 0 0 1px #ffffff1c;
+  min-height:7.6rem;
+  padding:1rem;
+  background:linear-gradient(109deg,var(--surface) 10%,var(--sky));
+  border-radius:var(--radius);
+  border:1px solid var(--line);
   overflow:hidden;
-}
-.banner::before {
-  content:""; position:absolute; inset:0; z-index:-2;
-  background:repeating-radial-gradient(circle at calc(100% - 5rem) 50%,transparent 0 1.25rem,#fff1 1.3rem,transparent 1.37rem);
-  mask-image:linear-gradient(90deg,transparent 14%,black);
 }
 #art { position:absolute; width:min(40%,11.25rem); right:.28rem; z-index:-1; color:var(--accent) }
 #art svg { display:block; width:100%; overflow:visible }
 .banner-content { width:64%; min-width:0 }
-#phase { display:flex; gap:.45rem; align-items:center; margin-bottom:.42rem; color:var(--accent); font-size:.77rem; font-weight:760; letter-spacing:.11em; text-transform:uppercase }
-#phase::before { content:""; width:.48rem; height:.48rem; flex:0 0 auto; border-radius:100%; background:currentColor; box-shadow:0 0 10px currentColor }
+#phase { margin-bottom:.35rem; color:var(--accent); font-size:.9rem; font-weight:660 }
 #phase[data-phase="paused"] { color:#ffd587 }
 #phase[data-phase="ended"] { color:#d3dce6 }
 #user { margin-top:.42rem; color:#e0eaeb; font-weight:530; unicode-bidi:plaintext }
-.panel,.totals { border:1px solid var(--line); background:var(--surface); border-radius:1.2rem; padding:1.22rem; margin-top:.9rem; min-width:0 }
-#gate { padding:clamp(1rem,5vw,1.6rem) }
-#gate h2 { font-size:1.53rem }
+.panel,.totals { border:1px solid var(--line); background:var(--surface); border-radius:var(--radius); padding:1rem; margin-top:.75rem; min-width:0 }
+#gate { padding:clamp(1rem,4.6vw,1.5rem); margin-top:.7rem }
+#gate h2 { font-size:1.4rem }
+#gate-intro { margin-top:.3rem; font-size:.94rem }
+#gate form { margin:1rem 0 .35rem }
+#gate strong { color:var(--text) }
+#gate details { margin-top:.3rem; padding-top:.25rem }
+#gate details p { margin-block:.3rem }
+.helper-command { display:block; width:100%; color:var(--muted); background:none; font-size:.9rem; font-weight:500; padding:.4rem }
+.helper-command code { text-decoration:underline; text-underline-offset:.16em }
+.helper-command:hover { background:var(--surface-raised) }
+#gate #submit,#gate #start-pair,#manual-copy button { margin-top:.8rem; background:var(--brand); color:var(--accent-ink); width:100% }
+#name { text-align:start; font:inherit; letter-spacing:normal; padding-inline:.75rem }
+input[aria-invalid="true"] { border-color:var(--error) }
+#manual-copy { width:min(28rem,calc(100% - 2rem)); padding:1.2rem; background:var(--surface); border:1px solid var(--line); color:var(--text); border-radius:var(--radius) }
+#manual-copy::backdrop { background:color-mix(in srgb,var(--background) 80%,transparent) }
+#manual-copy form { margin:0 }
+#manual-help { color:var(--muted); margin-bottom:.7rem }
 #gate>p,details p,#security,#copy-help,#note { color:var(--muted) }
 code { color:var(--accent); font:650 .97em/1.45 ui-monospace,"Cascadia Code",Consolas,monospace }
 form { margin:1.2rem 0 .85rem }
 label { display:block; font-size:.94rem; font-weight:650 }
 input {
-  width:100%; min-height:3.5rem; margin-top:.5rem; border-radius:.8rem;
-  border:1px solid #5d7379; background:#0d171e; text-align:center; letter-spacing:.035em;
+  width:100%; min-width:0; min-height:3.15rem; margin-top:.42rem; border-radius:.6rem;
+  border:1px solid var(--input-line); background:var(--background); text-align:center; letter-spacing:.035em;
   font:650 clamp(1rem,4.9vw,1.25rem)/1.5 ui-monospace,"Cascadia Code",Consolas,monospace;
 }
 input::placeholder { font-weight:500; color:#98aeb6 }
 #security,#copy-help { font-size:.9rem; margin-top:.65rem }
-#submit { min-height:3.1rem; width:100%; margin-top:1rem }
-#submit span { font-size:1.12rem; padding-left:.4rem }
-#message,#error { margin-top:.87rem; color:#ffcc9b }
+#submit,#start-pair { min-height:3.1rem }
+#message,#error { margin-top:.87rem; color:var(--warn) }
 details { border-top:1px solid var(--line); padding-top:.5rem; margin-top:.94rem }
 summary { display:flex; align-items:center; justify-content:space-between; font-size:.95rem; color:var(--accent); list-style:none }
 summary::-webkit-details-marker { display:none }
@@ -132,12 +148,12 @@ footer { display:flex; align-items:center; justify-content:center; gap:.55rem; p
   @keyframes bob { to { transform:translateY(-4px) rotate(1.2deg) } }
 }
 
-.modes { display:flex; gap:.25rem; background:#0d171e; border-radius:.91rem; padding:.27rem; margin:1.1rem 0 }
+.modes { display:flex; gap:.25rem; background:var(--background); border-radius:.72rem; padding:.25rem; margin:.85rem 0 }
 .modes button { flex:1; padding:.4rem; color:var(--muted); background:transparent; font-size:.94rem }
-.modes [aria-pressed="true"] { color:var(--accent); background:var(--surface); box-shadow:0 2px 7px #0004 }
+.modes [aria-pressed="true"] { color:var(--text); background:var(--surface-raised); box-shadow:inset 0 -2px var(--brand) }
 #connect>p,#whisper>p { color:var(--muted) }
-#pair-error,.warning { color:#ffcb9e; margin-top:.9rem }
-#start-pair { min-height:3.1rem; width:100%; margin-top:1rem }
+#pair-error,#error { color:var(--error); margin-top:.5rem }
+.warning { color:var(--warn); margin-top:.9rem }
 #challenge { margin-top:1rem }
 #claim-command,.warning { margin-top:.9rem }
 #counter { display:flex; justify-content:space-between; margin:1.1rem 0; color:var(--muted) }
@@ -152,9 +168,6 @@ footer { display:flex; align-items:center; justify-content:center; gap:.55rem; p
 /* Endless Dungeon. Keep the current order, threat and resources above the
    commands even on a narrow screen. All actions still go through chat. */
 .adventure {
-  --surface:#1c252e;
-  --line:#414859;
-  --muted:#c3c6d1;
   font-variant-numeric:tabular-nums;
 }
 .adventure header { min-height:2.5rem; margin-bottom:.45rem }
@@ -230,20 +243,12 @@ footer { display:flex; align-items:center; justify-content:center; gap:.55rem; p
 /* Forest Village. The same compact field book fits phones and desktop.
    Ice measures exposure, amber marks the next useful order. */
 :root[data-game="village"] {
-  --surface:#142533;
-  --text:#edf4f8;
-  --muted:#b3c9da;
-  --line:#354d5f;
   --frost:#9cdcff;
   --danger:#ffac92;
   --ember:#ffcd8e;
   font-variant-numeric:tabular-nums;
 }
-[data-game="village"] body {
-  background:radial-gradient(ellipse 50rem 38rem at 50% 0,#24394b,transparent),#0c161f;
-}
 [data-game="village"] header { margin-bottom:.45rem }
-[data-game="village"] .identity b span { color:var(--ember) }
 [data-game="village"] :is(.banner,.panel,button,input,.modes) { border-radius:.52rem }
 :root[data-game="village"] .banner {
   min-height:7.6rem;
@@ -365,13 +370,6 @@ footer { display:flex; align-items:center; justify-content:center; gap:.55rem; p
 }
 
 /* The League of Chatters. Keep private statistics off the broadcast. */
-:root[data-game="rift"] {
-  --text:#f3f7ef;
-  --muted:#bdcfce;
-  --line:#375659;
-  --surface:#102731;
-}
-[data-game="rift"] body { background:radial-gradient(ellipse at 10% 0,#153f3a,transparent 50%),#07151d }
 [data-game="rift"] :is(.banner,.panel,#league) { border-radius:.42rem }
 [data-game="rift"] .banner { background:linear-gradient(120deg,#13363a,#13383d 45%,#102636); border:1px solid #62817a; border-top:2px solid #d4b16c; min-height:7rem; padding:1rem }
 [data-game="rift"] .banner-content { width:72% }
@@ -430,7 +428,7 @@ footer { display:flex; align-items:center; justify-content:center; gap:.55rem; p
 
 /* Streamopoly. Keep the balance, district switcher and orders together. */
 [data-game="estate"] {
-  --line:#305069; --surface:#132c40; --muted:#bdd3df; --sun:#ffd784;
+  --sun:#ffd784;
 }
 [data-game="estate"] .banner {
   background:linear-gradient(115deg,#12344a 22%,#115573 73%,#0c797e);
@@ -507,4 +505,40 @@ main.port .banner { min-height:7rem; padding:1rem 1.18rem }
   .port .choice svg { display:none }
   .port .choice code,.port .choice b { padding-right:0 }
   .port .choice code { font-size:.94rem }
+}
+
+/* The pass stays neutral around each game's own art and status colors. */
+main :is(#gate,.panel,.banner,#league,#winter,#adventurer,#port-wallet) { border-radius:var(--radius) }
+main :is(#phase,.choice.recommended b) { text-transform:none; letter-spacing:normal }
+#gate h2,.panel h2 { font-family:inherit; color:var(--text) }
+main .choice:not(.recommended,.copied) { background:var(--surface-raised); border-color:var(--line) }
+main .choice { min-height:3.7rem; border-radius:.6rem }
+main .choice.copied svg { color:var(--brand) }
+.choice.copied svg>* { display:none }
+.choice.copied svg { background:currentColor; clip-path:polygon(4% 49%,15% 38%,39% 62%,86% 14%,97% 26%,39% 85%) }
+@media(hover:hover) {
+  main .choice:hover { border-color:var(--accent) }
+}
+#toast { pointer-events:none; border-radius:.65rem; background:var(--brand); color:var(--accent-ink); overflow-wrap:anywhere }
+.pass-jumps { display:none }
+#records,#actions { scroll-margin-top:1rem }
+.stats>div>* { min-width:0; overflow-wrap:anywhere }
+.stats meter { max-width:100% }
+@media(max-width:45.99rem){
+  main .layout { display:grid; grid-template-columns:minmax(0,1fr) }
+  main .layout .commands { grid-row:1 }
+  #records { grid-row:2; min-width:0 }
+  .pass-jumps { display:flex; align-items:center; justify-content:space-between; gap:.6rem; border-bottom:1px solid var(--line) }
+  .pass-jumps a { display:flex; min-height:44px; align-items:center; color:var(--accent); font-weight:600; text-underline-offset:.2em; font-size:.93rem }
+  .pass-jumps a:last-child { color:var(--text) }
+  main:not(.league,.adventure,.winter,.port) #choices { grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)) }
+}
+@media(max-width:22rem) {
+  main { padding-inline:max(.65rem,env(safe-area-inset-left)) max(.65rem,env(safe-area-inset-right)) }
+  .identity { flex-wrap:wrap; gap:.4rem }
+  .identity b { white-space:nowrap }
+  #gate { padding:.75rem }
+  #gate input { letter-spacing:normal }
+  #gate button { overflow-wrap:anywhere }
+  #logout { padding-inline:.6rem }
 }

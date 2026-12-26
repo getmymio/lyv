@@ -156,9 +156,13 @@ test('damaging a minion and winning a contested camp score only the HP taken',()
   assert.ok(!say('!hunt').error);
   assert.ok(!say('!hunt',2).error);
   to(2200);
-  assert.deepEqual(view().teamDamage,[52,0]);
-  assert.equal(view().heroes[0].damage,52);
-  assert.equal(view().heroes[1].damage,0);
+  const camp=s.camps[h.lane];
+  assert.ok(camp.hp>0);
+  for(let t=2400;t<=20000&&camp.hp;t+=200)to(t);
+  assert.equal(camp.hp,0);
+  assert.ok(h.damage>2&&hero(2).damage>0);
+  assert.equal(h.damage+hero(2).damage,2+camp.maxHp);
+  assert.deepEqual(view().teamDamage,[h.damage,hero(2).damage]);
 });
 
 test('sieges require a local escort, hit the lane tower first and cannot leap to the core',()=>{
@@ -189,7 +193,7 @@ test('wave fourteen breaks the plating and the final thirty seconds boost sieges
     to(t);
     const h=hero(1),enemy=s.towers.find(b=>b.team===1&&b.lane===h.lane);
     h.p=.69;h.hp=100;enemy.hp=enemy.maxHp;
-    s.minions.push({team:h.team,hp:1,lane:h.lane,p:.7});
+    s.minions.push({team:h.team,hp:1,baseHp:34,maxHp:34,lane:h.lane,p:.7});
     assert.ok(!say('!siege').error);
     return enemy.maxHp-enemy.hp;
   };
@@ -209,15 +213,20 @@ test('a gank commits the fighter to a real crossing and a hunt consumes the jung
   assert.ok(trail.progress>0&&trail.progress<1);
   assert.ok(trail.landingP>=.25&&trail.landingP<=.625);
   assert.ok(say('!siege').error);
-  to(2599);
-  const end=view().heroes.find(h=>h.n===1).route.landingP;
   to(2600);
-  assert.ok(Math.abs(a.p-end)<.012,'next simulation step lands at the projected arrival');
-  to(4000);
+  assert.ok(a.route,'the old fixed crossing time is too short');
+  const arrival=a.route.approach;
+  s.minions=s.minions.filter(m=>m.team!==a.team||m.lane!==toLane);
+  to(arrival-1);
+  assert.equal(view().heroes.find(h=>h.n===1).route.landingP,trail.landingP);
+  to(arrival);
+  assert.ok(Math.abs(a.p-trail.landingP)<.012,'lands at the projected arrival even if the wave dies');
   assert.equal(a.lane,toLane);
-  to(9600);
+  assert.ok(say('!hunt').error);
+  to(arrival+2400);
   assert.ok(!say('!hunt').error);
-  to(15000);
+  for(let t=arrival+2600;t<=arrival+27000&&a.route;t+=200)to(t);
+  assert.equal(a.route,null);
   assert.ok(view().camps[toLane].respawn>0);
   assert.ok(a.xp>0);
   assert.ok(say('!hunt').error);

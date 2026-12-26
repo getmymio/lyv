@@ -1,4 +1,6 @@
-const limits = {plans: 30, cues: 40, boards: 20, tiles: 12, pinned: 8, actions: 6, variants: 6, setups: 30, checks: 12};
+import {applyStreamWidgets} from './stream-widgets.mjs';
+
+const limits = {plans: 30, cues: 60, boards: 24, tiles: 12, pinned: 8, actions: 6, variants: 6, setups: 30, checks: 12};
 
 export function initialShow(now = Date.now()) {
   const checklist = [
@@ -94,8 +96,8 @@ function unique(rows, label) {
 
 function seconds(value) {
   if (value === undefined || value === null) return null;
-  if (!Number.isInteger(value) || value < 1 || value > 3600) {
-    throw new Error('Enter a cue duration from 1 to 3600 seconds.');
+  if (!Number.isInteger(value) || value < 1 || value > 14400) {
+    throw new Error('Enter a cue duration from 1 to 14400 seconds.');
   }
   return value;
 }
@@ -106,7 +108,9 @@ function cues(value, context) {
     return {
       id: identifier(cue.id ?? context.id(), 'cue'),
       title: text(cue.title, 100, 'a cue title'),
-      script: text(cue.script, 4000, 'a cue script', true),
+      script: text(cue.script, 5000, 'a cue script', true),
+      ...(cue.notes == null ? {} : {notes:text(cue.notes,2400,'cue notes',true)}),
+      ...(cue.scene == null || cue.scene === '' ? {} : {scene:text(cue.scene,256,'an OBS scene name')}),
       seconds: seconds(cue.seconds),
     };
   }), 'cue');
@@ -128,9 +132,16 @@ export function integrationAction(value) {
   if (!plainObject(value) || value.type !== 'integration.run') return null;
   const {target,operation} = value;
   const action = {type:'integration.run',target,operation};
+  if (target === 'yap') {
+    fromOptions(operation,['pause','resume','mute','unmute'],'Yap alert action');
+    return action;
+  }
   if (target === 'obs') {
-    fromOptions(operation,['scene','record.start','record.stop','record.pause','record.resume'],'OBS action');
-    if (operation === 'scene') action.scene = text(value.scene,120,'an OBS scene name');
+    fromOptions(operation,['scene','studio.preview','studio.take','record.start','record.stop','record.pause','record.resume',
+      'replay.save','audio.mute','audio.unmute','audio.toggle','source.show','source.hide','source.toggle',
+      'media.play','media.pause','media.restart','media.stop'],'OBS action');
+    if (operation === 'scene' || /^(studio|source)\./.test(operation)) action.scene = text(value.scene,256,'an OBS scene name');
+    if (/^(audio|media|source)\./.test(operation)) action.source = text(value.source,256,'an OBS input or source name');
     return action;
   }
   if (target === 'guest') {
@@ -184,6 +195,12 @@ function tileAction(value) {
         throw new Error('Enter a launch button goal adjustment from -10000 to 10000, excluding zero.');
       }
       return {type, delta: value.delta};
+    case 'counter.adjust': {
+      const operation=fromOptions(value.operation,['add','set','reset'],'counter action');
+      const amount=operation==='reset'?0:value.amount;
+      if (!Number.isInteger(amount) || Math.abs(amount)>999999999) throw new Error('Enter a counter value from -999999999 to 999999999.');
+      return {type,id:identifier(value.id,'counter'),operation,amount};
+    }
     case 'destination.set':
       return {type, id: identifier(value.id, 'destination'),
         status: fromOptions(value.status, ['ready', 'offline', 'reconnecting'], 'destination status')};
@@ -377,6 +394,27 @@ export function applyShow(model, command, context) {
   if (!plainObject(command)) return false;
   const show = model.show;
   switch (command.type) {
+    case 'mymio.import': {
+      // Validate the entire batch inside the existing workspace transaction. Saved actions never run here.
+      const boards=entries(command.boards,limits.boards,'Launchpad boards');
+      const plans=entries(command.plans,limits.plans,'cue plans');
+      const counters=entries(command.counters,40,'counters');
+      if(!boards.length&&!plans.length&&!counters.length)throw new Error('Select at least one Mymio item.');
+      const {boardId,planId}=show;
+      if(counters.length)applyStreamWidgets(model.room,{type:'counter.import',counters},context);
+      for(const [items,collection,type] of [[boards,show.boards,'board.create'],[plans,show.plans,'plan.create']]){
+        for(const item of items){
+          const name=text(item?.name,type==='board.create'?80:100,'an imported name');
+          if(collection.some(row=>row.name.toLowerCase()===name.toLowerCase()))throw new Error('An item named '+name+' already exists.');
+          if(type==='board.create' && (!Array.isArray(item.tiles)||item.tiles.some(t=>t?.shortcut||t?.pinned)))
+            throw new Error('Import boards without shortcuts or pins, then review the buttons.');
+          applyShow(model,{type,name,tiles:item.tiles,cues:item.cues},context);
+        }
+      }
+      show.boardId=boardId;
+      show.planId=planId;
+      return true;
+    }
     case 'plan.create':
     case 'plan.save': {
       const existing = command.type === 'plan.save' && command.planId !== undefined
@@ -386,7 +424,7 @@ export function applyShow(model, command, context) {
       }
       const rawCues = command.type === 'plan.create' && command.cues === undefined
         ? [{title: 'Opening'}] : command.cues;
-      const plan = {id: existing?.id ?? context.id(), name: text(command.name, 80, 'a plan name'),
+      const plan = {id: existing?.id ?? context.id(), name: text(command.name, 100, 'a plan name'),
         cues: cues(rawCues, context)};
       saveEntry(show.plans, plan, limits.plans, 'cue plans');
       if (!existing && !show.run) show.planId = plan.id;

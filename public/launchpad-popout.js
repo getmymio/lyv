@@ -6,6 +6,7 @@ const $ = id => document.getElementById(`popout-${id}`);
 const controls = $('controls');
 const feedback = $('feedback');
 const mode = new URLSearchParams(location.search).get('mode') === 'live' ? 'live' : 'rehearsal';
+document.documentElement.dataset.mode = mode;
 const suffix = mode === 'live' ? ' · Live' : ' · Rehearsal';
 const route = mode === 'live' ? '?mode=live' : '';
 let state;

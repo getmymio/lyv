@@ -1,5 +1,5 @@
 const platforms = ['any', 'local', 'twitch', 'kick', 'youtube'];
-const actions = ['points', 'show-timer', 'next-cue', 'feature-message'];
+const actions = ['points', 'show-timer', 'next-cue', 'feature-message','counter'];
 
 export const initialAutomation = () => ({enabled: false, rules: [], runs: []});
 
@@ -12,12 +12,13 @@ function ruleSettings(command, id) {
   if (!Number.isSafeInteger(command.cooldown) || command.cooldown < 0 || command.cooldown > 3600) {
     throw new Error('Use a cooldown of 0 to 3600 seconds.');
   }
-  const points = command.action === 'points' ? command.points : 0;
-  if (command.action === 'points' && (!Number.isSafeInteger(points) || points < 1 || points > 1000)) {
+  const changesValue = ['points','counter'].includes(command.action);
+  const points = changesValue ? command.points : 0;
+  if (changesValue && (!Number.isSafeInteger(points) || points < 1 || points > 1000)) {
     throw new Error('Enter 1 to 1000 points.');
   }
   return {id, label, phrase, platform: command.platform, action: command.action, cooldown: command.cooldown,
-    points, enabled: command.enabled !== false, lastAt: null};
+    points, counterId:command.action==='counter'?command.counterId:undefined, enabled: command.enabled !== false, lastAt: null};
 }
 
 export function applyAutomation(room, command, {id}) {
@@ -33,11 +34,12 @@ export function applyAutomation(room, command, {id}) {
     if (command.id != null && !existing) throw new Error('Choose a saved rule to edit.');
     if (!existing && config.rules.length >= 20) throw new Error('Keep up to 20 saved rules.');
     const next = ruleSettings({...command, enabled: command.enabled ?? existing?.enabled}, existing?.id ?? id());
+    if(next.action==='counter' && !room.counters?.some(c=>c.id===next.counterId)) throw new Error('Create a counter in Widgets and select it here.');
     if (config.rules.some(rule => rule.id !== next.id && rule.platform === next.platform && rule.phrase === next.phrase)) {
       throw new Error('This command is already assigned on the selected platform.');
     }
     if (existing) {
-      if (['phrase','platform','action','points','cooldown'].every(key => existing[key] === next[key])) next.lastAt = existing.lastAt;
+      if (['phrase','platform','action','points','counterId','cooldown'].every(key => existing[key] === next[key])) next.lastAt = existing.lastAt;
       Object.assign(existing, next);
     }
     else config.rules.push(next);
@@ -61,6 +63,7 @@ export function applyAutomation(room, command, {id}) {
 function commandFor(rule, message) {
   switch (rule.action) {
     case 'points': return {type: 'goal.adjust', delta: rule.points};
+    case 'counter': return {type:'counter.adjust', id:rule.counterId,operation:'add',amount:rule.points};
     case 'show-timer': return {type: 'widget.toggle', id: 'timer', visible: true};
     case 'next-cue': return {type: 'cue.next'};
     case 'feature-message': return {type: 'audience.feature', id: message.id};

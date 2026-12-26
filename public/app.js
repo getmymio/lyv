@@ -1,8 +1,14 @@
-import {html, icon, navigation, timecode} from './ui.js';
+import {html, navigation, timecode} from './ui.js';
+import {mountStudio,sectionJump} from './studio.js';
+import {mountGuides} from './guides/player.js';
 import * as views from './views.js';
 import {openEditor} from './editors.js';
 import {bindAutomation} from './automation.js';
 import {mountLiveDesk} from './live.js';
+import {mountChatTools} from './chat-tools.js';
+import {mountYapCore} from './yap-core.js';
+import {readCounters} from './stream-widgets.js';
+import {importPanel,bindImport} from './mymio-import.js';
 import {bindLaunchpad} from './launchpad.js';
 import {quizFormCommand, refreshTimedControls, updateQuizOutputClock} from './quiz.js';
 import {mountPadSetup} from './pad-setup.js';
@@ -12,10 +18,13 @@ import {mountGames} from './games/desk.js';
 import {mountObs} from './obs.js';
 
 const overview = document.getElementById('content');
+const showGuide = mountGuides(document.getElementById('quick-guide'),document.getElementById('guide-toggle'));
 const nav = document.getElementById('navigation');
 const pageTitle = document.getElementById('page-title');
 const connection = document.getElementById('connection');
 const feedback = document.getElementById('feedback');
+const feedbackMessage = document.getElementById('feedback-message');
+document.getElementById('feedback-close').addEventListener('click',()=>showFeedback(''));
 const editor = document.getElementById('editor');
 const clock = document.getElementById('clock');
 const modeSelect = document.getElementById('workspace-mode');
@@ -28,6 +37,17 @@ let mode = new URLSearchParams(location.search).get('mode') === 'live' ? 'live' 
 let closeObs;
 let closeFishing;
 let closeGames;
+let closeChatTools;
+let yapPanel,closeYap;
+let padSetup,closePadSetup;
+function clearPadSetup() {
+  closePadSetup?.();
+  closePadSetup = padSetup = undefined;
+}
+function clearYap() {
+  closeYap?.();
+  closeYap = yapPanel = undefined;
+}
 let modeRun = 0;
 let sourceWidget = 'all';
 let state;
@@ -44,7 +64,10 @@ let sessionRequest;
 let noticeTimer;
 let closeLiveDesk;
 let closeMediaRoom;
-const drafts = new Map();
+// In-memory ordinary form drafts stay with their own workspace. Account
+// credentials and files never enter this map.
+const modeDrafts = {live:new Map(),rehearsal:new Map()};
+let drafts = modeDrafts[mode];
 const expanded = new Set();
 const forms = {};
 
@@ -58,12 +81,16 @@ const lines = value => value.split('\n').map(line => line.trim()).filter(Boolean
 const timeNow = () => Date.now();
 const sourceWidgets = [['all','All visible widgets'],['lower-third','Lower third'],['countdown','Countdown'],
   ['goal','Goal'],['sponsor','Sponsor card'],['clock','Clock'],['graphic','Published graphic'],['chat','Featured chat'],
+  ['chat-feed','Rolling chat'],['counter','All visible counters'],
   ['poll','Poll'],['quiz','Quiz'],['games','Chat games'],['fishing','Fishing lake'],['title','Current show title']];
+
+const currentSources=()=>[...sourceWidgets,...(state?.room.counters??[]).map(c=>['counter:'+c.id,'Counter · '+c.name])];
 
 function sourceAddress() {
   const address = new URL('/display',location.origin);
   if (mode === 'live') address.searchParams.set('source','live');
-  if (sourceWidget !== 'all') address.searchParams.set('widget',sourceWidget);
+  if (sourceWidget !== 'all') address.searchParams.set('widget',sourceWidget.split(':')[0]);
+  if (sourceWidget.startsWith('counter:')) address.searchParams.set('counter',sourceWidget.slice(8));
   return address;
 }
 
@@ -77,12 +104,14 @@ function updateSource() {
 }
 
 function browserSources() {
-  const choices = sourceWidgets.map(([value,label]) => `<option value="${value}"${sourceWidget === value ? ' selected' : ''}>${label}</option>`).join('');
-  return `<section class="panel stack"><div class="panel-heading"><div><h2>Browser Sources</h2>
+  const sources=currentSources();
+  if(!sources.some(([key])=>key===sourceWidget))sourceWidget='all';
+  const choices = sources.map(([value,label]) => `<option value="${html(value)}"${sourceWidget === value ? ' selected' : ''}>${html(label)}</option>`).join('');
+  return `<section class="panel stack sources"><div class="panel-heading"><div><h2>Browser Sources</h2>
     <p>${mode === 'live' ? 'Copy a clean source to add the published widget to OBS.' : 'Use a rehearsal source in a private test scene.'}</p></div></div>
     <div class="field-row"><label>Show <select data-source-widget aria-label="Widget to show">${choices}</select></label>
       <label>Source URL <input data-source-url type="url" readonly></label></div>
-    <div class="actions"><button type="button" data-source-copy>Copy source URL</button><a class="button quiet" data-source-preview target="_blank" rel="noopener">Open monitor ↗</a></div>
+    <div class="actions"><button type="button" class="primary" data-source-copy>Copy source URL</button><a class="button quiet" data-source-preview target="_blank" rel="noopener">Open monitor</a></div>
   </section>`;
 }
 
@@ -90,17 +119,19 @@ function refreshMode() {
   modeSelect.value = mode;
   document.documentElement.dataset.mode = mode;
   displayLink.href = mode === 'live' ? '/display?source=live&monitor=1' : '/display?monitor=1';
-  displayLink.textContent = mode === 'live' ? 'Open live display ↗' : 'Open rehearsal display ↗';
+  displayLink.querySelector('span').textContent = mode === 'live' ? 'Live display' : 'Rehearsal display';
 }
 
 async function switchMode(next) {
   if (changingMode || next === mode) return refreshMode();
   changingMode = true;
+  modeSelect.disabled=true;
   overview.inert = true;
   if (busy) await saveFinished;
   await releaseLaunchpadButtons();
   overview.inert = false;
   changingMode = false;
+  modeSelect.disabled=false;
   mode = next;
   modeRun++;
   const url = new URL(location.href);
@@ -109,13 +140,16 @@ async function switchMode(next) {
   history.replaceState(null,'',url);
   editor.close();
   closeLiveDesk?.(); closeLiveDesk = undefined;
+  closeChatTools?.(); closeChatTools = undefined;
+  clearYap();
+  clearPadSetup();
   closeMediaRoom?.(); closeMediaRoom = undefined;
   closeObs?.(); closeObs = undefined;
   closeFishing?.(); closeFishing = undefined;
   closeGames?.(); closeGames = undefined;
   events?.close();
   state = undefined;
-  drafts.clear();
+  drafts = modeDrafts[mode];
   expanded.clear();
   displayedTab = undefined;
   overview.innerHTML = '<section class="panel"><p role="status">Opening this control mode…</p></section>';
@@ -128,19 +162,32 @@ async function switchMode(next) {
 
 function showFeedback(message, error = false) {
   clearTimeout(noticeTimer);
-  feedback.textContent = message;
   feedback.hidden = !message;
+  feedbackMessage.textContent = message;
   feedback.dataset.error = String(error);
   if (message && !error) noticeTimer = setTimeout(() => { feedback.hidden = true; }, 3600);
 }
 
-function connected(value, label = value ? 'Connected' : 'Reconnecting') {
+function connected(value, label = value ? 'Local service' : 'Reconnecting') {
   document.documentElement.dataset.connected = String(value);
   connection.textContent = label;
 }
 
 function focusKey(element) {
   if (!(element instanceof HTMLElement)) return null;
+  if (element.id) return '#'+CSS.escape(element.id);
+  if (element.matches('.section-jump select'))return '.section-jump select';
+  if (element.hasAttribute('data-jump'))return '[data-jump="'+CSS.escape(element.dataset.jump)+'"]';
+  if (element.form?.dataset.counterEdit) {
+    const owner=`[data-counter-edit="${CSS.escape(element.form.dataset.counterEdit)}"]`;
+    if(element.name)return owner+` [name="${CSS.escape(element.name)}"]`;
+    if(element.type==='submit')return owner+` button[value="${CSS.escape(element.value)}"]`;
+  }
+  if (element.form?.dataset.form && element.type==='submit')
+    return `[data-form="${CSS.escape(element.form.dataset.form)}"] button:is([type=submit],:not([type]))`;
+  if (element.matches('a[href]'))return `a[href="${CSS.escape(element.getAttribute('href'))}"]`;
+  for(const key of ['data-source-copy','data-source-widget','data-source-url'])
+    if(element.hasAttribute(key))return '['+key+']';
   if (element.name && element.form?.dataset.form) {
     return `[data-form="${CSS.escape(element.form.dataset.form)}"] [name="${CSS.escape(element.name)}"]`;
   }
@@ -183,20 +230,36 @@ function render() {
   const active = document.activeElement;
   const key = sameTab && overview.contains(active) ? focusKey(active) : null;
   const caret = key && (active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement) ? [active.selectionStart,active.selectionEnd] : null;
-  for (const item of nav.querySelectorAll('a')) {
-    if (item.hash === '#'+current) item.setAttribute('aria-current','page');
-    else item.removeAttribute('aria-current');
-  }
+  markRoute(current);
+  // A game selection has its own guide. Only the game desk knows when a
+  // round is already in progress, so wait for its first snapshot.
+  if(current!=='games'||!state)showGuide(state?current:null,mode,Boolean(
+    state?.show?.run || state?.room?.schedule?.some(item=>['running','on_air','live'].includes(item.status))
+    || (current==='quiz'&&state?.room?.quiz?.game&&state.room.quiz.game.phase!=='finished')
+  ));
+  overview.dataset.page=current;
   pageTitle.textContent = navigation[current][0];
   document.title = `Lyv! · ${navigation[current][0]}`;
   if (current !== 'livedesk' && closeLiveDesk) { closeLiveDesk(); closeLiveDesk = undefined; }
+  if (current !== 'chattools' && closeChatTools) { closeChatTools(); closeChatTools = undefined; }
+  if (current !== 'launchpad' || mode !== 'live') clearYap();
+  if (current !== 'launchpad') clearPadSetup();
   if (current !== 'fishing' && closeFishing) { closeFishing(); closeFishing = undefined; }
   if (current !== 'games' && closeGames) { closeGames(); closeGames = undefined; }
   if (current !== 'guests' && closeMediaRoom) { closeMediaRoom(); closeMediaRoom = undefined; }
   if (current !== 'obs' && closeObs) { closeObs(); closeObs = undefined; }
   if (mode === 'rehearsal' && ['livedesk','obs'].includes(current)) {
-    if (!sameTab) overview.innerHTML = '<section class="panel"><p>Rehearsal controls use a separate workspace. Switch to Live to operate connected accounts or OBS.</p><button type="button" class="primary" data-switch-live>Switch to Live</button></section>';
+    if (!sameTab) overview.innerHTML = `<section class="panel mode-gate">
+      <h2>${current==='obs'?'OBS controls':'Channel controls'} are in Live</h2>
+      <p>Rehearsal keeps your tests private. Switch to Live to ${current==='obs'?'connect to OBS and control real scenes':'manage connected accounts and real chat'}.</p>
+      <div class="actions"><button type="button" class="primary" data-switch-live>Switch to Live</button>
+      <a class="button quiet" href="#${current==='obs'?'widgets':'audience'}">${current==='obs'?'Test widgets':'Simulate chat'}</a></div></section>`;
     displayedTab = current;
+    return;
+  }
+  if (current === 'chattools') {
+    if (!closeChatTools) closeChatTools=mountChatTools(overview,{json,session,mode});
+    displayedTab=current;
     return;
   }
   if (current === 'livedesk') {
@@ -206,7 +269,10 @@ function render() {
     return;
   }
   if (current === 'games' && state) {
-    if (!closeGames) closeGames = mountGames(overview,{json,session,mode,send});
+    if (!closeGames) {
+      showGuide(null,mode);
+      closeGames = mountGames(overview,{json,session,mode,send,showGuide});
+    }
     displayedTab = current;
     return;
   }
@@ -233,8 +299,24 @@ function render() {
     }
     overview.innerHTML = views[current](current === 'dashboard' ? {...state,live:dashboardSummary} : state,field);
     if (current === 'widgets') { overview.insertAdjacentHTML('afterbegin',browserSources()); updateSource(); }
+    if (current==='widgets'||current==='audience')sectionJump(overview,overview.firstElementChild);
     if (current === 'audience') bindAutomation(overview,saveAutomation,mode,render);
-    if (current === 'launchpad') mountPadSetup(overview,{json,session,mode});
+    if (current === 'launchpad') {
+      if (!padSetup) {
+        padSetup=document.createElement('div');
+        overview.append(padSetup);
+        closePadSetup=mountPadSetup(padSetup,{json,session,mode});
+      } else overview.append(padSetup);
+      if (mode==='live') {
+        if (!yapPanel) {
+          yapPanel=document.createElement('div');
+          closeYap=mountYapCore(yapPanel,{json,session,mode});
+        }
+        overview.append(yapPanel);
+      }
+      overview.insertAdjacentHTML('beforeend',importPanel(mode));
+      bindImport(overview,state,send,showFeedback);
+    }
     for (const item of overview.querySelectorAll('details[data-details]:not([data-rule-edit])')) {
       item.open = expanded.has(item.dataset.details);
     }
@@ -396,6 +478,7 @@ function downloadJson(value,name) {
 }
 
 async function importPlan(input) {
+  const originalMode=modeRun;
   const file = input.files?.[0];
   if (!file) return;
   if (file.size > 1024 * 1024) {
@@ -408,9 +491,11 @@ async function importPlan(input) {
     const item = parsed?.plan ?? parsed;
     const name = item?.name ?? item?.title;
     if (typeof name !== 'string' || !Array.isArray(item.cues)) throw new Error('Choose an exported Lyv! or Mymio cue plan.');
-    const cues = item.cues.map(row => ({title:row?.title,script:row?.script ?? '',seconds:row?.seconds ?? null}));
+    if(originalMode!==modeRun)throw new Error('Select the file again in the current mode.');
+    const cues = item.cues.map(row => ({title:row?.title,script:row?.script ?? '',seconds:row?.seconds ?? null,
+      notes:row?.notes??'',scene:row?.scene??''}));
     await send({type:'plan.save',name,cues});
-    showFeedback('Imported '+name+'.');
+    showFeedback('Imported '+name+'.'+(item.setup?' Review the show setup separately. OBS and Launchpad assignments were not imported.':''));
   } catch (error) {
     showFeedback(error instanceof SyntaxError ? 'This file could not be read as a JSON cue plan.' : error.message,true);
   } finally {
@@ -419,6 +504,8 @@ async function importPlan(input) {
 }
 
 forms.message = value => ({type:'audience.submit',name:value.name,text:value.text,platform:value.platform});
+forms.counterCreate = value => ({type:'counter.create',name:value.name,value:Number(value.value)});
+forms.chatFeed = value => ({type:'chatFeed.save',enabled:value.enabled==='on',platform:value.platform,lines:Number(value.lines),seconds:Number(value.seconds)});
 forms.filters = value => ({type:'audience.filters',words:lines(value.words)});
 forms.sponsor = value => ({type:'widget.update',id:'sponsor',data:{title:value.title,text:value.text}});
 forms.clock = value => ({type:'widget.update',id:'clock',data:{title:value.title}});
@@ -446,31 +533,64 @@ overview.addEventListener('click', event => {
     else { input.focus(); input.select(); }
   } else if (control.hasAttribute('data-command')) {
     const command = JSON.parse(control.dataset.command);
+    if (command.type==='counter.remove' && !window.confirm('Delete this counter and remove it from OBS?')) return;
+    if (command.type==='chatFeed.save' && !command.enabled) drafts.delete('chatFeed');
     void execute(command).then(ok => { if (ok && command.type === 'schedule.load-setup' && tab() === 'schedule') location.hash = 'cues'; });
   }
-  else if (control.hasAttribute('data-editor')) openEditor(editor,state,control.dataset.editor,control.dataset.id,send);
+  else if (control.hasAttribute('data-editor')) {
+    const key=focusKey(control),origin=displayedTab,run=modeRun;
+    openEditor(editor,state,control.dataset.editor,control.dataset.id,send);
+    editor.addEventListener('close',()=>{
+      if(origin===displayedTab&&run===modeRun&&!control.isConnected)
+        overview.querySelector(key)?.focus({preventScroll:true});
+    },{once:true});
+  }
   else if (control.hasAttribute('data-export')) exportPlan(control.dataset.export);
 });
 
 overview.addEventListener('input', event => {
   const {form,name,value,type,checked} = event.target;
-  if (!form?.dataset.form || !name) return;
-  drafts.set(form.dataset.form,{...drafts.get(form.dataset.form),[name]:type === 'checkbox' ? checked : value});
+  const key=form?.dataset.counterEdit?'counter:'+form.dataset.counterEdit:form?.dataset.form;
+  if (!key || !name || type==='file' || type==='password') return;
+  drafts.set(key,{...drafts.get(key),[name]:type === 'checkbox' ? checked : value});
 });
 
 overview.addEventListener('change', event => {
   const input = event.target;
-  if (input.hasAttribute('data-source-widget') && sourceWidgets.some(([value]) => value === input.value)) {
+  if (input.hasAttribute('data-source-widget') && currentSources().some(([value]) => value === input.value)) {
     sourceWidget = input.value;
     updateSource();
   }
   if (input.dataset.destination) void execute({type:'destination.set',id:input.dataset.destination,status:input.value});
   if (input.dataset.checklist) void execute({type:'checklist.toggle',id:input.dataset.checklist,done:input.checked});
   if (input.id === 'import-plan') void importPlan(input);
+  if (input.id==='import-counters' && input.files?.[0]) {
+    const file=input.files[0], started=modeRun;
+    input.value='';
+    if(file.size>32*1024*1024)return showFeedback('Choose a counter file under 32 MB.',true);
+    void file.text().then(async raw=>{
+      const counters=readCounters(JSON.parse(raw));
+      if(started!==modeRun)throw new Error('Choose the file again after switching mode.');
+      await send({type:'counter.import',counters});
+      showFeedback('Imported '+counters.length+' hidden counters.');
+    }).catch(error=>showFeedback(error instanceof SyntaxError?'Choose a valid JSON file.':error.message,true));
+  }
 });
 
 overview.addEventListener('submit', async event => {
   const form = event.target;
+  if(form.dataset.counterEdit){
+    event.preventDefault();
+    const id=form.dataset.counterEdit,values=new FormData(form);
+    const key='counter:'+id,field=event.submitter?.value==='set'?'amount':'name',current=drafts,prior=current.get(key);
+    const ok=await execute(field==='amount'?{type:'counter.adjust',id,operation:'set',amount:Number(values.get('amount'))}:
+      {type:'counter.rename',id,name:values.get('name')});
+    if(ok&&prior&&current.get(key)===prior){
+      delete prior[field];
+      if(!Object.keys(prior).length)current.delete(key);
+    }
+    return;
+  }
   const key = form.dataset.form;
   if (!Object.hasOwn(forms,key) && !key?.startsWith('quiz-')) return;
   event.preventDefault();
@@ -488,8 +608,7 @@ overview.addEventListener('submit', async event => {
   }
 });
 
-nav.innerHTML = Object.entries(navigation).map(([name,[label,path]]) =>
-  `<a class="nav-link" href="#${name}">${icon(path)}${html(label)}</a>`).join('');
+const markRoute=mountStudio(nav);
 pageTitle.tabIndex = -1;
 modeSelect.addEventListener('change',() => switchMode(modeSelect.value));
 document.getElementById('workspace-backup').addEventListener('click',() => {
@@ -514,7 +633,9 @@ backupRestore.addEventListener('click',async () => {
   backupRestore.disabled = true;
   try {
     const backup = JSON.parse(await file.text());
+    if(!window.confirm('Replace both Rehearsal and Live with this backup? This clears the live display and discards unsaved forms.'))return;
     const next = await json('/api/workspace/backup',{method:'POST',headers:{'Content-Type':'application/json','X-Lyv-Action':await session(),'X-Lyv-Mode':mode},body:JSON.stringify({revision:state.revision,backup})});
+    modeDrafts.rehearsal.clear();modeDrafts.live.clear();
     accept(next);
     backupFile.value = '';
     backupStatus.textContent = 'Workspace restored. Live graphics are off until published again.';
@@ -535,6 +656,9 @@ window.addEventListener('pagehide', () => {
   dashboardConnection(false);
   if (closeFishing) { closeFishing(); closeFishing = undefined; }
   if (closeGames) { closeGames(); closeGames = undefined; }
+  if (closeChatTools) { closeChatTools(); closeChatTools = undefined; }
+  clearYap();
+  clearPadSetup();
   if (closeMediaRoom) { closeMediaRoom(); closeMediaRoom = undefined; }
 });
 window.addEventListener('pageshow', event => {

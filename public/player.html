@@ -19,7 +19,7 @@
 
     <section class="banner" aria-labelledby="title">
       <div class="banner-content">
-        <p id="phase">Private stats</p>
+        <p id="phase">Your game</p>
         <h1 id="title">Chat games</h1>
         <p id="hero-name" hidden></p>
         <p id="user" hidden></p>
@@ -31,39 +31,41 @@
     <noscript>Enable JavaScript to view your player stats.</noscript>
 
     <section id="gate" class="panel" aria-labelledby="signin" hidden>
-      <h2 id="signin">Open your stats</h2>
+      <h2 id="signin">Connect your player</h2>
+      <p id="gate-intro">See your stats here. Keep playing in chat.</p>
       <div class="modes" role="group" aria-label="Sign-in method">
         <button id="code-tab" type="button" aria-pressed="true" aria-controls="whisper">Whisper code</button>
         <button id="pair-tab" type="button" aria-pressed="false" aria-controls="connect">Pair in chat</button>
       </div>
       <div id="whisper">
-      <p>Look for a one-time code in your Twitch whispers. To request a new one, send <code>!password</code> in the stream’s chat.</p>
+      <p>Enter the code from your Twitch whispers. No whisper? Choose <strong>Pair in chat</strong>.</p>
       <form id="login" method="post" autocomplete="off">
         <label for="code">One-time code</label>
-        <input id="code" type="text" autocomplete="one-time-code" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" aria-describedby="security error" maxlength="40" required>
-        <p id="security">Keep this code private. Never enter your Twitch password here.</p>
+        <input id="code" type="text" autocomplete="one-time-code" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" aria-describedby="security error" maxlength="40" required enterkeyhint="go">
+        <p id="security">Keep your code private. Never enter a Twitch password.</p>
         <p id="error" role="alert"></p>
-        <button id="submit" type="submit">View my stats <span aria-hidden="true">→</span></button>
+        <button id="submit" type="submit">View my stats</button>
       </form>
+      <button id="password-command" class="helper-command" type="button">Copy <code>!password</code> to request a code in chat</button>
       <details>
         <summary>Playing in rehearsal?</summary>
         <p>Use the code in your simulated inbox. Rehearsal doesn’t send Twitch whispers.</p>
       </details>
       </div>
       <div id="connect" hidden>
-        <p>Pair through live chat or rehearsal chat without a whisper. Use the name you play with.</p>
+        <p>Enter your exact display name, then send the command we give you in live or rehearsal chat.</p>
         <form id="pair" method="post" autocomplete="off">
           <label for="name">Chat display name</label>
           <input id="name" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Cedar" maxlength="80" aria-describedby="pair-error" required>
           <p id="pair-error" role="alert"></p>
-          <button id="start-pair" type="submit">Get a chat command <span aria-hidden="true">→</span></button>
+          <button id="start-pair" type="submit">Get my pairing command</button>
         </form>
       </div>
       <div id="challenge" hidden>
-        <p>Send this command in chat as <strong id="paired-name"></strong>. This page will open your stats when the game sees it.</p>
+        <p>Send this command in chat as <strong id="paired-name"></strong>. Your stats will open here automatically.</p>
         <p class="warning">Only send a code you requested in your own browser. Someone else’s code would give them access to your stats.</p>
         <button id="claim-command" class="choice" type="button">
-          <span><code id="command"></code><small>Copy to clipboard</small></span>
+          <span><code id="command"></code><small>Copy pairing command</small></span>
           <svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="none" stroke-width="1.8"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4Q15 3 13 3H5Q3 3 3 5V13Q3 15 5 15H6"/></svg>
         </button>
         <p id="counter">Waiting for chat <time id="expires" role="timer"></time></p>
@@ -72,6 +74,10 @@
     </section>
 
     <section id="dashboard" aria-label="Your game" hidden>
+      <nav class="pass-jumps" aria-label="Player shortcuts">
+        <a href="#actions">Chat commands</a>
+        <a href="#records">My stats</a>
+      </nav>
       <section id="league" aria-label="Your fighter" hidden>
         <div class="duelist">
           <h2 id="league-role"></h2>
@@ -129,7 +135,7 @@
         <div><dt>Players</dt><dd id="players"></dd></div>
       </dl>
       <div class="layout">
-        <div>
+        <div id="records" tabindex="-1">
           <section id="mine" class="panel" aria-labelledby="mine-heading">
             <h2 id="mine-heading">My stats</h2>
             <dl id="personal" class="stats"></dl>
@@ -144,7 +150,7 @@
           </section>
         </div>
         <section class="panel commands" aria-labelledby="actions">
-          <h2 id="actions">Play in chat</h2>
+          <h2 id="actions" tabindex="-1">Play in chat</h2>
           <p id="prompt"></p>
           <p id="winter-stay" hidden></p>
           <p id="copy-help">Tap to copy, then paste in the stream’s chat.</p>
@@ -174,7 +180,13 @@
       </div>
     </section>
     <p id="toast" role="status" aria-atomic="true"></p>
-    <footer>Lyv! <span>·</span> Private player view</footer>
+    <footer>Lyv! <span aria-hidden="true">/</span> Private player view</footer>
   </main>
+  <dialog id="manual-copy" aria-labelledby="manual-title">
+    <h2 id="manual-title">Copy the command</h2>
+    <p id="manual-help">Copy the selected text, then send it in chat.</p>
+    <input id="manual-text" aria-labelledby="manual-title" aria-describedby="manual-help" readonly autocomplete="off">
+    <form method="dialog"><button>Done</button></form>
+  </dialog>
 </body>
 </html>

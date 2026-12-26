@@ -30,24 +30,33 @@ export const simulate = (user,text) => post('/simulate',{user,text});
 export function connect(onState,onStatus) {
   let revision = -1;
   let online = false;
-  const stream = new EventSource('/trivioza/events?mode='+mode);
+  let stream;
+  let retry;
   const accept = (value, fresh = false) => {
     const state = value?.state ?? value;
     if (!state || (!fresh && state.revision <= revision)) return;
     revision = state.revision;
     onState(state);
   };
-  stream.addEventListener('state',event => {
-    const fresh = !online;
-    if (fresh) {
-      online = true;
-      onStatus('online');
-    }
-    accept(JSON.parse(event.data),fresh);
-  });
-  stream.onerror = () => {
-    online = false;
-    onStatus(revision < 0 ? 'offline' : 'reconnecting');
-  };
-  return {accept,stop:() => stream.close()};
+  function open() {
+    stream = new EventSource('/trivioza/events?mode='+mode);
+    stream.addEventListener('state',event => {
+      const fresh = !online;
+      if (fresh) {
+        online = true;
+        onStatus('online');
+      }
+      accept(JSON.parse(event.data),fresh);
+    });
+    stream.onerror = () => {
+      online = false;
+      onStatus(revision < 0 ? 'offline' : 'reconnecting');
+      if (stream.readyState === EventSource.CLOSED) retry = setTimeout(open,2000);
+    };
+  }
+  open();
+  return {accept,stop() {
+    clearTimeout(retry);
+    stream.close();
+  }};
 }

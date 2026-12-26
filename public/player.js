@@ -201,11 +201,20 @@ function mode(pair) {
   $('code-tab').setAttribute('aria-pressed',String(!pair));
   $('pair-tab').setAttribute('aria-pressed',String(pair));
   $('code').value='';
+  $('code').removeAttribute('aria-invalid');
+  $('name').removeAttribute('aria-invalid');
   setText('error','');setText('pair-error','');
 }
+function resetCopy(){
+  $('manual-copy').close();
+  $('manual-text').value='';
+}
 function resetChallenge() {
+  resetCopy();
   clearInterval(countdown); expiry=0;
   $('challenge').hidden=true;
+  $('gate-intro').hidden=false;
+  setText('signin','Connect your player');
   document.querySelector('.modes').hidden=false;
   setText('paired-name',''); setText('command','');
   setText('expires','');notice('');
@@ -219,6 +228,8 @@ function cancelPair(reason) {
   $('name').focus();
 }
 function challenge(data,name) {
+  $('gate-intro').hidden=true;
+  setText('signin','Finish in chat');
   expiry=Date.now()+data.expires*1000;
   document.querySelector('.modes').hidden=true;
   $('connect').hidden=true;
@@ -248,7 +259,7 @@ function signedOut(reason='') {
   $('gate').hidden=false;
   $('code').value='';
   $('phase').removeAttribute('data-phase');
-  setText('phase','Private stats');
+  setText('phase','Your game');
   setText('message',reason);
   notice('');
   for(const id of ['personal','shared','choices','user','score','turn','players','prompt','hint','note','error']) $(id).replaceChildren();
@@ -297,7 +308,8 @@ function updateLeague({personal,shared,phase,players,score,note}){
   const honored=mine.get('You honored'),time=mine.get('Honor time');
   const confirmation=honored?'You honored '+honored+'.':'';
   const prompt=time?(honored?'Send !honor again to change your pick.':'Type !honor @username or !honor #number in chat.')+' '+time+' left.':'';
-  setText('league-wait',phase==='ended'?[confirmation,prompt].filter(Boolean).join(' '):phase==='open'&&next&&!next.startsWith('!')?next:'');
+  const advice=mine.get('Activity')||(next&&!next.startsWith('!')?next:'');
+  setText('league-wait',phase==='ended'?[confirmation,prompt].filter(Boolean).join(' '):phase==='open'?advice:'');
   setText('mine-heading',phase==='ended'?'Match results':'Your abilities');
   setText('group-heading','Battlefield');
   setText('copy-help','Copy an order and send it in Twitch chat. Wait 0.8s between orders.');
@@ -360,21 +372,28 @@ function updateWinter({personal,shared,phase,score,players,label,number}){
     ![...stock,'Heat','Hope','Food','Night','Weather','Forecast','Alert'].includes(label))]);
 }
 async function copy(button) {
-  const code=button.querySelector('code');
-  const active=()=>button.isConnected&&!!code.textContent;
+  const cmd=button.querySelector('code').textContent;
+  const active=()=>button.isConnected&&!button.closest('[hidden]')&&button.querySelector('code').textContent===cmd;
+  if(!cmd||!active())return;
   try {
-    await navigator.clipboard.writeText(code.textContent);
+    await navigator.clipboard.writeText(cmd);
     if(!active()) return;
     button.classList.add('copied');
     setTimeout(()=>button.classList.remove('copied'),1600);
-    notice('Copied. Paste in chat to play.');
+    notice(button.id==='claim-command'?'Copied. Send in chat to finish pairing.':button.id==='password-command'?'Copied. Send in chat to request a whisper.':'Copied. Paste in chat to play.');
   } catch {
     if(!active()) return;
-    const selection=window.getSelection();
-    selection?.selectAllChildren(code);
-    notice('Select the command and copy it manually.');
+    // Local HTTP and browsers with clipboard access disabled still support
+    // native selection in a read-only field, even across game refreshes.
+    $('manual-text').value=cmd;
+    $('manual-copy').showModal();
+    $('manual-text').focus();
+    $('manual-text').select();
   }
 }
+$('manual-copy').addEventListener('close',()=>{$('manual-text').value='';});
+$('manual-text').addEventListener('click',()=>$('manual-text').select());
+$('password-command').addEventListener('click',()=>copy($('password-command')));
 let activeGroup='Orders',dungeonChoices=[],seenTurn;
 const groupTips={
   Orders:'Your latest order in chat replaces the previous one.',
@@ -596,6 +615,7 @@ function buttons(choices,showPrizes=false){
 }
 function show(data) {
   const {id,label,phase,personal=[],shared=[],choices=[],hint}=data;
+  const paired=!session&&!$('gate').hidden;
   if(!session) { resetChallenge(); $('name').value=''; setText('pair-error',''); setText('error',''); }
   session=true;
   const main=document.querySelector('main');
@@ -614,6 +634,8 @@ function show(data) {
   main.classList.toggle('adventure',hero);
   main.classList.toggle('winter',winter);
   $('gate').hidden=true; $('dashboard').hidden=$('logout').hidden=$('user').hidden=false;
+  if(paired){$('title').tabIndex=-1;$('title').focus();}
+  if(phase!=='open')resetCopy();
   $('code').value='';
   theme(id,role,hero?personal.find(item=>item.label==='Path')?.value:'');
   $('phase').dataset.phase=phase;
@@ -665,6 +687,8 @@ async function post(action,body={}) {
   const timeout=setTimeout(()=>controller.abort(),10000);
   let delay;
   busy=!['status','claim'].includes(action);
+  if(action==='login')setText('submit','Checking code…');
+  if(action==='pair')setText('start-pair','Getting command…');
   $('submit').disabled=$('start-pair').disabled=$('logout').disabled=$('pair-tab').disabled=$('code-tab').disabled=busy;
   try {
     const res=await fetch('/play/'+action,{
@@ -708,6 +732,10 @@ async function post(action,body={}) {
     clearTimeout(timeout);
     if(request===controller) {
       request=null; busy=false;
+      setText('submit','View my stats');
+      setText('start-pair','Get my pairing command');
+      $('code').setAttribute('aria-invalid',String(!!$('error').textContent));
+      $('name').setAttribute('aria-invalid',String(!!$('pair-error').textContent));
       $('submit').disabled=$('start-pair').disabled=$('logout').disabled=$('pair-tab').disabled=$('code-tab').disabled=false;
       schedule(delay);
     }
@@ -718,6 +746,7 @@ $('login').addEventListener('submit',event=>{
   if(busy) return;
   const raw=$('code').value.replace(/[-\s]/g,'');
   if(!/^[a-zA-Z0-9]{16}$/.test(raw)) {
+    $('code').setAttribute('aria-invalid','true');
     setText('error','Enter all 16 letters and numbers from the one-time code.');
     $('code').focus();
     return;
@@ -727,8 +756,11 @@ $('login').addEventListener('submit',event=>{
   setText('error','');
   post('login',{code,game});
 });
-$('pair-tab').addEventListener('click',()=>mode(true));
-$('code-tab').addEventListener('click',()=>mode(false));
+$('pair-tab').addEventListener('click',()=>{if($('connect').hidden)mode(true);$('name').focus();});
+$('code-tab').addEventListener('click',()=>{if($('whisper').hidden)mode(false);$('code').focus();});
+for(const [id,error] of [['name','pair-error'],['code','error']]){
+  $(id).addEventListener('input',()=>{$(id).removeAttribute('aria-invalid');setText(error,'');});
+}
 $('pair').addEventListener('submit',event=>{
   event.preventDefault();
   if(busy) return;

@@ -1,6 +1,7 @@
 // Render distinct scenery planes through one orthographic camera. Live SVG
 // actors and accessible labels sit above this canvas so they stay pin-sharp.
 import * as T from '../vendor/three/three.core.min.js';
+import {tryWebGPU} from './webgpu.js';
 
 import {normalField} from './materials.js';
 
@@ -27,20 +28,10 @@ function surfaceMaterial(plane,tex,w,h){
 export async function createTerrain(id,retro,onLost) {
   const backend=new URLSearchParams(location.search).get('gpu');
   if(backend==='off')return null;
-  let canvas=document.createElement('canvas'),renderer;
-  if(backend!=='webgl2'&&navigator.gpu){
-    try {
-      const {WebGPURenderer}=await import('../vendor/three/three.webgpu.min.js');
-      renderer=new WebGPURenderer({canvas,alpha:true,antialias:false});
-      // Use our explicit WebGL path when the browser advertises WebGPU
-      // but returns no adapter. Some embedded browsers disable both.
-      renderer._getFallback=null; // pinned Three r180
-      await renderer.init();
-    }catch{
-      renderer?.dispose?.();renderer=null;
-      canvas=document.createElement('canvas');
-    }
-  }
+  let renderer=backend==='webgl2'?null:await tryWebGPU({
+    canvas:document.createElement('canvas'),alpha:true,antialias:false
+  });
+  const canvas=renderer?.domElement??document.createElement('canvas');
   if(!renderer){
     const {WebGLRenderer}=await import('../vendor/three/three.module.min.js');
     const context=canvas.getContext('webgl2',{alpha:true,antialias:false,powerPreference:'low-power'});

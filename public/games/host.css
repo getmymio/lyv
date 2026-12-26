@@ -1,0 +1,170 @@
+/* Hallmark | custom | Lyv Games | Choose, rehearse, operate | Product imagery in a three-column library */
+/* Critique | The old desk offered five competing OBS links before setup and placed Pause after the audio mixer on mobile. */
+.shell .gm-desk {
+  min-width: 0;
+  container: gamesdesk / inline-size;
+  --gm-gap: clamp(.875rem, 1.4vw, 1.375rem);
+}
+.shell .gm-desk :is(.gm-bar, .gm-filter, .gm-library, .gm-area, .gm-stack, .gm-layout, .gm-results, .gm-source, .gm-player-desk, .gm-row) > * { min-width: 0; }
+.shell .gm-desk :is(.gm-bar, .gm-filter, .gm-kind) svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  stroke-width: 1.7;
+}
+.shell .gm-bar {
+  align-items: center;
+  gap: .75rem;
+  margin: 0 0 1.25rem;
+}
+.shell .gm-bar > div:first-child { flex: 1 1 25rem; }
+.shell .gm-bar h2 { font-size: 1.375rem; scroll-margin-top: 6rem; }
+.shell .gm-bar .helper { max-width: 68ch; font-size: .9375rem; }
+.shell .gm-bar .actions { gap: .5rem; }
+.shell .gm-bar :is(.button,button) { gap: .5rem; min-height: 2.625rem; }
+.shell .gm-bar [aria-expanded=true] { border-color: var(--accent); color: var(--accent); }
+.shell #gm-sources {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 1rem;
+  padding: 1rem;
+  margin-block: 0 1.25rem;
+  border-block: 1px solid var(--line);
+  background: var(--surface);
+}
+.shell #gm-sources p { grid-column: 1/-1; color: var(--muted); font-size: .875rem; }
+.shell .gm-source {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto auto;
+  gap: 0 .5rem;
+}
+.shell .gm-source span { grid-row: 2; color: var(--muted); font-size: .8125rem; }
+.shell .gm-source :is(button,a) { grid-row: span 2; min-height: 2.75rem; }
+.shell .gm-desk .gm-feedback:not(:empty) { color: var(--accent); }
+.shell .gm-desk .gm-feedback.danger { color: var(--error); }
+.shell .gm-filter {
+  display: flex;
+  gap: .75rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: var(--gm-gap);
+}
+.shell .gm-search { position: relative; flex: 1 1 15rem; max-width: 26rem; }
+.shell .gm-search svg { position: absolute; top: 50%; left: .875rem; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.shell .gm-search input { padding-inline-start: 2.625rem; width: 100%; }
+.shell .gm-filter select { width: auto; max-width: 100%; }
+.shell .gm-filter :is(input,select) { min-height: 2.75rem; font-size: .9375rem; }
+.shell .gm-filter output { color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; font-size: .875rem; }
+.shell .gm-filter [data-gm=compact] { min-height: 2.75rem; gap: .5rem; }
+.shell .gm-filter [aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
+.shell .gm-no-match { display: grid; gap: .875rem; justify-items: start; padding-block: 2rem; }
+.shell .gm-no-match p { color: var(--muted); }
+.shell .gm-library { grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--gm-gap); }
+.shell .gm-card {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0;
+  border-radius: var(--radius);
+  align-items: stretch;
+  text-align: left;
+  scroll-margin: 6rem 0 1rem;
+  overflow-wrap: anywhere;
+}
+.shell .gm-card:is(:hover,:focus-visible) { background: var(--surface-raised); border-color: var(--accent); }
+.shell .gm-card .gm-art { aspect-ratio: 2.45; background: var(--background); }
+.shell .gm-card-info {
+  display: grid;
+  gap: .5rem;
+  margin: 1rem 1.125rem 1.125rem;
+  color: var(--muted);
+  font-size: .9rem;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.shell .gm-card-info strong { font-size: 1.1875rem; letter-spacing: -.02em; line-height: 1.2; font-weight: 625; }
+.shell .gm-kind { color: var(--text); font-size: .8125rem; font-weight: 500; margin-bottom: .5rem; }
+.shell .gm-kind span { display: flex; align-items: center; gap: .375rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.shell .gm-kind span svg { width: .9375rem; height: .9375rem; }
+.shell .gm-library.gm-compact { grid-template-columns: minmax(0,1fr); gap: .625rem; }
+.shell .gm-compact .gm-card {
+  display: grid;
+  grid-template-columns: clamp(4.5rem,14cqw,9rem) minmax(0,1fr);
+  align-items: center;
+  content-visibility: visible;
+}
+.shell .gm-compact .gm-art { aspect-ratio: auto; position: relative; height: 100%; }
+.shell .gm-compact .gm-illustration { position: absolute; inset: 0; }
+.shell .gm-compact .gm-card-info { margin: .875rem 1.125rem; gap: .375rem; }
+.shell .gm-compact .gm-card-info strong { font-size: 1.0625rem; }
+.shell .gm-compact .gm-kind { margin: 0; flex-wrap: wrap; gap: .5rem; }
+.shell .gm-compact .gm-story { display: none; }
+.shell .gm-layout {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) clamp(19rem,30cqw,23rem);
+  grid-template-rows: auto 1fr;
+  gap: var(--gm-gap);
+  align-items: start;
+}
+.shell .gm-layout > div { display: grid; }
+.shell .gm-layout > aside { grid-column: 2; grid-row: 1 / span 2; order: 0; grid-template-columns: minmax(0,1fr); }
+.shell .gm-layout > .gm-preview { display: block; width: 100%; background: var(--background); }
+.shell .gm-layout .gm-details { gap: var(--gm-gap); grid-template-columns: minmax(0,1fr); }
+.shell .gm-instructions { gap: .375rem; padding-inline: .25rem; }
+.shell .gm-details .gm-instructions p,.shell .gm-desk :is(.gm-explain,.gm-results li,.gm-stack small) { color: var(--muted); font-size: .875rem; line-height: 1.5; }
+.shell .gm-desk .gm-stack { grid-template-columns: minmax(0,1fr); }
+.shell .gm-round .gm-check { display: flex; align-items: center; min-height: 2.25rem; gap: .625rem; }
+.shell .gm-round .gm-check input { width: 1.125rem; height: 1.125rem; flex: none; }
+.shell .gm-round .gm-state { border-radius: .5rem; color: var(--muted); }
+.shell .gm-round .gm-state.good { color: var(--accent); background: var(--surface); border-color: var(--accent); }
+.shell .gm-players { font-size: .9375rem; font-weight: 575; font-variant-numeric: tabular-nums; }
+.shell .gm-players + p { margin-top: -.5rem; }
+.shell .gm-suggestions { display: flex; flex-wrap: wrap; gap: .375rem; }
+.shell .gm-suggestions button { font-size: .8125rem; padding-inline: .5rem; min-height: 2.25rem; color: var(--text); }
+.shell .gm-desk :is(.gm-round,.gm-practice,.gm-player-desk) :is(button:not(.small),select,input:not([type=checkbox]),a.button) { min-height: 2.75rem; }
+.shell .gm-desk :is(.gm-check,small,.gm-explain,.gm-warning,.gm-row,.gm-copy,.gm-record) { overflow-wrap: anywhere; }
+.shell .gm-desk .gm-audio input[type=range] { min-height: 2.75rem; }
+.shell .gm-desk .gm-results { grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--gm-gap); order: 0; }
+.shell .gm-desk .gm-player-desk { margin-top: var(--gm-gap); }
+.shell .gm-desk .gm-player-desk a { text-underline-offset: .2em; }
+.shell .gm-desk .gm-chat { grid-template-columns: minmax(0,1fr) auto; }
+.shell .gm-desk .gm-row select { max-width: 100%; }
+.shell .gm-desk :is(button,a,input,select,summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@container gamesdesk (max-width: 53rem) {
+  .shell .gm-library { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .shell .gm-layout { grid-template-columns: minmax(0,1fr); grid-template-rows: auto; }
+  .shell .gm-layout > aside { grid-column: auto; grid-row: auto; grid-template-columns: repeat(auto-fit,minmax(min(18rem,100%),1fr)); align-items: start; }
+  .shell .gm-bar > div:first-child { flex-basis: 100%; }
+}
+@container gamesdesk (max-width: 48rem) {
+  .shell #gm-sources { grid-template-columns: minmax(0,1fr); }
+  .shell .gm-player-desk .gm-chat { grid-template-columns: minmax(0,1fr); }
+  .shell .gm-desk .gm-results { grid-template-columns: minmax(0,1fr); }
+  .shell .gm-desk :is(.gm-search,.gm-filter,.gm-audio,.gm-player-desk,.gm-practice,.gm-round) :is(input,select) { font-size: 1rem; }
+}
+@container gamesdesk (max-width: 36rem) {
+  .shell .gm-library { grid-template-columns: minmax(0,1fr); }
+  .shell .gm-search { max-width: none; flex-basis: 100%; }
+  .shell .gm-filter { gap: .5rem; }
+  .shell .gm-filter select { flex: 1; min-width: 8rem; }
+  .shell .gm-filter output { order: 1; flex-basis: 100%; }
+  .shell .gm-compact .gm-card-info { margin: .75rem; }
+  .shell .gm-library:not(.gm-compact) .gm-card .gm-art { aspect-ratio: 2.65; }
+  .shell .gm-bar .actions { width: 100%; }
+  .shell .gm-bar .actions > * { flex: auto; min-height: 2.75rem; padding-inline: .5rem; }
+  .shell .gm-desk .gm-suggestions button { min-height: 2.75rem; }
+  .shell .gm-source { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: .5rem; }
+  .shell .gm-source span { grid-row: auto; text-align: right; }
+  .shell .gm-source :is(button,a) { grid-row: auto; }
+  .shell .gm-layout .panel { padding: 1rem; }
+  .shell .gm-desk .gm-audio input[type=range] { min-width: 0; }
+}
+@container gamesdesk (max-width: 20rem) {
+  .shell .gm-compact .gm-kind { gap: .25rem; }
+  .shell .gm-desk :is(.gm-practice .gm-chat, .gm-audio-levels, .gm-source) { grid-template-columns: minmax(0,1fr); }
+  .shell .gm-source span { text-align: left; }
+}
+@media (pointer:coarse) {
+  .shell .gm-desk :is(.gm-check,.small) { min-height: 2.75rem; }
+}

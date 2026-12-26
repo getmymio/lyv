@@ -1,4 +1,5 @@
 import * as T from '../vendor/three/three.core.min.js';
+import {tryWebGPU} from './webgpu.js';
 import {carveRift,riftPitch} from './rift-map.js';
 import {coverTrails} from './rift-terrain.js';
 import {sin,pitch as defaultPitch,textureFile} from './atlas.js';
@@ -120,14 +121,9 @@ async function floorMap(id,plan){
 async function engine(){
  const mode=new URLSearchParams(location.search).get('gpu');
  if(mode==='off')return;
- if(mode!=='webgl2'&&navigator.gpu){
-   let gpu;
-   try{
-     const {WebGPURenderer}=await import('../vendor/three/three.webgpu.min.js');
-     gpu=new WebGPURenderer({alpha:false,antialias:true});
-     gpu._getFallback=null; // Three r180. Keep the explicit WebGL2 path below.
-     await gpu.init();return gpu;
-   }catch{gpu?.dispose();gpu?.backend?.device?.destroy();}
+ if(mode!=='webgl2'){
+   const gpu=await tryWebGPU({alpha:false,antialias:true});
+   if(gpu)return gpu;
  }
  const canvas=document.createElement('canvas');
  const context=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});

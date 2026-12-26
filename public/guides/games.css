@@ -1,0 +1,66 @@
+/* These are frames, not independent running game loops. Each effect seeks
+   directly to the supplied chapter time, including its reduced-motion end. */
+.tour-scene .tour-game {
+  --impact:clamp(0,(var(--t) - .51) * 7,1);
+  --arc:calc(4 * var(--result) * (1 - var(--result)));
+  --fade:calc(4 * var(--impact) * (1 - var(--impact)));
+  --tone:#ffcf8d;
+  width:560px;height:300px;overflow:hidden;background:#10151e;color:#f6f7fb;
+  font:600 21px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+}
+.tour-scene .tg-farm {--tone:#cef28d}
+.tour-scene .tg-climber {--tone:#ffce61}
+.tour-scene .tg-village {--tone:#9ee9ff}
+.tour-scene .tg-rift {--tone:#ff9f9d}
+.tour-scene .tg-estate {--tone:#ffe48a}
+.tour-scene .tg-world {position:relative;height:232px;overflow:hidden;isolation:isolate}
+.tour-scene .tg-world::before {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(105deg,#090d19b0,transparent 65%),linear-gradient(0deg,#10151e54,transparent 25%);
+}
+.tour-scene .tg-art {
+  position:absolute;z-index:-2;width:560px;height:315px;left:0;top:-40px;
+  transform:scale(calc(1.01 + var(--t) * .06));
+}
+.tour-scene .tg-climber .tg-art {top:-42px;transform:none}
+.tour-scene .tg-farm .tg-art {top:-12px;transform:scale(calc(1.22 + var(--t) * .08))}
+.tour-scene .tg-farm .tg-world::before {background:#14180777}
+.tour-scene .tg-fx {position:absolute;inset:0;width:100%;height:100%;color:var(--tone)}
+.tour-scene .tg-title {
+  position:absolute;left:16px;top:16px;background:#0b111eef;color:var(--tone);
+  border-radius:8px;padding:8px 14px;opacity:var(--enter);transform:translateY(calc((var(--enter) - 1) * 8px));
+}
+.tour-scene .tg-chat {display:flex;align-items:center;gap:14px;height:68px;padding:0 18px;white-space:nowrap}
+.tour-scene .tg-name {color:#bcabff;font-weight:700}
+.tour-scene .tg-command {font:700 24px/1.25 Consolas,monospace;white-space:pre}
+.tour-scene .tg-outcome {
+  margin-left:auto;color:var(--tone);font-size:21px;font-weight:700;
+  opacity:var(--result);transform:translateY(calc((1 - var(--result)) * 12px));
+}
+.tour-scene .tg-pulse,.tour-scene .tg-burst,.tour-scene .tg-pop,.tour-scene .tg-die,
+.tour-scene .tg-flame,.tour-scene .tg-harvest,.tour-scene .tg-sprout,.tour-scene .tg-flare,
+.tour-scene .tg-coal {transform-box:fill-box;transform-origin:center}
+.tour-scene .tg-burst {opacity:var(--fade);transform:scale(calc(.5 + var(--impact) * .95))}
+.tour-scene .tg-pulse {opacity:var(--arc);transform:scale(calc(.5 + var(--result)))}
+.tour-scene .tg-pop {opacity:var(--result);transform:scale(calc(.4 + .6 * var(--result) + .27 * var(--arc)))}
+.tour-scene .tg-sword {opacity:var(--result);transform:rotate(calc(var(--angle) * var(--result)))}
+.tour-scene .tg-jump {transform:translate(calc(var(--stride) * var(--result)),calc(var(--rise) * var(--result) * -1 - var(--arc) * 42px))}
+.tour-scene .tg-rival {transform:translate(calc(49px + var(--result) * 23px),calc(60px * var(--result) - var(--arc) * 18px))}
+.tour-scene .tg-sprout {transform-origin:bottom;transform:scale(var(--result))}
+.tour-scene .tg-growing {--result:1}
+.tour-scene .tg-harvest {opacity:calc(1 - var(--impact));transform:translateY(calc(-37px * var(--result))) rotate(calc(15deg * var(--arc)))}
+.tour-scene .tg-drop {
+  --fall:clamp(0,(var(--t) - .35 - var(--delay) * .05) * 5,1);
+  opacity:calc(var(--fall) * (1 - var(--fall)) * 4);transform:translate(calc(-32px * var(--fall)),calc(84px * var(--fall)));
+}
+.tour-scene .tg-coal {opacity:var(--result);transform:translate(calc((1 - var(--result)) * 174px),calc(-80px * var(--arc))) rotate(calc(var(--result) * 180deg))}
+.tour-scene .tg-snow {opacity:.8;transform:translate(calc(-104px * var(--t)),calc(94px * var(--t)))}
+.tour-scene .tg-flame {transform-origin:bottom;transform:scale(var(--result),calc(var(--result) + .32 * var(--arc)))}
+.tour-scene .tg-flare {transform-origin:bottom;transform:scaleY(calc(1 - var(--result)))}
+.tour-scene .tg-rescue {transform:translate(calc(-144px * var(--result)),calc(43px * var(--result)))}
+.tour-scene .tg-trail {opacity:calc(.2 + .7 * var(--arc));transform:translateX(calc(8px * var(--result)))}
+.tour-scene .tg-wave {transform:translate(calc(162px * var(--result)),calc(-59px * var(--result)))}
+.tour-scene .tg-arrived {--result:1}
+.tour-scene .tg-shot {transform:translate(calc(89px * var(--result)),calc(-36px * var(--result)));opacity:var(--arc)}
+.tour-scene .tg-die {transform:translateY(calc((1 - var(--result)) * 28px - 49px * var(--arc))) rotate(calc((var(--result) - 1) * 233deg))}
+.tour-scene .tg-siege .tg-hp {transform-box:fill-box;transform-origin:left;transform:scaleX(calc(1 - .26 * var(--impact)))}

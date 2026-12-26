@@ -1,4 +1,5 @@
 import {count,html,timecode} from './ui.js';
+import {streamOutput} from './stream-widgets.js';
 import {renderQuizOutput, updateQuizOutputClock} from './quiz.js';
 
 const display = document.getElementById('display');
@@ -23,6 +24,10 @@ function status(text) {
 }
 
 function updateTimer() {
+  if (output?.chatFeed?.some(row=>row.expiresAt<=Date.now())) {
+    accept({...output,chatFeed:output.chatFeed.filter(row=>row.expiresAt>Date.now())});
+    return;
+  }
   const timer = output?.widgets.timer;
   const reading = display.querySelector('#output-timer');
   if (timer && reading) reading.textContent = timecode(timer.endsAt ? (timer.endsAt-Date.now())/1000 : timer.remaining);
@@ -36,6 +41,7 @@ function accept(value) {
   const {widgets,featured,poll,graphic,quiz,showTitle} = value;
   output = value;
   const next = [
+    streamOutput(value,showing,options),
     showing('title') && showTitle ? `<section class="display-card"><strong>${html(showTitle)}</strong></section>` : '',
     showing('quiz') && quiz ? renderQuizOutput(quiz) : '',
     showing('graphic') && graphic ? `<section class="display-card live-graphic ${html(graphic.theme)}"><h2>${html(graphic.title)}</h2><strong>${html(graphic.text)}</strong></section>` : '',

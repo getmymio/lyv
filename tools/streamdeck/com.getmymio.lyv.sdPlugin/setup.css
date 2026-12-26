@@ -1,0 +1,14 @@
+:root {color-scheme:dark;font:14px/1.45 system-ui,sans-serif;color:#f5f6fa;background:#101216}
+body {margin:12px;background:#101216}
+form,label {display:grid;gap:8px;min-width:0}
+label {grid-template-columns:84px minmax(0,1fr);align-items:center}
+input,select,button {font:inherit;min-width:0;padding:8px;border:1px solid #747e8c;border-radius:6px;background:#23272e;color:inherit}
+button {cursor:pointer;min-height:44px}
+button:disabled {color:#97a2b2;background:#191c22;border-color:#333842;cursor:not-allowed}
+button:not(:disabled):active {filter:brightness(.8)}
+:focus-visible {outline:2px solid #b4f9d8;outline-offset:1px}
+#save:not(:disabled) {background:#73efc2;color:#062c23;border-color:transparent;font-weight:600}
+div {display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+p {margin:0;color:#d2d2d2;overflow-wrap:anywhere}
+#warning,.error {color:#ffbd91}
+@media(max-width:260px){label {grid-template-columns:minmax(0,1fr);gap:4px}}

@@ -1,5 +1,5 @@
 import {randomUUID, timingSafeEqual} from 'node:crypto';
-import {createReadStream} from 'node:fs';
+import {createReadStream,existsSync,mkdirSync,renameSync,rmSync,writeFileSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {networkInterfaces} from 'node:os';
@@ -8,8 +8,11 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 
 import {createStore, workspaceMode, WorkspaceError} from './src/store.mjs';
 import {createLiveService, LiveError} from './src/live-service.mjs';
+import {createChatTools} from './src/chat-tools.mjs';
+import {createYapCore} from './src/yap-core.mjs';
 import {providers as liveProviders} from './src/providers/index.mjs';
 import {createPadRemote} from './src/pad-remote.mjs';
+import {desktopHome} from './src/pad-discovery.mjs';
 import {createMediaRoom} from './src/media-room.mjs';
 import {createMediaAccess} from './src/media-access.mjs';
 import {createMediaTunnelInstaller} from './src/media-tunnel-binary.mjs';
@@ -18,7 +21,7 @@ import {createFishing} from './src/fishing.mjs';
 import {createGameRoom,publishedGames} from './src/games/room.mjs';
 import {createPlayerPanels} from './src/games/panels.mjs';
 import {viewerQuizCommand} from './src/quiz.mjs';
-import {createTrivioza} from './src/trivioza.mjs';
+import {createTrivioza} from './src/core-launch.mjs';
 import {createObsControl} from './src/obs.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -49,7 +52,7 @@ const padAddresses = () => [...new Set(Object.values(networkInterfaces()).flat()
 
 function localRequest(request) {
   const host = request.headers.host ?? '';
-  if (!loopback(request.socket.remoteAddress) || !/^(127\.0\.0\.1|localhost|\[::1\])(?::[0-9]{1,5})?$/iu.test(host)) {
+  if (!loopback(request.socket.remoteAddress) || !/^(127\.0\.0\.1|localhost|mymio\.localhost|\[::1\])(?::[0-9]{1,5})?$/iu.test(host)) {
     throw new WorkspaceError(403, 'Open Lyv! on this computer.');
   }
   if (request.headers.origin !== undefined && request.headers.origin !== `http://${host}`) {
@@ -110,8 +113,11 @@ async function asset(response, pathname, extraHeaders = {}) {
 
 export function createLyvServer({file = join(root, '.local', 'workspace.json'), time, createId,
   providers = liveProviders, providerRequest, providerWebSocket, webhookUrl = '', padAddress = '', padPort = 8782,
-  mediaPort = 8783, mediaOptions = {}, gamePanelPort=8784, gamePanelOptions={}, obsWebSocket} = {}) {
+  mediaPort = 8783, mediaOptions = {}, gamePanelPort=8784, gamePanelOptions={}, obsWebSocket, yapRequest, homeLookup=desktopHome} = {}) {
   const store = createStore({file, time, createId});
+  const yap = createYapCore({request:yapRequest});
+  const chatTools = createChatTools({file:file+'.chat-tools.json',time,createId,
+    post:(provider,text)=>live.execute(provider,'reply',{text},randomUUID())});
   const actionToken = randomUUID();
   const streams = new Map();
   const lakes = {rehearsal:createFishing({clock:time}),live:createFishing({clock:time})};
@@ -128,7 +134,11 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
   };
   const gameViews = {rehearsal:['games','games-output'],live:['live-games','live-games-output']};
   const triviaViews = {rehearsal:'trivioza',live:'live-trivioza'};
-  const trivia = createTrivioza({file,now:time,onState:mode => notify([triviaViews[mode]]),onUnavailable:() => {
+  const trivia = createTrivioza({file,now:time,onState:mode => {
+    notify([triviaViews[mode]]);
+    if (padMode===mode) pad?.notify();
+  },onUnavailable:() => {
+    pad?.notify();
     for (const [client,view] of streams) {
       if (Object.values(triviaViews).includes(view)) client.end();
     }
@@ -143,8 +153,9 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
   const encode = value => `event: state\ndata: ${JSON.stringify(value)}\n\n`;
   const output = isLive => {
     if (!isLive) return store.output();
-    const program = store.output('live');
-    return {...program,showTitle:live.snapshot().activity?.title ?? program.showTitle,featured:live.output(),poll:live.pollOutput()};
+    const {activity,messages} = live.snapshot();
+    const program = store.output('live',messages);
+    return {...program,showTitle:activity?.title ?? program.showTitle,featured:live.output(),poll:live.pollOutput()};
   };
   const valueFor = view => {
     if (view === triviaViews.rehearsal) return trivia.get('rehearsal');
@@ -183,9 +194,12 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
     // Only play a simulated command once its entire workspace action has committed.
     const pending = [];
     const practice = [];
+    const toolMessages = [];
     const claimMessage = message => {
       if (mode !== 'rehearsal') return false;
       if (!(lakes.rehearsal.claims(message) || gameRooms.rehearsal.claims(message))) {
+        toolMessages.push(message);
+        if (chatTools.claims(mode,message)) return true;
         if (message.platform === 'twitch' && trivia.get(mode)?.phase === 'open') practice.push(message);
         return false;
       }
@@ -193,6 +207,7 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
       return true;
     };
     const next = store.command(revision,command,mode,{...options,claimMessage});
+    for (const message of toolMessages) chatTools.receive(mode,message);
     for (const message of pending) {
       if (!lakes.rehearsal.receive(message)) gameRooms.rehearsal.receive(message);
     }
@@ -221,14 +236,17 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
       if (gameRooms.live.receive(row)) return true;
       const workspace = store.snapshot('live');
       const answer = viewerQuizCommand(workspace.room.quiz,{text:row.text,viewerId:`${row.provider}:${row.authorId}`,now:workspace.clock});
-      if (answer) commitWorkspace(workspace.revision,answer,'live');
-      else if (row.provider === 'twitch') trivia.forward('live',{user:row.authorId,display:row.name,text:row.text,at:row.at});
+      if (answer) {commitWorkspace(workspace.revision,answer,'live');return true;}
+      if (chatTools.receive('live',row)) return true;
+      if (row.provider === 'twitch') trivia.forward('live',{user:row.authorId,display:row.name,text:row.text,at:row.at});
     },
     apply:command => commitWorkspace(store.snapshot('live').revision,command,'live')});
   const refreshPolicy = snapshot => live.policy(snapshot.room.filters.words, snapshot.room.automation);
   refreshPolicy(store.snapshot('live'));
   let padMode = 'rehearsal';
   const makePad = (address,mode) => createPadRemote({address,port:padPort,workspace:() => store.snapshot(mode),
+    quizState:()=>trivia.get(mode),quizControl:command=>trivia.control(mode,command),
+    alertControl:mode==='live'?operation=>yap.run({operation}):undefined,
     press:({expected,boardId,tileId,gesture}) => commitWorkspace(expected,{type:'tile.press',boardId,tileId,gesture},mode)});
   let pad = padAddress ? makePad(padAddress,padMode) : null;
   let padWorking = false;
@@ -237,6 +255,8 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
     const info=pad.pairingInfo();
     if (mode!==undefined && mode!==padMode) {
       info.code=null;
+      info.manualCode=null;
+      info.allowQuiz=info.allowAlerts=false;
       info.expiresAt=null;
     }
     return {enabled:true,mode:padMode,...info};
@@ -261,6 +281,7 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
     try {
       const {target,operation} = action;
       if (target === 'obs') await obs.execute(action);
+      else if (target === 'yap') await yap.run({operation});
       else if (target === 'guest') media.command({...action,action:operation});
       else await live.execute(target,operation,{...action,id:action.destinationId,seconds:action.duration},randomUUID());
       try {
@@ -377,6 +398,7 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
           });
           pad = next;
           padMode = mode;
+          pad.issueCode();
         } catch {
           await next.close();
           throw new WorkspaceError(409,'Lyv! could not start Launchpad on that address. Check the selected interface and port.');
@@ -387,7 +409,7 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
       } else if (value.action === 'pair') {
         if (!pad?.server.listening) throw new WorkspaceError(409,'Enable the private-network Launchpad listener first.');
         if (mode!==padMode) throw new WorkspaceError(409,`Open ${padMode==='live'?'Live':'Rehearsal'} Launchpad to pair this device.`);
-        pad.issueCode();
+        pad.issueCode({allowQuiz:value.allowQuiz,allowAlerts:value.allowAlerts});
       } else throw new WorkspaceError(422,'Choose a Launchpad connection action.');
       return padInfo(mode);
     } finally { padWorking = false; }
@@ -428,7 +450,19 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
       const mode = workspaceMode(request.method === 'GET' ? url.searchParams.get('mode') : request.headers['x-lyv-mode']);
       if (request.method==='GET') {
         const path=pathname.replace(/\/$/u,'');
-        const location=path==='/live/launchpad' ? '/launchpad-popout.html?mode=live' :
+        if (path==='/home') {
+          const home=await homeLookup();
+          if(!home)return await asset(response,'/start.html');
+          response.writeHead(302,{...secureHeaders,Location:home}).end();
+          return;
+        }
+        const selected=url.searchParams.has('mode') ? mode : 'live';
+        const location=path==='/lyv' ? '/?mode='+selected :
+          path==='/yap' ? 'http://mymio.localhost:8765/live/streamer/' :
+          path==='/launchpad' ? '/?mode='+selected+'#launchpad' :
+          path==='/trivioza/studio' ? '/live/trivioza/?mode='+selected :
+          path==='/trivioza/overlay' ? '/trivioza/?mode='+selected :
+          path==='/live/launchpad' ? '/launchpad-popout.html?mode=live' :
           path==='/live/launchpad/board' ? '/?mode=live#launchpad' :
           pathname==='/pad.html' ? (padInfo().url ?? '/?mode='+mode+'#launchpad') : null;
         if (location) {
@@ -454,6 +488,23 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
         requireAction(request);
         const options = await body(request,4096);
         return json(response,200,await (pathname.endsWith('/control') ? trivia.control(mode,options) : trivia.simulate(mode,options)));
+      }
+      if (pathname === '/api/yap') {
+        if (request.method!=='POST') throw new WorkspaceError(405,'Use the desktop Launchpad.');
+        requireAction(request);
+        if (mode!=='live' || url.searchParams.get('mode')!=='live' || request.headers['x-lyv-mode']!=='live') {
+          throw new WorkspaceError(403,'Switch to Live to use MyMio Core.');
+        }
+        return json(response,200,await yap.run(await body(request,4096)));
+      }
+      if (pathname === '/api/chat-tools') {
+        requireAction(request);
+        if (request.method==='GET') return json(response,200,chatTools.snapshot(mode));
+        if (request.method!=='POST') throw new WorkspaceError(405,'This request method is unavailable.');
+        if (request.headers['x-lyv-mode']!==url.searchParams.get('mode') || !['live','rehearsal'].includes(request.headers['x-lyv-mode'])) {
+          throw new WorkspaceError(422,'Choose a matching Chat tools mode.');
+        }
+        return json(response,200,chatTools.execute(mode,await body(request,16384)));
       }
       if (pathname === '/api/game-panel') {
         if(request.method==='GET') return json(response,200,panels[mode].info());
@@ -621,6 +672,7 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
     get pad() { return pad; },
     async close() {
       clearInterval(fishingClock);
+      chatTools.close();
       clearInterval(heartbeat);
       await trivia.close();
       obs.close();
@@ -660,8 +712,36 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       [port,padPort,webhookUrl ? webhookPort : 0].includes(mediaPort)) {
     throw new Error('Choose a dedicated port for Guest Room.');
   }
-  const app = createLyvServer({file: process.env.LYV_DATA ? resolve(process.env.LYV_DATA) : undefined, webhookUrl, padAddress, padPort, mediaPort});
-  app.server.listen(port, '127.0.0.1', () => console.log(`Lyv! by Mymio is ready at http://127.0.0.1:${port}`));
+  const file=process.env.LYV_DATA ? resolve(process.env.LYV_DATA) : join(root,'.local','workspace.json');
+  const app = createLyvServer({file, webhookUrl, padAddress, padPort, mediaPort});
+  app.server.once('error',error=>{
+    if(error.code!=='EADDRINUSE')throw error;
+    console.error(`Port ${port} is busy. Check http://127.0.0.1:${port} for an existing Lyv window or choose another LYV_PORT.`);
+    process.exitCode=1;
+    void app.close().catch(()=>{ /* The main listener never opened. */ });
+  });
+  app.server.listen(port, '127.0.0.1', () => {
+    // A local tray can request a graceful exit without a remote stop API,
+    // process enumeration or terminating any other Node application.
+    if(process.argv.includes('--desktop')){
+      const marker=file+'.'+port+'.desktop';
+      const pending=marker+'.'+randomUUID()+'.tmp';
+      mkdirSync(dirname(file),{recursive:true});
+      writeFileSync(pending,String(process.pid),{flag:'wx',mode:0o600});
+      renameSync(pending,marker);
+      const timer=setInterval(()=>{
+        if(!existsSync(marker)){
+          clearInterval(timer);
+          void app.close();
+        }
+      },750).unref();
+      app.server.once('close',()=>{
+        clearInterval(timer);
+        rmSync(marker,{force:true});
+      });
+    }
+    console.log(`Lyv! by Mymio is ready at http://127.0.0.1:${port}`);
+  });
   app.webhookReceiver?.listen(webhookPort, '127.0.0.1', () => console.log(`Kick webhook receiver ready on port ${webhookPort}.`));
   app.pad?.server.listen(padPort, padAddress, () => console.log(`Paired Launchpad ready at ${app.pad.pairingInfo().url}`));
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => void app.close());

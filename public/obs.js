@@ -11,12 +11,43 @@ export function mountObs(container,{json,session}) {
       <p role="status" data-obs-feedback hidden></p>
     </section>
     <section class="panel stack" data-obs-controls hidden>
-      <div class="panel-heading"><div><h2>Program scene</h2><p data-obs-scene></p></div><button type="button" class="small quiet" data-obs-operation="refresh">Refresh scenes</button></div>
+      <div class="panel-heading"><div><h2>Program scene</h2><p data-obs-scene></p></div><button type="button" class="small quiet" data-obs-operation="refresh">Refresh scenes and sources</button></div>
       <form data-obs-scene-form class="actions"><label>Scene <select name="scene" aria-label="Scene" required></select></label><button type="submit">Switch scene</button></form>
+      <div class="actions">
+        <button type="button" data-obs-operation="studio.preview">Preview selected scene</button>
+        <button type="button" data-obs-operation="studio.take">Take preview live</button>
+        <span class="muted" data-obs-preview></span>
+      </div>
+    </section>
+    <section class="panel stack" data-obs-controls hidden>
+      <h2>Sources and sound</h2>
+      <div class="actions">
+        <label>Program source <select name="item"></select></label>
+        <button type="button" data-obs-operation="source.show">Show source</button>
+        <button type="button" data-obs-operation="source.hide">Hide source</button>
+        <span data-obs-visible class="muted"></span>
+      </div>
+      <div class="actions">
+        <label>Audio input <select name="audio"></select></label>
+        <button type="button" data-obs-operation="audio.mute">Mute</button>
+        <button type="button" data-obs-operation="audio.unmute">Unmute</button>
+        <span data-obs-muted class="muted"></span>
+      </div>
+      <div class="actions">
+        <label>Media input <select name="media"></select></label>
+        <button type="button" data-obs-operation="media.play">Play</button>
+        <button type="button" data-obs-operation="media.pause">Pause</button>
+        <button type="button" data-obs-operation="media.restart">Restart</button>
+        <button type="button" data-obs-operation="media.stop">Stop</button>
+      </div>
+      <p class="muted">Choose the matching input type in OBS. Refresh after adding, renaming or removing a source.</p>
+    </section>
+    <section class="panel stack" data-obs-controls hidden>
       <div class="panel-heading"><div><h2>Recording</h2><p data-obs-recording></p></div><div class="actions">
         <button type="button" class="quiet" data-obs-pause data-obs-operation="record.pause" hidden>Pause recording</button>
         <button type="button" data-obs-operation="record.start">Start recording</button></div></div>
-      <p class="muted">Add scene switching, start recording, and stop recording to a Live Launchpad button.</p>
+      <div class="actions"><button type="button" data-obs-operation="replay.save">Save replay</button><span class="muted" data-obs-replay></span></div>
+      <p class="muted">Assign these actions to Live Launchpad buttons on this computer. Paired devices cannot operate OBS.</p>
     </section>
   </div>`;
   const root = container.firstElementChild;
@@ -25,6 +56,9 @@ export function mountObs(container,{json,session}) {
   const port = find('[name=port]');
   const password = find('[name=password]');
   const selector = find('[name=scene]');
+  const item = find('[name=item]');
+  const audio = find('[name=audio]');
+  const media = find('[name=media]');
   const record = find('[data-obs-operation="record.start"]');
   const pause = find('[data-obs-pause]');
   const stop = new AbortController();
@@ -33,6 +67,39 @@ export function mountObs(container,{json,session}) {
   let revision = 0;
   let chosenScene = '';
 
+  function options(field, names, placeholder) {
+    const key = JSON.stringify(names);
+    if (field.dataset.key===key) return;
+    const old = field.value;
+    field.dataset.key=key;
+    field.replaceChildren(new Option(placeholder,''),...names.map(name=>new Option(name,name)));
+    if (names.includes(old)) field.value=old;
+  }
+
+  function renderProduction(next) {
+    const button = order => find(`[data-obs-operation="${order}"]`);
+    button('studio.preview').disabled = pending || !next.preview || !selector.value || selector.value===next.preview;
+    button('studio.take').disabled = pending || !next.preview || next.scene===next.preview;
+    find('[data-obs-preview]').textContent = next.preview ? 'In preview · '+next.preview : 'Enable Studio Mode in OBS to preview a scene.';
+    const inputs=next.inputs ?? [];
+    const items=next.items ?? [];
+    options(item,[...new Set(items.map(row=>row.name))],'Choose a source');
+    options(audio,inputs.map(row=>row.name),'Choose an input');
+    options(media,inputs.filter(row=>/ffmpeg_source|vlc_source/.test(row.kind)).map(row=>row.name),'Choose media');
+    const matches=items.filter(row=>row.name===item.value);
+    const visible=matches.length===1?matches[0].visible:undefined;
+    find('[data-obs-visible]').textContent=matches.length>1 ? 'This source has multiple placements.' :
+      visible===undefined?'':visible?'Visible':'Hidden';
+    button('source.show').disabled=pending || visible!==false;
+    button('source.hide').disabled=pending || visible!==true;
+    const muted=inputs.find(row=>row.name===audio.value)?.muted;
+    find('[data-obs-muted]').textContent=muted===undefined?'':muted?'Muted':'Unmuted';
+    for (const operation of ['audio.mute','audio.unmute']) button(operation).disabled=pending || !audio.value;
+    for (const operation of ['media.play','media.pause','media.restart','media.stop']) button(operation).disabled=pending || !media.value;
+    button('replay.save').disabled=pending || !next.replayActive;
+    find('[data-obs-replay]').textContent=next.replayActive?'Replay buffer running':'Start Replay Buffer in OBS to save a clip.';
+  }
+
   function render(next) {
     if (stop.signal.aborted) return;
     const previous = snapshot;
@@ -40,7 +107,7 @@ export function mountObs(container,{json,session}) {
     find('[data-obs-status]').textContent = next.connected ? 'Connected' : 'Disconnected';
     find('[data-obs-status]').classList.toggle('good',next.connected);
     find('[data-obs-operation="disconnect"]').hidden = !next.connected;
-    find('[data-obs-controls]').hidden = !next.connected;
+    root.querySelectorAll('[data-obs-controls]').forEach(section=>{section.hidden=!next.connected;});
     if (next.port !== previous?.port && document.activeElement !== port) port.value = next.port;
     if (!next.scenes.includes(chosenScene) || chosenScene === next.scene) chosenScene = '';
     if (next.scenes.join('\0') !== previous?.scenes.join('\0')) {
@@ -55,6 +122,8 @@ export function mountObs(container,{json,session}) {
     pause.hidden = !next.recording;
     pause.textContent = next.recordingPaused ? 'Resume recording' : 'Pause recording';
     pause.dataset.obsOperation = next.recordingPaused ? 'record.resume' : 'record.pause';
+    if (previous?.scene!==next.scene) item.value='';
+    renderProduction(next);
   }
 
   function message(text,error = false) {
@@ -101,8 +170,16 @@ export function mountObs(container,{json,session}) {
   });
   root.addEventListener('click',event => {
     const operation = event.target.closest('[data-obs-operation]')?.dataset.obsOperation;
-    if (operation) void run(operation);
+    if (!operation) return;
+    let fields={};
+    if (operation==='studio.preview') fields={scene:selector.value};
+    if (operation==='studio.take') fields={scene:snapshot.preview};
+    if (operation.startsWith('source.')) fields={scene:snapshot.scene,source:item.value};
+    if (operation.startsWith('audio.')) fields={source:audio.value};
+    if (operation.startsWith('media.')) fields={source:media.value};
+    void run(operation,fields);
   });
+  for (const field of [audio,media,item]) field.addEventListener('change',()=>{ if(snapshot)renderProduction(snapshot); });
   selector.addEventListener('change',() => {
     chosenScene = selector.value;
     if (snapshot) render(snapshot);
