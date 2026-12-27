@@ -20,7 +20,7 @@ try {
     $tree = Join-Path $stage.FullName 'Lyv'
     $bundle = Join-Path $stage.FullName 'bundle.zip'
     $files = @('LICENSE','README.md','docs/mymio-split.md','Open Lyv!.cmd','Open Lyv!.ps1',
-        'Open MyMio Core.cmd','package.json','server.mjs','src','public','mymio-core','vendor',
+        'Open MyMio Core.cmd','Open Mymio.cmd','launcher','package.json','server.mjs','src','public','mymio-core','vendor',
         'tools/setup-runtime.ps1','tools/check-setup.mjs','tools/start-desktop.mjs','tools/streamdeck')
     & git -C $repository archive --format=zip "--output=$source" $Ref -- @files
     if ($LASTEXITCODE) { throw 'Cannot export the requested Git tree.' }

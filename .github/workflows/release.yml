@@ -1,0 +1,86 @@
+name: Verify and publish Lyv!
+
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Match tag to package
+        shell: powershell
+        run: |
+          $package = Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json
+          if ($package.name -cne 'lyv-by-mymio' -or $package.version -cnotmatch '^\d+\.\d+\.\d+$' -or
+              $env:GITHUB_REF_NAME -cne ('v' + $package.version)) { throw 'The release tag must match package.json.' }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: npm test
+      - name: Build and test the portable ZIP
+        shell: powershell
+        run: |
+          ./tools/build-windows.ps1 -Architecture x64
+          $zip = Get-Item -LiteralPath release/Lyv-Windows-x64.zip
+          $hash = (Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ((Get-Content -LiteralPath "$($zip.FullName).sha256") -cne "$hash  Lyv-Windows-x64.zip") { throw 'Incorrect ZIP checksum.' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $dest = Join-Path $env:RUNNER_TEMP 'Portable Lyv'
+          [IO.Compression.ZipFile]::ExtractToDirectory($zip.FullName, $dest)
+          Set-Location -LiteralPath (Join-Path $dest 'Lyv')
+          foreach ($entry in 'Open Lyv!.cmd','Open Lyv!.ps1','Open Mymio.cmd','launcher/core.ps1','launcher/packages.ps1','launcher/home.xaml','launcher/product.xaml','launcher/LICENSE') {
+              if (!(Test-Path -LiteralPath $entry -PathType Leaf)) { throw "Missing $entry" }
+          }
+          $env:LYV_PYTHON = (Resolve-Path -LiteralPath .runtime/python/python.exe).Path
+          & ./.runtime/node.exe tools/check-setup.mjs --require-quiz
+          if ($LASTEXITCODE) { throw 'The bundled runtime failed its setup check.' }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: portable
+          path: |
+            release/Lyv-Windows-x64.zip
+            release/Lyv-Windows-x64.zip.sha256
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: portable
+      - name: Publish the verified Windows build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          zip=Lyv-Windows-x64.zip
+          sha256sum --check "$zip.sha256"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release download "$GITHUB_REF_NAME" --pattern "$zip" --pattern "$zip.sha256" --dir published
+            (cd published && sha256sum --check "$zip.sha256")
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Lyv! by Mymio $GITHUB_REF_NAME" \
+            --notes 'Download Lyv-Windows-x64.zip and extract it to a writable folder. Open Lyv!.cmd for the dashboard or Open Mymio.cmd to manage both apps.' \
+            "$zip" "$zip.sha256"

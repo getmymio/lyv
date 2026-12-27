@@ -1,5 +1,5 @@
 param([switch]$NoBrowser, [switch]$Trivioza, [switch]$Launchpad, [switch]$FromCore,
-      [switch]$Interactive, [switch]$NoTray)
+      [switch]$Interactive, [switch]$NoTray, [switch]$Tools)
 
 $ErrorActionPreference = 'Stop'
 $address = 'http://127.0.0.1:8780'
@@ -15,6 +15,33 @@ $browserAddress = $address
 $runtime = Join-Path $PSScriptRoot '.runtime'
 $installer = Join-Path $PSScriptRoot 'tools\setup-runtime.ps1'
 $nodePath = Join-Path $runtime 'node.exe'
+$shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+
+function Start-SharedCore {
+    $core = Join-Path $PSScriptRoot 'launcher\core.ps1'
+    if (![IO.File]::Exists($core)) { return $false }
+    # Register this folder even if the other product already owns the tray.
+    $arguments = @('-NoProfile', '-STA', '-ExecutionPolicy', 'RemoteSigned', '-File',
+                   ('"{0}"' -f $core), '-Register', 'lyv', '-Background')
+    $child = $null
+    $ready = $null
+    try {
+        $child = Start-Process -FilePath $shell -ArgumentList $arguments -WorkingDirectory $working -WindowStyle Hidden -PassThru
+        for ($attempt = 0; $attempt -lt 80; $attempt++) {
+            if ([Threading.EventWaitHandle]::TryOpenExisting('Local\Mymio.Core.Ready.v1', [ref]$ready)) {
+                try { if ($ready.WaitOne(0)) { return $true } }
+                finally { $ready.Dispose() }
+            }
+            if ($child.HasExited) { break }
+            Start-Sleep -Milliseconds 100
+        }
+    } catch {
+        Write-Warning "Mymio Core could not start. $($_.Exception.Message)"
+    } finally {
+        if ($child) { $child.Dispose() }
+    }
+    return $false
+}
 
 function Find-LyvNode {
     $candidates = @($nodePath) + @(Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
@@ -89,13 +116,14 @@ try {
         if (-not $ready) { throw "Lyv could not start at $address. Check whether the port is in use and read $data\server-error.log." }
     }
     if ($node) { $env:LYV_NODE = $node }
-    if (!$FromCore -and !$NoTray) {
+    if (!$FromCore -and !$NoTray -and !(Start-SharedCore)) {
         $tray = Join-Path $PSScriptRoot 'mymio-core\tray.ps1'
-        Start-Process -FilePath 'powershell.exe' -ArgumentList '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $tray) -WorkingDirectory $working -WindowStyle Hidden
+        Start-Process -FilePath $shell -ArgumentList '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $tray) -WorkingDirectory $working -WindowStyle Hidden
     }
     Write-Output "Lyv! by Mymio is ready at $browserAddress"
     if (-not $NoBrowser) {
-        $page = if ($Trivioza) { $browserAddress + '/live/trivioza/?mode=rehearsal' }
+        $page = if ($Tools) { $browserAddress + '/start.html' }
+                elseif ($Trivioza) { $browserAddress + '/live/trivioza/?mode=rehearsal' }
                 elseif ($Launchpad) { $browserAddress + '/?mode=rehearsal#launchpad' }
                 else { $browserAddress }
         Start-Process $page

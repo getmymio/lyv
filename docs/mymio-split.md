@@ -4,11 +4,17 @@ The comparison uses the last pre-split Mymio snapshot `a560b10`, the Yap transit
 
 ## Where to start
 
-For Lyv alone, use [the standalone instructions](../README.md). The portable Windows download includes the quiz worker. It runs in any writable folder without the Yap project, the shared Home service or a hosts entry.
+For Lyv! alone, use [the standalone instructions](../README.md). The portable Windows ZIP includes Launchpad, Guest Room, games and Trivioza. Open [Included tools](http://127.0.0.1:8780/start.html) while Lyv! is running to try them in Rehearsal. They work without Yap!, a shared Home service or a hosts entry.
 
 ### Combined installation
 
-On Windows open either desktop launcher. Select **Open MyMio Home** from the **MyMio Core** tray. If the installed versions predate the shared tray, finish any live show, quit the old tray apps and restart Lyv! and Yap! after updating both checkouts. Closing a browser tab leaves the background server running.
+On Windows, open **Open Mymio.cmd** in either product folder. Select **Install Yap!** or **Install Lyv!** and review the version and download size before confirming. For a product you already extracted, choose **Locate** and select its folder. The two folders can be anywhere on the PC. If Windows blocks a script from a trusted official ZIP, open the ZIP's **Properties**, select **Unblock** if available, then extract the ZIP again.
+
+**Open Lyv!.cmd** still opens the dashboard. Both products register with the same **Mymio Core** tray. To add a second product, double-click that tray icon or open **Open Mymio.cmd** again. If you have older versions, finish your show and quit their trays before opening the new versions. You can override saved folders with the absolute paths `MYMIO_YAP_ROOT` and `MYMIO_LYV_ROOT`.
+
+Closing a browser tab leaves Lyv! running. **Stop Lyv!** disconnects its controllers, stops its displays and closes the quiz worker it started. **Quit Mymio Core** stops both desktop apps. Finish any show and save your work first.
+
+### Optional browser shortcuts
 
 | Address | On the Core PC | On another device |
 | --- | --- | --- |
@@ -20,13 +26,13 @@ On Windows open either desktop launcher. Select **Open MyMio Home** from the **M
 | `http://mymio.localhost:8780/trivioza/studio/` | Private quiz controls | Pair with guided quiz access |
 | `http://mymio.localhost:8780/trivioza/?mode=live` | OBS output only | Keep OBS sources on the streaming PC |
 
-The desktop chooser shortcuts select Live by default and accept `?mode=rehearsal`. The Windows Lyv! launcher starts in Rehearsal. The chooser only launches a stopped Lyv! after a button press. It drops unrelated query parameters.
+The optional browser chooser shortcuts select Live by default and accept `?mode=rehearsal`. The Windows Lyv! launcher starts in Rehearsal. The desktop tray works even when the browser chooser is unavailable.
 
 ## Service ownership
 
-- **MyMio Core** uses the existing Yap installation's Python environment and tray in `bootstrap/tray.py`. Its loopback lock prevents duplicate supervisors. `bootstrap/desktop_core.py` attaches to the existing Lyv! workspace worker or starts a separate Python child. Quitting Core stops its own workers. Save or finish active jobs and quizzes first. A Lyv! process started separately remains independent.
+- **Mymio Core** runs once per Windows session. It keeps product locations under `%LOCALAPPDATA%\Mymio\Core` and opens each app on request. Lyv! can run without starting Yap! or its voice models.
 - **Heart** hosts installed AI runtimes, voices, video tools, model memory and job scheduling behind Yap. In **Live → Launchpad**, select **Connect Yap!** to pause or mute spoken alerts or draft a short private cue. The draft uses the installed local chat model. No model is downloaded by this action. A busy or missing model leaves other controls available. A draft is never posted, spoken or included in a workspace export.
-- **Trivioza** runs its clock and SQLite writes in `mymio-core/agent.py` separately from inference. Only local clients with a matching instance descriptor and token can submit worker commands. A stopped worker can be started again from the Core tray.
+- **Trivioza** runs its clock and SQLite writes in `mymio-core/agent.py`. Lyv! starts this worker on the first quiz request or reuses an existing one for the same workspace. Closing Lyv! leaves an independently started worker running. Only local clients with a matching instance descriptor and token can submit worker commands.
 - **Lyv!** owns the Node server, external channel connections, moderation, production state, broadcast outputs and remote devices. Its operator listener stays on loopback. The optional LAN listener serves a limited board. Pairing grants no general access to local APIs, model prompts or private scripts.
 
 ## Feature comparison
@@ -62,4 +68,4 @@ Enable access on one selected private IPv4 address in Launchpad. The listener de
 
 Pair with an eight-digit code or a QR link. Both become invalid when either succeeds. Six attempts per peer per minute are allowed and twelve failed attempts revoke the invitation. A code lasts five minutes, a paired session one hour. Generate a new code for each device. For optional permissions, select the controls before generating a new code. Trivioza can advance a guided show through open, lock, reveal, scores and next. Starting and stopping a show and choosing clues stay on the host. Yap! alert controls require Live and a desktop connection.
 
-On the Core PC, **Set up mymio.local on this PC** optionally adds one marked Windows hosts entry for loopback. The same menu removes it. Never install that mapping on a remote controller. No firewall or router changes are automatic. `MYMIO_HOME_PORT` changes the desktop chooser port, with `0` disabling the chooser. Direct app URLs remain independent.
+On the Core PC, open Yap! and choose **Yap! settings** in the tray, then **Set up mymio.local** to add one marked Windows hosts entry for loopback. The same menu removes it. Never install that mapping on a remote controller. No firewall or router changes are automatic. `MYMIO_HOME_PORT` changes the desktop chooser port, with `0` disabling the chooser. Direct app URLs remain independent.

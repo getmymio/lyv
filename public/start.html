@@ -3,38 +3,56 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Getting started with Lyv!</title>
+  <title>Included tools · Lyv!</title>
   <link rel="icon" href="/lyv.svg">
   <link rel="stylesheet" href="/studio.css">
   <style>
     * {box-sizing:border-box}
     body {margin:0;background:var(--background);color:var(--text)}
-    main {margin:auto;max-width:46rem;padding:clamp(20px,5vw,56px) 20px}
+    main {margin:auto;max-width:46rem;padding:clamp(20px,4vw,44px) 20px}
     header {display:flex;align-items:center;justify-content:space-between}
     header b {font-size:1.7rem;letter-spacing:-.05em}
-    h1 {font-size:clamp(2rem,6vw,3.2rem);line-height:1.1;letter-spacing:-.04em;margin:1em 0 .3em}
+    h1 {font:650 clamp(2rem,5vw,2.5rem)/1.15 var(--font-title);letter-spacing:-.04em;margin:.8em 0 .25em}
     p {color:var(--muted);line-height:1.6;margin:.35em 0 1em}
     ol {padding-left:1.6em}
     li {padding:.65em 0 .4em .3em;border-bottom:1px solid var(--rule)}
     li::marker, a {color:var(--accent)}
     a {text-underline-offset:.25em}
+    a:hover {color:var(--accent-hover)}
+    :is(a,summary):focus-visible {outline:3px solid var(--accent);outline-offset:3px}
+    header a {padding-block:10px}
+    nav {border-block:1px solid var(--line);margin:1.5rem 0}
+    nav a {display:grid;grid-template-columns:9rem 1fr;align-items:baseline;gap:.25rem;padding:14px 8px;text-decoration:none}
+    nav a+a {border-top:1px solid var(--rule)}
+    nav a:is(:hover,:focus-visible) {background:var(--surface)}
+    nav a:hover b {text-decoration:underline}
+    nav span {color:var(--muted)}
+    @media(max-width:32rem) {nav a {grid-template-columns:1fr}}
     summary {cursor:pointer;font-weight:600;padding-block:12px}
   </style>
 </head>
 <body>
 <main>
   <header><b>Lyv!</b><a href="/?mode=rehearsal#dashboard">Open dashboard</a></header>
-  <h1>Your first rehearsal</h1>
-  <p>Lyv runs on this computer. In Rehearsal you can try a show without Yap, OBS or a streaming account.</p>
-  <ol>
-    <li><a href="/?mode=rehearsal#cues">Start your cues</a><p>Choose Start cues, read the opening line and select Next cue when you're ready.</p></li>
-    <li><a href="/?mode=rehearsal#audience">Try a chat message</a><p>Enter a made-up viewer name and a message under Simulate chat. Send it and choose Feature.</p></li>
-    <li><a href="/display?monitor=1" target="_blank" rel="noopener">Check the rehearsal display</a><p>See the featured message in a separate tab. Try a <a href="/?mode=rehearsal#games">chat game</a> with simulated players next.</p></li>
-  </ol>
+  <h1>Included tools</h1>
+  <p>These open in Rehearsal. You can practice without a streaming account.</p>
+  <nav aria-label="Included with Lyv!">
+    <a href="/?mode=rehearsal#launchpad"><b>Launchpad</b><span>Control your show from a phone or second computer.</span></a>
+    <a href="/live/trivioza/?mode=rehearsal"><b>Trivioza</b><span>Host a quiz with the built-in question bank.</span></a>
+    <a href="/?mode=rehearsal#guests"><b>Guest Room</b><span>Invite guests and set up their cameras.</span></a>
+    <a href="/?mode=rehearsal#games"><b>Games</b><span>Try a chat game with simulated players.</span></a>
+  </nav>
+  <p>For optional voice tools, open <strong>Open Mymio.cmd</strong> in your Lyv! folder and choose <strong>Install Yap!</strong> or <strong>Locate</strong>. You can also <a href="https://github.com/getmymio/mymio-app/releases">download Yap! from GitHub</a>.</p>
+  <details><summary>Your first rehearsal</summary>
+    <ol>
+      <li><a href="/?mode=rehearsal#cues">Start your cues</a><p>Choose Start cues, read the opening line and select Next cue when you're ready.</p></li>
+      <li><a href="/?mode=rehearsal#audience">Try a chat message</a><p>Enter a made-up viewer name and message under Simulate chat. Send it and choose Feature.</p></li>
+      <li><a href="/display?monitor=1" target="_blank" rel="noopener">Check the rehearsal display</a><p>See the featured message in a separate tab.</p></li>
+    </ol>
+  </details>
   <details><summary>What else do I need?</summary>
-    <p>Use <a href="/?mode=rehearsal#launchpad">Launchpad</a> for a phone or second PC. Pair using the address and code shown on the host. Keep the code private.</p>
-    <p><a href="/?mode=rehearsal#quiz">Quick quizzes</a> work immediately. The separate Trivioza game shows use the included MyMio Core worker with Python 3.11 or newer. The portable Windows package includes Python.</p>
-    <p>Yap adds optional voice and AI tools. If the shared MyMio Home service is running, the by Mymio link opens it.</p>
+    <p>For Launchpad, pair using the address and code shown on the host. Keep the code private.</p>
+    <p>Trivioza needs Python 3.11 or newer. The Windows ZIP includes it. <a href="/?mode=rehearsal#quiz">Quick quizzes</a> work without Python.</p>
   </details>
   <details><summary>When should I switch to Live?</summary><p>Switch only when you're ready to connect real accounts and control your stream. Check the workspace name before sending a message or displaying graphics.</p></details>
 </main>
