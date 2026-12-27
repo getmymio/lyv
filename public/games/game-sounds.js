@@ -1,6 +1,7 @@
 // Deterministic mono foley shared by the live mixer and offline captures.
 // Pitch, glide, noise, decay, strikes, two resonant partials, noise filter cutoff.
 const voices={
+  millwater:[286,-.12,.18,.24,2,2.53,4.12,.34], // timber and iron
   boss:    [376,-.47,.11,.23,1,1.98,3.15,.29], // stretched sling
   wagons:  [327,-.075,.19,.19,2, 2.04,4.73,.39], // two wooden wheels over a dock plank
   aisle:   [302,-.22,.38,.22,2, 2.47,4.68,.63], // wooden pallet hitting the bay
@@ -17,7 +18,7 @@ const voices={
 };
 export const hasGameAudio=id=>Object.hasOwn(voices,id);
 // The courts share The Coal Line with Forest Village. Keep one copy on disk.
-const sharedTracks={boss:'climber.ogg',wagons:'farm-3.ogg',aisle:'farm-2.ogg',cork:'village.ogg',seal:'village-2.ogg'};
+const sharedTracks={millwater:'farm.ogg',boss:'climber.ogg',wagons:'farm-3.ogg',aisle:'farm-2.ogg',cork:'village.ogg',seal:'village-2.ogg'};
 export const songFile=(id,song=1)=>sharedTracks[id]??id+(song===1?'':'-'+song)+'.ogg';
 
 const patterns={
@@ -64,11 +65,29 @@ function ferryBell(random,rate){
   return pcm;
 }
 
+// Close metal contact when a street connects. The departing car answers twice.
+// Detune the coupled brass partials per strike and let the shell ring out.
+function tramBell(random,rate,departure){
+  const pcm=new Float32Array(Math.round(rate*(departure?1.18:.55)));
+  for(const delay of departure?[0,.27]:[0]){
+    const start=Math.round(delay*rate),hz=(departure?718:881)*(1+.018*(random()-.5));
+    for(let i=start;i<pcm.length;i++){
+      const t=(i-start)/rate,a=t*hz*2*Math.PI;
+      const strike=(random()-.5)*.14*Math.exp(-240*t);
+      const shell=.14*Math.sin(a)*Math.exp(-5*t)+.075*Math.sin(2.53*a)*Math.exp(-9*t)
+        +.048*Math.sin(1.007*a)*Math.exp(-6.2*t)+.03*Math.sin(4.12*a)*Math.exp(-18*t);
+      pcm[i]+=(strike+shell)*Math.min(1,t*800,(pcm.length-1-i)/(rate*.04));
+    }
+  }
+  return pcm;
+}
+
 export function gameSound(id,cue,variant=0,sampleRate=48000){
   if(!hasGameAudio(id)||(cue!=='move'&&!Object.hasOwn(patterns,cue)))return new Float32Array();
   const [pitch,glide,noise,decay,strikes,second,third,cut]=voices[id];
   let seed=pitch+Math.imul(variant,789221);
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
+  if(id==='millwater'&&(cue==='win'||cue==='reward'))return tramBell(random,sampleRate,cue==='win');
   if(id==='wagons'&&cue==='reward')return ferryBell(random,sampleRate);
   if(id==='aisle'&&['start','reward','danger'].includes(cue))return shopCue(cue,random,sampleRate);
   const foley=cue==='move', dark=cue==='danger'||cue==='loss';
@@ -121,6 +140,14 @@ export function gameCue(previous,current){
   if(current.players>previous.players)return 'join';
   const a=previous.scene??{}, b=current.scene??{};
   switch(current.id){
+    case 'millwater': {
+      const before=a.millwater, now=b.millwater;
+      if(before&&now){
+        if(now.lit<before.lit||now.peak&&!before.peak)return 'danger';
+        if(now.spans>before.spans||now.lit>before.lit)return 'reward';
+      }
+      break;
+    }
     case 'boss': {
       const before=a.boss,now=b.boss;
       if(now?.final&&!before?.final)return 'danger';

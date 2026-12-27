@@ -10,6 +10,7 @@ const check=(name,title,checked=false)=>`<label class="gm-check"><input type="ch
 
 // Keep catalogue searches useful when a concept shipped under its own title.
 const searchTerms={
+  millwater:'cooperative city builder economy industry housing transport railway tram planning infrastructure power mill',
   boss:'streamer versus chat boss fight circus cannon slingshot fighter hook bell acrobat stunt',
   wagons:'co-op cooperative cosy cozy caravan camp ferry rescue bell lantern hunt gift woodland stories animals journey fish forage planting habitats cottage pond garden nest',
   aisle:'co-op cooperative supermarket grocery groceries retail shop simulator cashier scanner checkout delivery dock till trolley stock milk pennybridge',
@@ -21,6 +22,7 @@ const searchTerms={
   village:'Life is Feudal Frostpunk',climber:'jump king survival mountain avalanche',rift:'moba minion'
 };
 const botFeatures={
+  millwater:'Announces the tram, census and inspections. !me locates a roof and !help lists orders.',
   boss:'Announce bells and the last 30 seconds. !me finds a fighter and !help lists the controls.',
   wagons:'Includes !me to find your wagon, !help for the current ticket and route updates.',
   aisle:'Includes !help for available jobs, !me to find your apron and urgent shop notices.',
@@ -72,6 +74,9 @@ function library(v) {
 function settings(v,live,id){
   return `<div class="panel gm-stack gm-round">
     <h2>Round setup</h2>
+    ${id==='millwater'?`<label>Town rules<select name="stakes" aria-describedby="gm-stakes-note">
+      <option value="crew">Cooperative</option><option value="charter">Charter · optional loans</option>
+    </select></label><small id="gm-stakes-note" role="status"></small>`:''}
     ${id==='aisle'||id==='wagons'?`<label>${id==='wagons'?'Trail rules':'Stakes'}<select name="stakes" aria-describedby="gm-stakes-note">
       <option value="crew">${id==='wagons'?'Cooperative':'Crew'}</option>
       <option value="high">${id==='wagons'?'Lantern Hunt':'High Stakes'}</option>
@@ -100,6 +105,7 @@ function settings(v,live,id){
       <option value="normal">${v.seconds} seconds</option><option value="relaxed">${v.seconds+15} seconds</option>
       <option value="manual">Host closes each turn</option></select></label>
       <small>${v.individual?'Every player locks in one move. The first move starts the clock. Change it before time runs out.':'The first vote starts the clock. Each viewer can change their vote until it closes.'}</small>`:
+      id==='millwater'?'<small>1–99 owners. First !join or !build starts six minutes. Allow 0.8 seconds between orders.</small>':
       id==='boss'?'<small>1–99 acrobats plus the streamer. The first fighter starts the three-minute clock. Orders repeat four times. Allow 0.8 seconds between moves.</small>':
       id==='wagons'?'<small>1–99 wagons. The first !join or valid gift starts the clock. Allow 0.8 seconds between orders from the same chatter.</small>':
       id==='aisle'?'<small>The first worker starts the clock. Up to 99 can join. Allow 0.8 seconds between orders from the same player.</small>':
@@ -162,6 +168,12 @@ function supperReport(trip){
 
 function chatCommands(v,seat){
   if(v.scene?.results)return v.scene.results.left?v.scene.results.rows.filter(p=>!p.bot).slice(0,4).map(p=>'!honor #'+p.n):[];
+  if(v.scene?.millwater){
+    if(seat)return seat.commands;
+    const m=v.scene.millwater;
+    return m.t>=300000||m.seats.length>=99?m.seats.some(p=>p.parked)?['!join']:[]:
+      ['!join','!build mill','!build depot','!build works','!build kiln'];
+  }
   if(v.id==='boss')return seat?seat.commands:v.scene.boss.final||v.players>=99?[]:['!join','!cannon high hook','!sling low','!spawn spring'];
   if(v.scene?.wagons){
     if(seat)return seat.commands;
@@ -197,7 +209,7 @@ function chatCommands(v,seat){
 }
 
 function rehearsal(scene) {
-  const numbered=scene.tower||scene.shop||scene.storm||scene.seal||scene.cork||scene.aisle||scene.wagons||scene.boss?.seats;
+  const numbered=scene.tower||scene.shop||scene.storm||scene.seal||scene.cork||scene.aisle||scene.wagons||scene.millwater||scene.boss?.seats;
   return `<div class="panel gm-stack gm-practice">
     ${scene.boss?.seats?`<label class="gm-row">Boss menu<select name="giant">
       <optgroup label="Guard">${['!catch high','!catch mid','!catch low','!bat high','!bat mid','!bat low','!stomp'].map(c=>`<option>${c}</option>`).join('')}</optgroup>
@@ -351,6 +363,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       find('.gm-bar h2').textContent=id?catalogue[id][0]:'Game library';
       find('.gm-bar p').textContent=id?catalogue[id][2]:'Select a game to preview and set up a '+(live?'live round.':'rehearsal.');
       find('.gm-bar a').href=id==='tower'?'/games-help.html#dead-air-tower':
+        id==='millwater'?'/games-help.html#millwater':
         id==='boss'?'/games-help.html#boss-catch':
         id==='wagons'?'/games-help.html#where-the-wagons-were':
         id==='aisle'?'/games-help.html#aisle-99':
@@ -411,7 +424,13 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       if(!editingMix&&!savingMix)refreshLevels(data.mix);
       audio.update(data,'desk');
     }
-    if(idle&&(id==='aisle'||id==='wagons')){
+    if(idle&&id==='millwater'){
+      const stakes=find('[name=stakes]').value;
+      find('#gm-stakes-note').textContent=stakes==='charter'?
+        'Owners can borrow against a loft. Two missed payments can cost them their block.':
+        'Keep the town lit and finish the tram together. Everyone keeps their block.';
+      board.update({...data,scene:{...data.scene,millwater:{...data.scene.millwater,stakes}}});
+    }else if(idle&&(id==='aisle'||id==='wagons')){
       const stakes=find('[name=stakes]').value;
       const pace=find('[name=pace]').value;
       const note=find('#gm-stakes-note');
@@ -444,7 +463,9 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       board.update({...data,scene:{...data.scene,seal:{...data.scene.seal,campaign,city}}});
     }else board.update(data);
     players.update(data);
-    find('.gm-instructions p').textContent=id==='boss'?
+    find('.gm-instructions p').textContent=id==='millwater'?
+      'Try !build mill for bread, !build works for power or !build depot for access. Use !me to find your plot. Add a loft with !floor 2 and help lay track with !works tram from 2:00. Hold enough lit floors at 5:45 and 6:00.':
+      id==='boss'?
       'Type !join, then !me to find your fighter. Try !cannon high hook against a cannon return, !spawn fuse against a drop or !sling low over a stomp. Renew four shots with !again. '+(live?'As the broadcaster, choose !catch high, !bat mid or !stomp. Use !return cannon, !return sling or !return drop.':'Use the boss menu to practise a catch and a return.'):
       id==='wagons'?
       'Claim a wagon with !join. Type !me to spot it. Use the current ticket to give one tool. Row across the river, water and pick fruit, then aim a beacon. You can also lend or echo. Follow clues for dishes and build homes for animals. Win two stops for a reunion.':
@@ -462,6 +483,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
     if (!idle) {
       const tower=v.scene?.tower;
       const shop=v.scene?.shop;
+      const city=v.scene?.millwater;
       const giant=id==='boss'?v.scene.boss:null;
       const wagons=v.scene?.wagons;
       const aisle=v.scene?.aisle;
@@ -475,7 +497,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       const active=v.scene?.active;
       const summary=Array.isArray(active)&&v.scene.league&&!ended?['Ruby','Azure'].map((team,i)=>
         team+' '+active[i]+(active[i]<active[1-i]?' + '+v.scene.substitutes+' CPU':'')).join(' / '):'';
-      find('.gm-players').textContent=summary||(wagons?`${wagons.seats.length}/99 wagons · ${wagons.stakes==='high'?'Lantern Hunt':'Cooperative'}`:
+      find('.gm-players').textContent=summary||(city?`${city.seats.length}/99 plots · ${city.stakes==='charter'?'Charter':'Cooperative'}`:wagons?`${wagons.seats.length}/99 wagons · ${wagons.stakes==='high'?'Lantern Hunt':'Cooperative'}`:
         aisle?`${v.players}/99 workers · ${aisle.stakes==='high'?'High Stakes':'Crew'}`:
         cork?cork.slots.length+'/99 stalls · '+cork.warnings.length+' returns':storm?`${v.scene.units.filter(m=>!m.safe).length} climbing · ${storm.safe} escaped`:shop?`${v.players}/99 shopkeepers`:
         tower&&v.players?
@@ -485,6 +507,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       find('[data-gm="visibility"]').textContent=v.visible?'Hide from OBS':'Show on OBS';
       find('.gm-explain').textContent=ended?(wagons?.ending?supperReport(wagons):v.note):paused?'Play and timers are frozen.':v.animating?
         'Showing the result…':
+        city?(!city.started?'Send !join or !build mill to start the clock.':v.stats.join(' · ')+'. '+v.hint):
         giant?(!giant.started?'Send !join to begin. ':v.stats.join(' · ')+'. ')+(live?'Broadcaster chat · !catch high · !bat mid · !stomp · !return cannon · !sweep low':v.hint):
         wagons?!wagons.started?'Send !join to start the journey.':
           wagons.phase==='supper'?'Supper · '+supperReport(wagons):
@@ -523,10 +546,10 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       const suggestions=find('.gm-suggestions');
       if (suggestions) {
         find('[data-gm="interact"]').hidden=!v.simulated||!v.jobs;
-        find('[data-gm="interact"]').textContent=giant?'Change fighter orders':wagons?'Send caravan orders':storm?'Equip the crowd':v.scene.port?'Check market prices':'Send crowd to work';
+        find('[data-gm="interact"]').textContent=city?'Send building orders':giant?'Change fighter orders':wagons?'Send caravan orders':storm?'Equip the crowd':v.scene.port?'Check market prices':'Send crowd to work';
         find('[data-gm="crowd"]').textContent=reserveRoom(v)?'Add 99 including '+find('[name=viewer]').value:!v.simulated?'Add players':
           v.seconds?'Submit crowd orders':v.realtime?'Play crowd actions':'Play four crowd moves';
-        const rescue=giant?.final||storm?.escapeIn!=null||court?.closed||aisle?.closed||wagons?.closed;
+        const rescue=city?.t>=300000||giant?.final||storm?.escapeIn!=null||court?.closed||aisle?.closed||wagons?.closed;
         find('[data-gm="crowd"]').hidden=rescue&&!v.simulated;
         find('[name=size]').parentElement.hidden=!!v.simulated||rescue;
         if(ended){
@@ -538,7 +561,13 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
         }
         const viewer=find('[name=viewer]').value;
         const selectedSeat=v.practiceSeats?.[viewer];
-        const me=selectedSeat&&(giant?.seats||wagons?.seats||aisle?.workers||cork?.slots||tower?.rooms||shop?.crew||court?.units||v.scene.units)?.find(person=>person.n===selectedSeat.number);
+        const me=selectedSeat&&(city?.seats||giant?.seats||wagons?.seats||aisle?.workers||cork?.slots||tower?.rooms||shop?.crew||court?.units||v.scene.units)?.find(person=>person.n===selectedSeat.number);
+        if(city){
+          find('.gm-seat').textContent=me?
+            [me.address,me.eliminated?'Municipal':me.business??'Cottage',me.lit+'/'+me.floors+' lit',
+              me.missing?'Needs '+me.missing:'',me.job?.cmd,me.queued?'Next '+me.queued:''].filter(Boolean).join(' · '):
+            rescue||city.seats.length>=99?'New plots closed. Select a current owner.':'Send !join or choose a business for '+viewer+'.';
+        }
         if(giant){
           find('.gm-seat').textContent=me?'#'+me.n+' · '+(me.eliminated?'Out':me.body+' · '+me.launcher+' '+me.zone+' · '+me.remaining+' shots')+(me.last?' · '+me.last:''):
             giant.final||v.players>=99?'Entry closed. Select a fighter who already joined.':'Send !join or choose a shot for '+viewer+'.';
@@ -643,7 +672,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       return;
     }
     if(action==='copy'||action==='portrait') return copy(link(action==='portrait'),action==='portrait'?'Portrait link':'Landscape link');
-    if(action==='prompt') return copy(latest.id==='boss'?'Boss, Catch! · Ring all three bells. Try !cannon high hook, !sling low or !spawn fuse. !again renews four shots. Find your number with !me.':latest.scene?.wagons?wagonPrompt(latest.scene.wagons):latest.scene?.aisle?
+    if(action==='prompt') return copy(latest.id==='millwater'?'Millwater · Claim a plot with !build mill, !build works or !build depot. Find it with !me. Add !floor 2 and help with !works tram from 2:00. Keep the city lit!':latest.id==='boss'?'Boss, Catch! · Ring all three bells. Try !cannon high hook, !sling low or !spawn fuse. !again renews four shots. Find your number with !me.':latest.scene?.wagons?wagonPrompt(latest.scene.wagons):latest.scene?.aisle?
       'Aisle 99 · '+(latest.scene.aisle.closed?'Intake closed. Use !me to find your apron.':'Type !join to clock in and !me to find your apron.')+
       ' Choose a job with '+latest.scene.aisle.commands.filter(cmd=>!['!join','!me','!help'].includes(cmd)).join(' or ')+
       '. Make a profit, sell at least 75% and clear every notice!':
@@ -687,7 +716,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
         anonymous:find('[name=anonymous]').checked,visible:find('[name=visible]').checked,bot:!!find('[name=bot]')?.checked});
       else if(action==='again'){
         await control({action:'clear',...round});
-        if(!closed) await control({action:'start',id:v.id,campaign:v.scene?.cork?.campaign??v.scene?.seal?.campaign,stakes:v.scene?.wagons?.stakes??v.scene?.aisle?.stakes,pace:v.pace,anonymous:v.anonymous,visible:v.visible,bot:v.bot});
+        if(!closed) await control({action:'start',id:v.id,campaign:v.scene?.cork?.campaign??v.scene?.seal?.campaign,stakes:v.scene?.millwater?.stakes??v.scene?.wagons?.stakes??v.scene?.aisle?.stakes,pace:v.pace,anonymous:v.anonymous,visible:v.visible,bot:v.bot});
       } else if (action==='chat' && !live) {
         const field=find('[name=chat]');
         const text=move||field.value.trim();

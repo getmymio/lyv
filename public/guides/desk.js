@@ -128,7 +128,7 @@ export const deskGuides={
       swap(desk('Giveaway',line(giveaway,tag('Closed'))+line('2 entries')+aim('Draw winner')),desk('Giveaway',line(giveaway)+'<div class="td-winner">pixel_fox</div>')))),
   games:lesson('Try a game with a practice crowd',
     shot('Choose','Select a game from the library to see its preview, chat commands and round settings.',
-      swap(`<div class="td-library">${['dungeon','climber','farm','village','rift','estate','tower','lastshop','seal','cork','aisle','wagons','boss'].map(id=>`<div ${id==='farm'?'data-aim':''}>${game(id)}</div>`).join('')}</div>`,display(lower('Chatterfield Farm')))),
+      swap(`<div class="td-library">${['dungeon','climber','farm','village','rift','estate','tower','lastshop','seal','cork','aisle','wagons','boss','millwater'].map(id=>`<div ${id==='farm'?'data-aim':''}>${game(id)}</div>`).join('')}</div>`,display(lower('Chatterfield Farm')))),
     shot('Rehearse','Under Round setup, review Show on OBS at start and choose Start rehearsal.',
       swap(desk('Round setup',line('Show on OBS at start')+line('Replace names with player numbers')+aim('Start rehearsal')),display(tag('Rehearsal')))),
     shot('Add players','Choose a rehearsal size and select Add players. Send crowd to work makes them play.',

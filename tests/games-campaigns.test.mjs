@@ -22,12 +22,12 @@ function setup(id,n,seed=32) {
   }
   return {read,tell,next,room,wait:ms=>{now+=ms;room.tick()}};
 }
-test('all launchers, scenes and game rules share the same 41 IDs',()=>{
-  assert.equal(Object.keys(games).length,41);
+test('all launchers, scenes and game rules share the same 42 IDs',()=>{
+  assert.equal(Object.keys(games).length,42);
   for(const list of [scenes,catalogue])assert.deepEqual(Object.keys(games).sort(),Object.keys(list).sort());
 });
 const waves=['aram','doom'];
-const liveOpener={rift:'!guard',climber:'!hop',farm:'!sow carrot',village:'!fell',tower:'!board',lastshop:'!ward',seal:'!escort',cork:'!brew hush',aisle:'!stock 4',wagons:'!gift 1 bell',boss:'!cannon high hook'};
+const liveOpener={rift:'!guard',climber:'!hop',farm:'!sow carrot',village:'!fell',tower:'!board',lastshop:'!ward',seal:'!escort',cork:'!brew hush',aisle:'!stock 4',wagons:'!gift 1 bell',boss:'!cannon high hook',millwater:'!build mill'};
 for(const id of Object.keys(games)){
   test(id+' accepts simultaneous orders and provides both layouts and personal reports',()=>{
     for(const count of [1,20,50,80]){

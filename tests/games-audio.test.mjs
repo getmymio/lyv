@@ -6,7 +6,23 @@ import {join} from 'node:path';
 import {createGameRoom,games} from '../src/games/room.mjs';
 import {gameCue,gameSound} from '../public/games/game-sounds.js';
 import {createGameAudio} from '../public/games/game-audio.js';
-const titles=['farm','rift','climber','village','estate','dungeon','tower','lastshop','seal','cork','aisle','wagons','boss'];
+const titles=['farm','rift','climber','village','estate','dungeon','tower','lastshop','seal','cork','aisle','wagons','boss','millwater'];
+
+test('Millwater plays one cue for a newly supplied street, never twice on a refresh',()=>{
+  const stage=(lit,peak=false)=>({id:'millwater',phase:'open',scene:{millwater:{lit,peak,target:40}}});
+  const connected=stage(37);
+  connected.scene.millwater.spans=8;
+  const incomplete=stage(37);
+  incomplete.scene.millwater.spans=7;
+  assert.equal(gameCue(incomplete,connected),'reward');
+  assert.equal(gameCue(connected,connected),null);
+  const bell=gameSound('millwater','win',1,48000);
+  assert.ok(bell.length>=48000);
+  assert.notDeepEqual(bell,gameSound('millwater','win',2,48000));
+  assert.equal(gameCue(stage(37),stage(40)),'reward');
+  assert.equal(gameCue(stage(40),stage(40)),null);
+  assert.equal(gameCue(stage(40),stage(39,true)),'danger');
+});
 
 test('Each scene has a distinct reproducible sound and varied takes at the browser sample rate',()=>{
   const fingerprints=new Set();

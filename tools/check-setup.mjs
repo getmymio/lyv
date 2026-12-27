@@ -32,7 +32,7 @@ async function checkFiles(){
   }
   for(const view of ['hall','spire'])required.add('public/games/last-shop-'+view+'.webp');
   if(process.argv.includes('--require-media')){
-    for(const lesson of ['fourth-seal','crooked-cork','aisle-99','where-the-wagons-were','boss-catch']){
+    for(const lesson of ['fourth-seal','crooked-cork','aisle-99','where-the-wagons-were','boss-catch','millwater']){
       for(const ext of ['mp4','vtt'])required.add('public/games/'+lesson+'.'+ext);
       if(lesson!=='fourth-seal')required.add('public/games/'+lesson+'-vertical.mp4');
     }

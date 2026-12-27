@@ -188,6 +188,22 @@ test('Wagons validates pace, keeps suggestions private and protects the live roo
   assert.equal((await games('live')).phase,'idle');
 });
 
+test('Millwater serves the same city to a private rehearsal desk and both outputs',async t=>{
+  const {control,games,chat,advance}=await fixture(t);
+  const id='millwater';
+  await control('start',{id,stakes:'high'},'rehearsal',422);
+  await control('start',{id,stakes:'charter',anonymous:true});
+  await chat('Cedar','!build mill');
+  advance(11000);
+  const desk=await games(),air=await games('rehearsal','output');
+  assert.equal(air.scene.millwater.stakes,'charter');
+  assert.equal(air.scene.millwater.seats[0].business,'mill');
+  assert.equal(desk.practiceSeats.Cedar.number,1);
+  assert.deepEqual(air.scene.millwater,desk.scene.millwater);
+  assert.doesNotMatch(JSON.stringify(air),/Cedar|practiceSeats|wallet|password|authorId/i);
+  assert.equal((await games('live')).phase,'idle');
+});
+
 test('Boss through the simulated Twitch provider recognizes the channel owner and posts no private identifiers',async t=>{
   const {say,control,games,advance,calls}=await liveFixture(t);
   await control('start',{id:'boss',anonymous:true,bot:true},'live');
@@ -217,9 +233,9 @@ test('Boss commands require a current rehearsal, never a live desk or a viewer',
   await control('practiceBoss',{round:live.round,cmd:'!stomp'},'live',409);
 });
 
-test('both modes expose the thirteen available games and reject archived games',async t => {
+test('both modes expose the fourteen available games and reject archived games',async t => {
   const {file,games,control,restart}=await fixture(t);
-  const available=['dungeon','climber','farm','village','rift','estate','tower','lastshop','seal','cork','aisle','wagons','boss'];
+  const available=['dungeon','climber','farm','village','rift','estate','tower','lastshop','seal','cork','aisle','wagons','boss','millwater'];
   const campaignFile=file+'.games-rehearsal-campaigns.json';
   const archived={plays:4,wins:2,best:17,legacy:{stamps:10}};
   await writeFile(campaignFile,JSON.stringify({version:1,entries:{train:archived}}));

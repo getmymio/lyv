@@ -137,6 +137,27 @@ test('Boss panel shows fighter data without issuing orders or exposing the giant
   assert.equal((await get('/api/games?mode=rehearsal')).turn,0);
 });
 
+test('a private Millwater panel suggests construction but only chat can place an order',async t=>{
+  const {visit,config,say,play,login,get,panel}=await fixture(t,{mode:'rehearsal',gameId:'millwater'});
+  assert.equal((await visit('/play/millwater')).status,200);
+  const {body,cookie}=await login(config.code);
+  assert.equal(body.number,1);
+  assert.ok(body.personal.some(row=>String(row.value).includes('A1')));
+  assert.ok(body.choices.some(c=>c.cmd==='!build mill'));
+  assert.deepEqual((await play('status',{cmd:'!build mill'},cookie)).body,body);
+  assert.equal((await get('/api/games?mode=rehearsal')).turn,0);
+  await say('!build works',{name:'Robin'});
+  const other=await login((await panel({action:'inbox',name:'Robin'})).code);
+  const profile=async key=>Object.fromEntries((await play('status',{},key)).body.personal.map(r=>[r.label,r.value]));
+  const first=await profile(cookie),second=await profile(other.cookie);
+  assert.deepEqual([first.Plot,second.Plot],['A1','A2']);
+  assert.deepEqual([Number(first.Credits),Number(second.Credits)],[2,0]);
+  assert.equal(first.Project,'Free');
+  assert.match(second.Project,/!build works/);
+  await say('!game leave',{name:'Cedar'});
+  await play('status',{},cookie,401);
+});
+
 test('a wagon journal suggests actions without playing, then expires when parked',async t=>{
   const {visit,config,say,play,login,get}=await fixture(t,{mode:'rehearsal',gameId:'wagons'});
   assert.equal((await visit('/play/wagons')).status,200);

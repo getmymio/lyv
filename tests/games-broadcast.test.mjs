@@ -138,6 +138,19 @@ test('all rooms fill and act, with stable seat numbers and both broadcast aspect
   }
 });
 
+test('Millwater keeps 99 numbered plots in the same financial state in both projections',()=>{
+  const {room,read}=start('millwater');
+  room.control({action:'crowd',turn:0,size:99});
+  const v=read();
+  for(const tall of [false,true]){
+    const scene=broadcastScene(v,tall);
+    const plan=design(scenes.millwater,scene);
+    assert.equal(new Set(plan.units.map(p=>p.n)).size,99);
+    assert.deepEqual(scene.millwater,v.scene.millwater);
+    assert.equal(scene.millwater.seats[98].address,'I11');
+  }
+});
+
 test('Boss keeps all 99 identities and the same defence on both outputs',()=>{
   const {room,read}=start('boss');
   room.control({action:'crowd',turn:0,size:99});

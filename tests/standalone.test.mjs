@@ -42,7 +42,7 @@ test('portable setup reports missing music, artwork, tutorials and captions befo
     syncBuiltinESMExports();
   `;
   for(const name of ['tower.ogg','last-shop-hall.webp','last-shop-spire.webp','climber-3.ogg',
-    'where-the-wagons-were.mp4','where-the-wagons-were-vertical.mp4','where-the-wagons-were.vtt','boss-catch.mp4','boss-catch-vertical.mp4','boss-catch.vtt']){
+    'where-the-wagons-were.mp4','where-the-wagons-were-vertical.mp4','where-the-wagons-were.vtt','boss-catch.mp4','boss-catch-vertical.mp4','boss-catch.vtt','millwater.mp4','millwater-vertical.mp4','millwater.vtt']){
     const env={...process.env,LYV_DATA:join(cwd,'workspace.json'),MISSING_ASSET:name};
     const args=['--import','data:text/javascript,'+encodeURIComponent(preload),doctor];
     if(name.endsWith('.ogg'))await run(process.execPath,args,{cwd,env});

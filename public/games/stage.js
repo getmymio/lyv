@@ -3,6 +3,7 @@ import {createTower} from './tower-stage.js';
 import {createLastShop} from './last-shop-stage.js';
 import {createCork} from './cork-stage.js';
 import {createAisle} from './aisle-stage.js';
+import {createMillwater} from './millwater-stage.js';
 import {createBoss} from './boss-stage.js';
 import {createWagons} from './wagons-stage.js';
 import {createSeal} from './seal-stage.js';
@@ -11,6 +12,7 @@ import {createScene} from './production.js';
 import {symbol} from './symbols.js';
 import {html} from '../ui.js';
 export const catalogue={
+  millwater:["Millwater","Co-op economy","Build a riverside city, supply its homes and finish the first night tram.","#f6ba54",null],
   boss:["Boss, Catch!","Streamer vs chat","Fire your acrobat at three bells. Make the giant punch their own helmet.","#56e7dc",null],
   wagons:["Where the Wagons Were","Co-op road story","Give a tool, bring a guest home and uncover the missing supper. Fill two stops for a reunion.","#ffd08a",null],
   aisle:["Aisle 99","Co-op supermarket","Five baskets block the milk delivery. Clear the till or drive the long way. Keep the shop in profit together.","#ffe399",null],
@@ -53,8 +55,8 @@ export const catalogue={
   chaser:["The Rain Chaser","Survival","Tend a roof garden on a moving giant. Bring rainwater to the valley before the herd tires.","#ade88c","expeditions"],
   nonogram:["Community Nonogram","Puzzle","Read a stained-glass grid and restore your assigned cell on fourteen different panes.","#d8b2ff",null],
 };
-export const artNames=['','3D','Alpine 3D','Tactical 3D','Diorama','Tabletop 3D','Retro','Pixel noir','Painted fantasy','Painted tactics','Painted tavern','Isometric 3D'];
-export const artStyle=id=>id==='boss'?13:id==='wagons'?12:id==='aisle'?11:id==='cork'?10:id==='seal'?9:id==='lastshop'?8:id==='tower'?7:['aram','doom','rift','horde','arena','raid','battler','corners','regiment'].includes(id)?3:
+export const artNames=['','3D','Alpine 3D','Tactical 3D','Diorama','Tabletop 3D','Retro','Pixel noir','Painted fantasy','Painted tactics','Painted tavern','Isometric 3D','Woodland','Circus','Painted city'];
+export const artStyle=id=>id==='millwater'?14:id==='boss'?13:id==='wagons'?12:id==='aisle'?11:id==='cork'?10:id==='seal'?9:id==='lastshop'?8:id==='tower'?7:['aram','doom','rift','horde','arena','raid','battler','corners','regiment'].includes(id)?3:
  ['checkpoint','nonogram','party','estate'].includes(id)?5:id==='climber'?2:['dungeon','merchant','aquarium'].includes(id)?1:4;
 export const packs={};
 for(const [id,card] of Object.entries(catalogue)){
@@ -82,7 +84,7 @@ export function broadcastScene(v,portrait=false) {
 
 export function broadcastCommands(v) {
   if(v.phase==='ended'||v.phase==='paused'||v.scene.league||v.scene.port||
-    ['tower','lastshop','seal','cork','aisle','wagons','boss','village'].includes(v.id))return '';
+    ['tower','lastshop','seal','cork','aisle','wagons','boss','millwater','village'].includes(v.id))return '';
   if(v.id==='farm'&&v.scene.realtime){
     if(!v.players)return v.npcPreview?'':'<span class="gm-pick gm-alt">!join</span><span class="gm-pick">!talk Pip</span><span class="gm-pick">!sow grain</span>';
     const picks=['!join','!sow grain','!water','!reap','!work','!coop','!talk Pip','!quest','!deliver','!sell'];
@@ -168,7 +170,7 @@ export function stage(root) {
   function draw(){
     const v=value;
     if(!v) return;
-    const next=v.id==='boss'?createBoss:v.scene.wagons?createWagons:v.scene.aisle?createAisle:v.scene.cork?createCork:v.scene.seal?createSeal:v.scene.shop?createLastShop:v.scene.tower?createTower:v.scene.port?createPort:createScene;
+    const next=v.id==='millwater'?createMillwater:v.id==='boss'?createBoss:v.scene.wagons?createWagons:v.scene.aisle?createAisle:v.scene.cork?createCork:v.scene.seal?createSeal:v.scene.shop?createLastShop:v.scene.tower?createTower:v.scene.port?createPort:createScene;
     // Shared factories still own game-specific GPU worlds and walking labels.
     if(renderer!==next||gameId!==v.id){
       picture?.destroy();

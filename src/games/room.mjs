@@ -10,6 +10,7 @@ import {seal,sealBulletin} from './seal.mjs';
 import {cardFor as corkCard,rules as corkRules} from './cork-rules.mjs';
 import {cork,corkBulletin} from './cork.mjs';
 import {aisle,aisleBulletin} from './aisle.mjs';
+import {millwater,millwaterBulletin} from './millwater.mjs';
 import {boss,bossBulletin} from './boss.mjs';
 import {wagons,wagonsBulletin} from './wagons.mjs';
 import {randomUUID} from 'node:crypto';
@@ -25,8 +26,8 @@ import {games as legends} from './legends.mjs';
 import {streamopoly} from './streamopoly.mjs';
 import {games as boards} from './boards.mjs';
 import {games as mysteries} from './mysteries.mjs';
-export const games={...settlements,...conflicts,rift:league,...journeys,...legends,...boards,estate:streamopoly,...mysteries,tower,lastshop,seal,cork,aisle,wagons,boss};
-export const publishedGames=Object.freeze(['dungeon','climber','farm','village','rift','estate','tower','lastshop','seal','cork','aisle','wagons','boss']);
+export const games={...settlements,...conflicts,rift:league,...journeys,...legends,...boards,estate:streamopoly,...mysteries,tower,lastshop,seal,cork,aisle,wagons,boss,millwater};
+export const publishedGames=Object.freeze(['dungeon','climber','farm','village','rift','estate','tower','lastshop','seal','cork','aisle','wagons','boss','millwater']);
 import {playerStats,playerChoices} from './player-stats.mjs';
 
 const requireThat = (test,message,status=409) => {
@@ -187,6 +188,8 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     const game=registry[id];
     if(game===aisle&&options.stakes!==undefined)
       requireThat(['crew','high'].includes(options.stakes),'Select Crew or High Stakes.',422);
+    if(game===millwater&&options.stakes!==undefined)
+      requireThat(['crew','charter'].includes(options.stakes),'Select Cooperative or Charter.',422);
     if(game===wagons&&options.stakes!==undefined)
       requireThat(['crew','high'].includes(options.stakes),'Select Cooperative or Lantern Hunt.',422);
     const campaign=game===seal||game===cork?(options.campaign??'europe'):undefined;
@@ -195,10 +198,10 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     if(options.mix!==undefined)setMix(id,options.mix);
     const timer=game.realtime?createLiveClock(clock):null;
     const round=randomUUID();
-    const speed=game===boss?'normal':(game===cork||game===aisle||game===wagons)&&pace==='manual'?'normal':pace;
+    const speed=game===boss||game===millwater?'normal':(game===cork||game===aisle||game===wagons)&&pace==='manual'?'normal':pace;
     const ticketBase=game===cork?nextCorkTicket:game===aisle?nextAisleTicket:game===wagons?nextWagonTicket:undefined;
     const state=game.create({campaign,round,pace:speed,ticketBase,
-      ...(game===aisle||game===wagons?{stakes:options.stakes??'crew'}:{}),
+      ...(game===aisle||game===wagons||game===millwater?{stakes:options.stakes??'crew'}:{}),
       realtime:!!timer,random,legacy:structuredClone(book.get(id).legacy),now:timer?0:now,turn:0,leading:null,animating:false});
     if(game===cork)nextCorkTicket+=12;
     if(game===aisle)nextAisleTicket+=3;
@@ -207,7 +210,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     session={game,id,state,timer,phase:'open',round,turn:0,started:now,opened:now,anonymous,visible,bot,pace:speed,
       events:[],history:[],returning:new Map(),players:new Map(),votes:new Map(),seen:new Set(),serial:0,score:0,note:'',end:null,
       paused:null,deadline:0,unlock:0,preference:null,help:null,waiting:new Map(),lastMover:null};
-    if(game===boss)session.orderAt=new Map();
+    if(game===boss||game===millwater)session.orderAt=new Map();
     view();
     revision++;
   }
@@ -375,6 +378,8 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
         if(m)sendTip(s,'Match MVP · '+m.label+' · '+m.kda.toFixed(2)+' KDA · '+m.honors+' honor'+(m.honors===1?'':'s')+'.');
       }
     }
+    // A late help request may have used the bot slot just before departure.
+    if(s.game===millwater&&s.bulletin&&s.state.ending&&!s.reports.has('end'))reportMatch(s);
     if (s.help && now>=s.help.until) { s.help=null; revision++; }
     if (s.timer && s.phase==='open') {
       const result=s.game.tick?.(s.state,context());
@@ -493,7 +498,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
   }
   function help(msg,player,text,reply) {
     if(player && (text==='!score'||reply) && !(session.game===cork&&text==='!me')) session.focus=publicNumber(session,player);
-    if(player&&(session.game===aisle||session.game===wagons||session.game===boss)&&text==='!me')session.state.locate=(session.state.locate??0)+1;
+    if(player&&(session.game===aisle||session.game===wagons||session.game===boss||session.game===millwater)&&text==='!me')session.state.locate=(session.state.locate??0)+1;
     const s=session, v=view();
     const tip=reply??(text==='!score' ? (player ? '#'+player.key+' '+(player.named?player.label:'Player '+player.key)+' · '+player.score+' pts' : 'Team · '+s.score+' pts') :
       v.help??v.prompt+' '+[...v.choices,...(v.actions||[])].map(c=>c.cmd).join(' / ')+' · '+v.hint);
@@ -537,10 +542,13 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       return true;
     }
     const returning=s.returning.get(identity);
-    if(s.game===boss){
+    if(s.game===boss||s.game===millwater){
       if(s.phase!=='open'||msg.at<s.opened)return true;
       if(live&&(source!=='twitch'||!msg.channelId||msg.at<now-12000||msg.at>now+2000||
           msg.at<(s.orderAt.get(identity)??s.opened)))return true;
+      if(s.game===millwater&&!player&&(text==='!password'||text.startsWith('!link ')))return true;
+    }
+    if(s.game===boss){
       const giant=live&&msg.authorId===msg.channelId;
       if(giant||s.game.bossVerbs.includes(text.split(' ')[0])){
         if(giant&&msg.role==='broadcaster'&&!handleBoss(s,text,msg.name))s.orderAt.set(identity,msg.at);
@@ -603,6 +611,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     if (!access && (s.timer?s.timer.remaining(identity,s.state.now)>0:player&&live&&now-player.at<1100)) return true;
     if (!player) {
       if(!returning&&s.game.closed?.(s.state)){
+        if(s.game===millwater){log('New plots are closed. Return to your block with !join.');return true;}
         if(s.game===boss){log('Entry closed. Join the next show.');return true;}
         if(s.game===wagons){log('No new wagons now. Rejoin a parked wagon with !join.');return true;}
         if(s.game===aisle){log('No new aprons this shift.');return true;}
@@ -612,7 +621,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       if (s.players.size>=(s.game.capacity??500)) { log('All player places are taken.'); return true; }
       const seat=s.serial+1;
       const labelNumber=s.game===cork?(returning?.state.n??s.state.ledger.stalls.size+1):
-        s.game===wagons||s.game===boss?(returning?.state.n??s.state.seats.size+1):
+        s.game===wagons||s.game===boss||s.game===millwater?(returning?.state.n??s.state.seats.size+1):
         s.game===aisle?(returning?.state.n??s.state.workers.size+1):seat;
       player={key:String(seat),label:seatLabel(s,labelNumber,msg.name),score:0,moves:0,at:-Infinity,joined:msg.at};
     }
@@ -654,6 +663,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       if(s.game===aisle)s.bulletin=aisleBulletin;
       if(s.game===wagons)s.bulletin=wagonsBulletin;
       if(s.game===boss)s.bulletin=bossBulletin;
+      if(s.game===millwater)s.bulletin=millwaterBulletin;
       if(s.game===legends.climber)s.bulletin=climbBulletin;
       if(s.bulletin)s.reports=new Set();
     }
@@ -666,6 +676,10 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
           if(s.bulletin)reportMatch(s);
         }
         s.orderAt.set(identity,msg.at);
+      }
+      if(s.game===millwater&&text==='!join'){
+        s.orderAt.set(identity,msg.at);
+        if(joined&&s.bulletin)reportMatch(s);
       }
       if(text==='!join') s.focus=publicNumber(s,player);
       revision++;return true;
@@ -680,7 +694,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     }
     if(s.timer){
       immediate(s,identity,player,canonical,personal);
-      if(s.game===boss&&s.timer.remaining(identity,s.state.now))s.orderAt.set(identity,msg.at);
+      if(s.orderAt&&s.timer.remaining(identity,s.state.now))s.orderAt.set(identity,msg.at);
       return true;
     }
     player.at=now;
@@ -726,6 +740,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     }
     const {scene,stats,prompt,choices,hint,seconds,actions=[]}=v;
     if(scene.aisle)scene.aisle.showHelp=s.help?.command==='!help'||s.help?.command==='!game';
+    if(scene.millwater)scene.millwater.showHelp=s.help?.command==='!help'||s.help?.command==='!game';
     if(scene.wagons)scene.wagons.showHelp=s.help?.command==='!help'||s.help?.command==='!game';
     const ctx=context();
     const ready=new Set([...s.votes.keys()].map(key=>s.players.get(key)));

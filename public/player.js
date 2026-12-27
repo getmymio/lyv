@@ -15,6 +15,7 @@ const badges={
   village:['Forest Village','#ffcd8e'],
   tower:['Dead Air Tower','#9cf4d4'],
   lastshop:['Last Shop Before the Boss','#ffcf89'],
+  millwater:['Millwater','#e8bb70'],
   boss:['Boss, Catch!','#62efe5'],
   wagons:['Where the Wagons Were','#ffda8f'],
   aisle:['Aisle 99','#ffe399'],
@@ -971,6 +972,16 @@ function show(data) {
     return updatePort(data);
   }
   const signature=JSON.stringify([id,phase,hero&&choices.length>0,personal,shared]);
+  if(id==='millwater'){
+    setText('mine-heading','My block');
+    setText('group-heading','Night tram');
+    if(phase==='open'){
+      const plot=new Map(personal.map(row=>[row.label,row.value]));
+      const need=plot.get('Needs');
+      setText('prompt',[plot.get('Plot'),plot.get('Business'),plot.get('Credits')+' credits',
+        need&&need!=='None'?'Needs '+need:'',plot.get('Queue')!=='Free'?plot.get('Queue'):''].filter(Boolean).join(' · '));
+    }
+  }
   if(id==='boss'){
     setText('mine-heading','My acrobat');
     setText('group-heading','In the ring');

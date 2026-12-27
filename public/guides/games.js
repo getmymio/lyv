@@ -231,6 +231,14 @@ function aisleScene(beat){
 }
 
 export const gameGuides={
+  millwater:{title:'Millwater',steps:[
+    step('millwater','Claim a roof','Choose a mill for bread, works for power or a depot for access. Use !me to find your address.',
+      'Feed the neighbourhood','!build mill','Bread supply','<path d="M81 106V59l33-23 33 23v47zM114 59v47" stroke="#ffe1a2" stroke-width="4"/>'),
+    step('millwater','Light the loft','Queue another floor. A dark window needs bread, power or access. Upgrade the matching business to help.',
+      'Two lit floors per owner on average','!floor 2','Loft queued','<path d="M99 95h23V73H99zM99 62h23V40H99z" fill="#ffca70"/>'),
+    step('millwater','Catch the night tram','From 2:00, help finish the line. Keep the housing target lit at 5:45 and 6:00. Watch for extra demand in the last minute.',
+      'Connect the town','!works tram','Lay track','<path d="M39 125H307M39 137H307" stroke="#ffdf99" stroke-width="4"/>')
+  ]},
   boss:{title:'Boss, Catch!',steps:[
     step('boss','Into the ring','The streamer guards three bells. Join as an acrobat and use !me to find your number.',
       'Ring all three in 3 minutes','!join','Four launches','<circle cx="278" cy="72" r="34" stroke="#ffdf53" stroke-width="4"/>'),
