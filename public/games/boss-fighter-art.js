@@ -194,16 +194,16 @@ function makePart(sheet,rect,key,style){
 }
 
 const roster=new Map();
-let bodySheet,heads,extensions;
+let bodySheet,heads,tailSheet;
 export function installSprites(body,faces,limbs){
-  bodySheet=body;heads=faces;extensions=limbs;
+  bodySheet=body;heads=faces;tailSheet=limbs;
 }
-const limbCells={vey:[36,408],raze:[448,817],silt:[860,1204]};
-function extension([top,bottom]){
+function makeTail(){
+  const top=860,bottom=1204;
   const sprite=document.createElement('canvas');
   sprite.width=840;sprite.height=Math.floor((bottom-top)*840/1254);
   const c=sprite.getContext('2d');
-  c.drawImage(extensions,0,top,1254,bottom-top,0,0,sprite.width,sprite.height);
+  c.drawImage(tailSheet,0,top,1254,bottom-top,0,0,sprite.width,sprite.height);
   return sprite;
 }
 export function fighterSprites(id){
@@ -212,7 +212,7 @@ export function fighterSprites(id){
     const style=fighters[id],result={id,style,color:css(style.sash)};
     for(const [key,cell] of Object.entries(parts))result[key]=makePart(bodySheet,cell,key,style);
     result.head=makePart(heads,faceCells[style.i],'head',style);
-    if(limbCells[id])result.extension=extension(limbCells[id]);
+    if(id==='silt')result.tail=makeTail();
     roster.set(id,result);
   }
   return roster.get(id);

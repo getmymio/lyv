@@ -28,6 +28,15 @@ try{
     await Promise.all(views.map(v=>v.ready));
     window.layout=(await import('/games/boss-layout.js')).layoutBoss;
   });
+  // The shared sprite atlas also contains retired accessories. Only Silt
+  // should have a tail, and no fighter should assemble a wing layer.
+  const accessories=await page.evaluate(async()=>{
+    const {champions}=await import('/games/boss-champions.js');
+    const {fighterSprites}=await import('/games/boss-fighter-art.js');
+    return champions.flatMap(({id})=>Object.keys(fighterSprites(id))
+      .filter(part=>/tail|wing|extension/i.test(part)).map(part=>id+'/'+part));
+  });
+  assert.deepEqual(accessories,['silt/tail']);
   for(const n of [1,20,99]){
     let now=0;
     const room=createGameRoom({clock:()=>now});

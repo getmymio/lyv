@@ -667,37 +667,20 @@ function chestGear(c,kit,p){
   c.restore();
 }
 
-function silhouette(c,kit,p,time){
-  const sheet=kit.extension;
-  if(!sheet)return;
+function drawTail(c,sheet,p,time){
   const travel=p.strike*(.76+.35*p.follow)+.36*Math.abs(p.step);
-  if(kit.id==='silt'){
-    const base=offset(p.hip,-54,16,p.tilt*.24);
-    c.save();c.translate(base.x,base.y);
-    c.rotate(-.28+Math.sin(time/331)*.073+.26*travel);
-    c.drawImage(sheet,-354,-55,383,119);
-    c.restore();
-    return;
-  }
-  const root=offset(p.hip,-41,-158,p.tilt);
-  for(const far of [true,false]){
-    const wingbeat=.09*Math.sin(time/430+.24*Number(far));
-    const opening=p.jump*.31+travel*.22;
-    const edge=(p.face>0?p.x:p.w-p.x)/p.k+root.x;
-    const span=Math.min(edge,kit.id==='raze'?427:391)*(far?.82:1);
-    c.save();
-    c.translate(root.x+Number(far)*21,root.y);
-    c.rotate((far?.14:-.47)+wingbeat+opening);
-    c.drawImage(sheet,-span+23,-46,span,span*.36);
-    c.restore();
-  }
+  const base=offset(p.hip,-54,16,p.tilt*.24);
+  c.save();c.translate(base.x,base.y);
+  c.rotate(-.28+Math.sin(time/331)*.073+.26*travel);
+  c.drawImage(sheet,-354,-55,383,119);
+  c.restore();
 }
 
 function drawChampion(c,p,time,kit){
   c.imageSmoothingEnabled=true;
   c.imageSmoothingQuality='high';
-  silhouette(c,kit,p,time);
-  if(!kit.extension)ties(c,kit,p,time);
+  if(kit.tail)drawTail(c,kit.tail,p,time);
+  else if(kit.id!=='vey'&&kit.id!=='raze')ties(c,kit,p,time);
   drawEquipment(c,p,kit,'back');
   foot(c,kit,p.backLeg,true);
   foot(c,kit,p.frontLeg);
