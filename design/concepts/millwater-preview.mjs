@@ -1,5 +1,5 @@
 // Browser demo for mymio-web/assets/games/millwater/play.html. From the Lyv root:
-// npx --yes esbuild@0.28.2 design/concepts/millwater-preview.mjs --bundle --format=iife --minify --legal-comments=inline --outfile=../mymio-web/assets/games/millwater/millwater-preview.bundle.js
+// npx --yes esbuild@0.28.2 design/concepts/millwater-preview.mjs --bundle --define:import.meta.url=document.baseURI --format=iife --minify --legal-comments=inline --outfile=../mymio-web/assets/games/millwater/millwater-preview.bundle.js
 // Ship LICENSE and public/vendor/three/LICENSE together in licenses.txt beside the bundle.
 import {millwater as game} from '../../src/games/millwater.mjs';
 import {rules} from '../../src/games/millwater-rules.mjs';

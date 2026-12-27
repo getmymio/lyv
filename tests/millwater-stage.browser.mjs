@@ -16,6 +16,7 @@ try{
   await page.route('**/*',async r=>{
     const path=new URL(r.request().url()).pathname;
     if(path==='/')return r.fulfill({contentType:'text/html',body:'<style>body{margin:0}</style><main></main><aside></aside>'});
+    if(/^\/games\/millwater-(homes|land|industry|terraces)\.webp$/.test(path))return r.fulfill({contentType:'image/webp',body:await readFile('public'+path)});
     if(!/^\/(games|vendor)\/[a-z0-9_.\/-]+\.js$/i.test(path))return r.abort();
     return r.fulfill({contentType:'text/javascript',body:await readFile('public'+path)});
   });
@@ -23,6 +24,8 @@ try{
   await page.evaluate(async()=>{
     const {createMillwater}=await import('/games/millwater-stage.js');
     window.views=['main','aside'].map(sel=>createMillwater(document.querySelector(sel),{manual:true}));
+    await Promise.all(views.map(v=>v.ready));
+    if(views.some(v=>v.canvas.dataset.materials!=='ready'))throw Error('Missing local Millwater atlas');
     window.layout=(await import('/games/millwater-layout.js')).layoutMillwater;
   });
   const logins=['VexOnAir','chattyKat','brbCoffee','m1soSoup','tomatoGG','turboToast','lurkMode','sourdoughTV','ggWillow','ctrlPigeon','tiny_mic','potatoPc','xxNoScope','toastBRB','PlsNoFlood','omgPixel','itsMochi','cloud_irl','yeetBoat','duskTV'];

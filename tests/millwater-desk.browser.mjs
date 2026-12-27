@@ -51,6 +51,8 @@ try{
     await p.goto(base+'/display?widget=games&layout='+layout,{waitUntil:'domcontentloaded'});
     const canvas=p.locator('canvas.gm-millwater-canvas');
     await canvas.waitFor();
+    await p.waitForFunction(()=>document.querySelector('.gm-millwater-canvas')?.dataset.ready==='true');
+    assert.equal(await canvas.getAttribute('data-materials'),'ready');
     const dims=await canvas.evaluate(c=>[c.width,c.height,Math.round(c.getBoundingClientRect().width),Math.round(c.getBoundingClientRect().height)]);
     assert.deepEqual(dims,[w,h,w,h]);
     assert.match(await canvas.getAttribute('aria-label'),/99 builders/);

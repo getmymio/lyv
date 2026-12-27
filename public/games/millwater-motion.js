@@ -1,7 +1,6 @@
 import {Object3D,OrthographicCamera,Vector3} from '../vendor/three/three.core.min.js';
-import {crossings} from './millwater-art.js';
+import {along} from './millwater-valley.js';
 
-const tau=2*Math.PI;
 const clamp=x=>Math.min(1,Math.max(0,x));
 const travel=(s)=>.5-.5*Math.cos(s);
 const smooth=s=>clamp(s)**2*(3-2*clamp(s));
@@ -103,99 +102,105 @@ function cart(d,x,y,scale,vertical,back,t){
   });
 }
 
-export function animateCity(d,map,city,plots,t,reduced,leaves){
-  const {box,glow,c,oval,line,local}=d,{width:w,height:h,tall}=map;
+// Project movement onto the street centreline, including the completed
+// section of track. An unfinished line doesn't dispatch a passenger tram.
+function traffic(d,map,city,s,night){
+  const {c,glow,oval,line,local}=d;
+  for(const road of map.streets){
+    const {from,trackEnd,unit,row}=road,k=unit/150;
+    const f=(s*.047+row*.621)%1;
+    const p=along(road,from+(1-from)*(row%2?1-f:f));
+    local(p.x,p.y,k*.88,()=>{
+      c.rotate(p.angle);
+      cart(d,0,0,1,false,row%2,s);
+    });
+    for(let j=0;j<8;j++){
+      const v=(s*(.009+j%3*.003)+row*.131+j*.28572)%1;
+      const a=along(road,from+(1-from)*(j%2?v:1-v)),x=a.x,y=a.y+(j%2?-1:1)*unit*.058;
+      local(x,y,k,()=>{
+        oval('#2a282489',2,1,3,1.1);
+        line('#292729',1.4,-1,0,Math.sin(j*4+s*8),-3,1,0);
+        oval(['#42372f','#854133','#1f353c','#b49667'][j%4],0,-4.5,1.8,2.2);
+        oval('#eed3a2',0,-7,1.34);
+      });
+    }
+    if(!trackEnd||city.spans<city.required||!city.required)continue;
+    const time=s*.304,forward=Math.sin(time)>=0;
+    const t=from+(trackEnd-from)*(.119+.76*travel(time));
+    for(const coach of [-1,1]){
+      const at=along(road,t+coach*24*k/map.width);
+      local(at.x,at.y,k,()=>{
+        c.rotate(at.angle);if(!forward)c.scale(-1,1);
+        d.tram(0,0,1,false);
+        if(night>.12)glow(7,0,33,'#ffb8526b');
+      });
+    }
+  }
+}
+
+function activity(d,map,s,night){
+  const {c,glow,oval,local}=d;
+  for(const e of map.effects){
+    const {kind,owner,art:a}=e;
+    if(kind==='clock'){
+      glow(e.x,e.y,e.s*12,'#ffe693ad');
+      continue;
+    }
+    const {x,y,w,h,flip}=a,k=flip?-1:1;
+    if(kind==='mill'){
+      const power=owner?.mode==='power',cx=x+k*w*.255,cy=y-h*.244;
+      local(cx,cy,h/100,()=>{
+        c.scale(.89,1);
+        d.wheel(0,0,20,power,s*1.17+x);
+        if(power){glow(0,0,23,'#71deffc9');d.bolt(0,0,1.2)}
+      });
+    }
+    if(kind==='kiln'||kind==='works'){
+      const chimney=a.id===18 ? 0.334:a.id===21?-.247:0;
+      const cy=y-h*(a.id===19 ? 0.85:.932);
+      for(let i=0;i<7;i++){
+        const r=(s*.42+x*.001+i/7)%1;
+        c.save();c.globalAlpha=(1-r)*.35;
+        oval('#e5dfd0',x+k*chimney*w+h*r*.19+Math.sin(r*8)*2,cy-r*h*.37,h*(.027+r*.061));c.restore();
+      }
+      if(kind==='kiln')glow(x+k*w*.15,y-h*.15,h*.145,'#ff8f3188');
+    }
+    if(night>.01&&owner?.lit){
+      c.save();c.globalAlpha=night;
+      glow(x,y-h*.24,h*.29,'#ffb25464');c.restore();
+    }
+  }
+}
+
+export function animateCity(d,map,city,plots,t,reduced,leaves,windows){
+  const {box,glow,c,local}=d,{width:w,height:h}=map;
   const s=reduced?0:t*.001;
-  const night=city.started?smooth((t-242000)/104000):0;
+  const night=city.started?smooth((t-251000)/93000):0;
   const dusk=smooth((t-166000)/97000);
   if(dusk>0){
     c.save();
-    c.globalAlpha=.18*dusk*(1-night);box('#ed8a4a',0,0,w,h);
-    c.globalAlpha=.62*night;box('#041d42',0,0,w,h);c.restore();
-  }
-  const spans=crossings(map);
-  // The river never freezes when the public screen has a quiet moment.
-  for(let i=0;i<95;i++){
-    const x=(i*182.336+s*18)%w,y=(i*379.521+s*7)%h;
-    if(y<map.wards[0].y-12||y>h-map.wards[0].y+10)box('#ffe4978d',x,y,6+3*Math.sin(i+s*3),1.5);
-  }
-  for(let i=0;i<spans.length;i++){
-    const r=spans[i],vertical=Math.abs(r.y2-r.y1)>Math.abs(r.x2-r.x1);
-    // Two banks disappear behind a barge in the upper reaches of each canal.
-    const a=map.wards[map.roads[i]?.a??0];
-    const p=travel(s*.26+i*1.7);
-    const scale=Math.min(1.7,map.gap/54);
-    if(map.wards.length>1){
-      if(vertical)d.barge(a.x+a.cw*(.28+1.18*p),(r.y1+r.y2)/2,scale,false);
-      else d.barge((r.x1+r.x2)/2,a.y+a.ch*(.3+1.05*p),scale,true);
+    c.globalAlpha=.154*dusk*(1-night);box('#ef8a39',0,0,w,h);
+    c.globalAlpha=.59*night;box('#061b35',0,0,w,h);
+    c.globalAlpha=night;c.globalCompositeOperation='lighter';c.drawImage(windows,0,0);c.restore();
+    for(const l of map.lamps){
+      c.save();c.globalAlpha=dusk;
+      glow(l.x,l.y-16*l.s,38*l.s,'#ffc05f9c');d.lamp(l.x,l.y,l.s);c.restore();
     }
   }
-  if(map.wards.length===1){
-    const p=travel(s*.24);
-    d.barge(map.wards[0].x*.53,h*(.15+.72*p),1.7,true);
-    d.barge(w*(.84-.72*p),h-82,1.5,false);
+  for(let i=0;i<97;i++){
+    const y=(i*61.28+s*8)%h,x=map.river(y)+Math.sin(i*321.6)*map.riverWidth*.38;
+    box('#efeddb77',x,y,6+3*Math.sin(i+s*3),1);
   }
-  for(const site of map.wards){
-    const {x,y,w:W,h:H,cw,ch,rw,unit,cols,lines,i}=site;
-    const ward=city.wards[i];
-    const t1=s*.415+i*5;
-    if(site.sites.some(l=>plots.get(l.n)?.business)){
-      const localScale=Math.min(1.5,unit/135);
-      cart(d,x+cw,y+H*(.09+.82*travel(t1)),localScale,true,Math.sin(t1)<0,s);
-      cart(d,x+W*(.09+.82*travel(t1+1)),y+ch,localScale,false,Math.sin(t1+1)<0,s);
-    }
-    if(ward?.spans){
-      const pos=travel(t1*.67);
-      // Cross shore to shore at the station, with headlamps pointing into the turn.
-      const ax=tall?x+cw*2:x+W*(.08+pos*.84);
-      const ay=tall?y+H*(.08+pos*.84):y+2*ch;
-      local(ax,ay,Math.max(.77,Math.min(1.9,unit/135)),()=>{
-        c.rotate((tall?Math.PI*.5:0)+(Math.sin(t1*.67)<0?Math.PI:0));
-        d.tram(0,0,1,false);
-      });
-    }
-    if(night>.01){
-      c.save();c.globalAlpha=night;
-      for(let ix=1;ix<cols;ix++)for(let iy=1;iy<lines;iy++){
-        const lx=x+cw*ix+rw*.79,ly=y+ch*iy-rw*.8;
-        glow(lx,ly,unit*.27,'#ffc64f9c');d.lamp(lx,ly,unit*.008);
-      }
-      c.restore();
-    }
-  }
-  for(const p of map.lots){
-    const a=plots.get(p.n),k=p.s;
-    local(p.x,p.y+13*k,k,()=>{
-      if(a.business==='mill'){
-        const power=a.mode==='power';
-        d.wheel(-24,-10,13,power,s*.98+p.n);
-        if(power){glow(-24,-10,19,'#70ecf6b5');d.bolt(-24,-10,1)}
-        for(let i=0;i<4;i++)oval('#b3fcffb0',-33+3*i,3+Math.sin(s*4+i)*1.5,1.5,.7);
-      }
-      if(a.business==='works'||a.business==='kiln'){
-        const x=a.business==='works'?15:23;
-        for(let i=0;i<5;i++){
-          const r=(s*.67+p.n*.28+i*.2)%1;
-          c.save();c.globalAlpha=(1-r)*.46;
-          oval('#f4ebd1',x+r*9+Math.sin(i+r*4)*2,-60-r*17,1.6+r*3.3);c.restore();
-        }
-        if(a.business==='kiln')glow(22,-7,13+Math.sin(s*6+p.n)*2,'#ffb93abd');
-      }
-      if(a.job)scaffold(d,t,a.job,s);
-      if(night>0&&a.business){
-        c.save();c.globalAlpha=night;
-        const left=a.business==='mill'?-19:a.business==='works'?-24:a.business==='depot'?-23:-24;
-        for(let i=0;i<a.lit;i++){
-          const y=-14-i*14;
-          for(const x of [left,left+11]){
-            box('#ffcd72',x,y,6.5,8,1);
-            line('#94542f',1,x+3,y,x+3,y+8);
-            glow(x+3,y+4,12,'#ffc456b5');
-          }
-        }
-        c.restore();
-      }
+  const by=(h+.16*h)*((s*.032+.28)%1)-.08*h;
+  if(!map.streets.some(r=>r.bridge&&Math.abs(along(r,.09).y-by)<map.riverWidth*.53))
+    local(map.river(by),by,Math.min(1.53,map.riverWidth/104),()=>{
+      c.rotate(-Math.atan2(map.river(by+10)-map.river(by-10),20));d.barge(0,0,1,true);
     });
+  traffic(d,map,city,s,night);
+  activity(d,map,s,night);
+  for(const p of map.lots){
+    const a=plots.get(p.n);
+    if(a.job)local(p.x,p.y+13*p.s,p.s,()=>scaffold(d,t,a.job,s));
   }
   flow(d,map,plots,city,t,reduced);
   if(!reduced)leaves(c,t,city.ending==='won');

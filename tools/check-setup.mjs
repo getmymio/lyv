@@ -37,6 +37,7 @@ async function checkFiles(){
       if(lesson!=='fourth-seal')required.add('public/games/'+lesson+'-vertical.mp4');
     }
   }
+  for(const sheet of ['land','homes','industry','terraces'])required.add('public/games/millwater-'+sheet+'.webp');
   for(const asset of ['europe','undermine','zaun','masters','apprentices','guests','tools','oak']){
     required.add('public/games/cork-'+asset+'.webp');
   }

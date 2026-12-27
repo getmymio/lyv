@@ -1,4 +1,5 @@
-const ink='#102631', gold='#ffdc8a', paper='#fff7d7', amber='#f7b440';
+const ink='#111f24', paper='#fffdf5', gold='#ffe1a1', alert='#ffad96', accent='#96dfcf';
+const face='"Segoe UI", Arial, sans-serif';
 const clip=(v,n)=>{const a=Array.from(String(v||''));return a.length>n?a.slice(0,n-1).join('')+'…':a.join('')};
 const timer=ms=>{const secs=Math.ceil(Math.max(0,ms)/1000);return Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')};
 const serviceNames={bread:'Bread',access:'Access',bricks:'Bricks',power:'Power'};
@@ -14,69 +15,64 @@ function symbol(d,kind,x,y,h){
   });
 }
 
+function marker(d,a,x,y,h){
+  const kind=a.eliminated?'×':a.parked?'Ⅱ':a.missing?'':a.bond?(a.paymentLate?'!':'$'):a.funded?'●':'…';
+  d.box(a.missing||a.eliminated||a.paymentLate?'#ab382a':'#515a58',x-h/2,y-h/2,h,h,2);
+  if(kind)d.text(kind,x,y,h*.77,a.funded?gold:paper,800,face,h-4);
+  else symbol(d,a.missing,x,y,h*.74);
+}
+
 export function placeLabels(d,map,plots,names,focus,t,reduced){
-  const {c,box,line,oval,poly,text}=d;
+  const {box,line,text}=d;
   for(const p of map.lots){
     const a=plots.get(p.n),active=p.n===focus;
-    const size=Math.min(29,Math.max(20,p.unit*.148)),h=size+6;
-    const flagged=!!(a.missing||a.eliminated||a.parked||a.bond||a.queued),w=Math.ceil(p.address.length*size*.65+17);
-    const x=p.x-(flagged?h*.42:0),y=p.tagY;
-    const colourSeal=active||a.gold;
-    const color=colourSeal?gold:ink,edge=colourSeal?'#fffadd':'#ffffff28';
+    const {w:room,h:height}=p.labelBounds;
+    const h=Math.min(height,Math.max(24,Math.min(32,p.unit*.16)));
+    const y=p.tagY,selected=active||a.gold;
+    const flagged=a.missing||a.eliminated||a.parked||a.bond||a.queued;
+    const flag=flagged?h:0;
+    // Keep the address and lit floors together even when 99 workshops share the valley.
+    const size=Math.min(h-5,22,room<99?17:21);
+    const addr=Math.round(size*(p.address.length===3?1.78:1.28))+7;
+    const count=a.floors?Math.min(size*1.5+5,room-addr-flag):0;
+    const name=names.get(p.n),budget=room*.92-addr-count-flag;
+    const tag=name&&budget>59&&p.ch>=135?clip(name,Math.floor((budget-7)/(size*.46))):'';
+    const tw=tag?Math.min(budget,tag.length*size*.46+9):0;
+    const w=addr+count+flag+tw,left=p.x-w/2,top=y-h/2;
+    const fill=selected?ink:paper;
+    box(selected?gold:'#101a20e6',left,top,w,h,3);
+    text(p.address,left+addr/2,y,size,fill,700,face,addr-5);
+    if(tag){
+      line(selected?'#111f2440':'#ffffff54',1,left+addr,y-h*.27,left+addr,y+h*.27);
+      text(tag,left+addr+tw/2,y,size*.9,fill,600,face,tw-7);
+    }
+    if(count){
+      const color=selected?ink:a.lit<a.floors?alert:gold;
+      text(a.lit+'/'+a.floors,left+addr+tw+count/2,y,size*.9,color,700,face,count-4);
+    }
+    if(flagged)marker(d,a,left+w-h/2,y,h);
     if(active){
-      box('#fff0a924',p.x-p.cw*.433,p.y-p.ch*.44,p.cw*.866,p.ch*.875,p.unit*.105);
-      c.lineWidth=3;c.strokeStyle=gold;c.stroke();
+      // This small locator follows the roof without outlining a rectangular plot.
+      const y0=p.y-p.ch*.29+(reduced?0:2.5*Math.sin(t*.005));
+      line(ink,8,p.x-10,y0-7,p.x,y0,p.x+10,y0-7);
+      line(gold,4,p.x-10,y0-7,p.x,y0,p.x+10,y0-7);
+    }
+    // A rooftop sheaf, bolt or road allows even a first-time owner to see the local affinity.
+    if(a.affinity && (active||!a.business) && !a.job){
+      const cx=p.x-p.cw*.31,cy=p.y-p.ch*.275;
+      d.oval('#183c37',cx,cy,12);
+      symbol(d,a.affinity,cx,cy,17);
     }
     if(a.job){
       const pct=Math.min(1,Math.max(0,(t-a.job.start)/Math.max(1,a.job.end-a.job.start)));
-      const left=p.x-p.cw*.31,up=p.y-p.ch*.385;
-      box('#152d35',left,up,p.cw*.62,9,4);
-      box(amber,left+2,up+2,Math.max(3,(p.cw*.62-4)*pct),5,2);
-      if(p.ch>168){
-        box('#172e35ee',left,up+10,p.cw*.62,24,4);
-        text(a.job.cmd.replace(/^!/,''),p.x,up+22,17,gold,700,'Arial',p.cw*.6);
+      box(ink,left,top-5,w,6,2);
+      box(accent,left+1,top-4,Math.max(2,(w-2)*pct),4,1);
+      if(p.ch>170 && room>135){
+        const width=Math.min(room,a.job.cmd.length*9+14);
+        box('#101a20e6',p.x-width/2,top-27,width,22,2);
+        text(a.job.cmd,p.x,top-16,17,accent,650,face,width-8);
       }
     }
-    box('#26321d94',x-w/2,y-h/2+3,w,h,6);
-    box(color,x-w/2,y-h/2,w,h,6);c.lineWidth=1.3;c.strokeStyle=edge;c.stroke();
-    text(p.address,x,y+1,size,colourSeal?ink:paper,800);
-    // A rooftop sheaf, bolt or road allows even a first-time owner to see the local affinity.
-    if(a.affinity && (active||!a.business) && !a.job){
-      const cx=p.x-p.cw*.32,cy=p.y-p.ch*.285;
-      oval('#184538',cx,cy,13);symbol(d,a.affinity,cx,cy,18);
-    }
-    if(flagged){
-      const cx=x+w/2+h*.51,kind=a.eliminated?'×':a.parked?'Ⅱ':a.missing?'':a.bond?(a.paymentLate?'!':'$'):a.funded?'coin':'wait';
-      oval(ink,cx,y,h*.56);oval(a.missing||a.eliminated||a.paymentLate?'#c93931':'#6c5128',cx,y,h*.48);
-      if(kind==='coin'){
-        oval(gold,cx,y,h*.32);
-        line('#98641c',3,cx,y-h*.17,cx,y+h*.17);
-      }else if(kind==='wait'){
-        const a=h*.22,b=h*.29;
-        poly(paper,cx-a,y-b,cx+a,y-b,cx,y);
-        poly(paper,cx-a,y+b,cx+a,y+b,cx,y);
-      }else if(kind)text(kind,cx,y+1,size-2,paper);
-      else symbol(d,a.missing,cx,y,h*.73);
-    }
-    const name=names.get(p.n);
-    if(name&&(active||p.ch>170)){
-      const label=clip(name,Math.floor((p.cw-20)/11)),th=p.ch>170?23:20,tw=Math.min(p.cw-10,Math.max(54,label.length*11+17));
-      const y0=p.ch>170?y+h*.52+th*.5+1:p.y-p.ch*.34;
-      box(active?'#ffe6a8':'#11303beb',p.x-tw/2,y0-th*.5,tw,th,5);
-      text(label,p.x,y0+1,th-4,active?ink:paper,700,'Arial',tw-10);
-    }
-  }
-}
-
-function rail(d,W,y,w,h){
-  const {c,box,oval,shade,line}=d;
-  const x=(W-w)/2;
-  box('#061f2ab8',x,y+4,w,h,12);
-  box(shade(y,y+h,'#223d43','#102931'),x,y,w,h,12);
-  c.strokeStyle='#cb9954';c.lineWidth=1.6;c.stroke();
-  line('#fae2a380',1.5,x+13,y+4,x+w-13,y+4);
-  for(const side of [x+12,x+w-12])for(const ty of [y+12,y+h-12]){
-    oval('#715230',side,ty+1,2.6);oval(gold,side,ty,2.3);
   }
 }
 
@@ -86,12 +82,16 @@ function status(city,plots,phase,t){
   if(!city.started)return ['Build a city',paper];
   if(city.checks?.length){
     const first=city.checks[0];
-    return first.lit<first.target?['First check missed','#ffa083']:['First check passed',gold];
+    return first.lit<first.target?['First check missed',alert]:['First check passed',gold];
   }
   const fault=city.seats.find(p=>p.missing);
-  if(fault)return ['Ward '+fault.address[0]+' · '+serviceNames[fault.missing]+' low','#ffa083'];
+  if(fault)return ['Ward '+fault.address[0]+' · '+serviceNames[fault.missing]+' low',alert];
   if(t<30000)return ['Build & supply',gold];
-  if(t<240000)return city.lit<city.target?['Raise more homes',gold]:['All homes lit','#94efd8'];
+  if(t<240000){
+    if(city.lit<city.target)return ['Raise more homes',gold];
+    if(t>=120000&&city.spans<city.required)return ['Connect the tram',gold];
+    return ['All homes lit',accent];
+  }
   if(t<300000)return ['Peak in '+timer(300000-t),gold];
   return ['Check in '+timer(345000-t),gold];
 }
@@ -116,64 +116,85 @@ function context(city,focus,plots,names,t){
   return null;
 }
 
-export function paintHud(d,map,city,plots,names,focus,phase,t,help){
-  const {width:W,height:H,tall}=map,{text,box,shade,line}=d;
-  const active=city.started&&!city.ending;
-  const bar=tall?82:55,topWidth=tall?1044:1440;
-  box(shade(0,bar+33,'#001521a1','#00152100'),0,0,W,bar+33);
-  rail(d,W,9,topWidth,bar);
-  const y=10+bar*.5;
-  const x=v=>W*.5+v*topWidth;
-  for(const frac of [-.295,-.104,.108,.332])line('#d1b57870',1.6,x(frac),y-bar*.27,x(frac),y+bar*.27);
-  d.wheel(x(-.459),y,16);
-  text('Millwater',x(-.383),y+1,tall?29:33,gold,700,'Georgia',topWidth*.128);
-  text(city.target?city.lit+' / '+city.target+' lit':city.started?city.seats.length+' plots':'1–99 builders',x(-.20),y+1,tall?28:27,paper,750,'Arial',topWidth*.173);
-  const [s,colour]=status(city,plots,phase,t);
-  text(s,x(0),y+1,25,colour,700,'Arial',topWidth*.19);
-  text(city.started&&t<120000?'Track in '+timer(120000-t):city.required?'Track  '+city.spans+' / '+city.required:'Tram survey',x(.22),y+1,25,paper,700,'Arial',topWidth*.195);
-  text(timer(360000-t),x(.41),y+1,31,gold,700,'monospace');
+function meter(d,x,y,width,value,total){
+  if(!total)return;
+  d.box('#ffffff52',x-width/2,y,width,3);
+  d.box(value>=total?accent:gold,x-width/2,y,width*Math.min(1,value/total),3);
+}
 
-  const row=tall?72:51;
-  const cmds=(Array.isArray(city.commands)&&city.commands.length?city.commands:['!build mill','!build works','!build depot','!build kiln','!me']).slice(0,6);
-  const width=tall?1035:Math.max(880,Math.min(1640,cmds.join('').length*16+cmds.length*64));
-  const cy=H-10-row/2;
-  rail(d,W,cy-row/2,width,row);
+function commands(d,map,city){
+  const {height:H,width:W,tall}=map,{box,text,line,shade}=d;
+  const row=tall?94:72,y=H-row*.44;
+  box(shade(H-row-12,H,'#08131b00','#08131bc9','#08131bf5'),0,H-row-12,W,row+12);
   if(city.ending){
-    text(city.reason||'The run is complete',W*.5,cy+1,26,paper,750,'Arial',width-60);
-  }else{
-    const units=cmds.map(cmd=>cmd.length+3),denom=units.reduce((a,b)=>a+b,0);
-    let start=(W-width)/2+13;
-    for(const [i,cmd] of cmds.entries()){
-      const dx=(width-26)*units[i]/denom;
-      text(cmd,start+dx*.5,cy+1,tall?25:24,i===0?gold:paper,700,'monospace',dx-17);
-      start+=dx;
-      if(i<cmds.length-1)line('#f5d99f70',1.5,start,cy-12,start,cy+12);
-    }
+    text(city.reason||'The run is complete',W/2,y,26,paper,600,face,W-80);
+    return;
   }
-
-  const notice=active?context(city,focus,plots,names,t):null;
-  if(notice && !help){
-    const w=Math.max(215,Math.min(W*.8,notice.join('').length*12+50));
-    box('#102731f6',(W-w)/2,bar+13,w,32,6);
-    text(notice.join('   ·   '),W/2,bar+30,21,paper,700,'Arial',w-20);
+  const choices=city.commands?.length?city.commands:['!build mill','!build works','!build depot','!build kiln','!me'];
+  const units=choices.map(cmd=>cmd.length+4),total=units.reduce((sum,n)=>sum+n,0);
+  const width=Math.min(W-45,total*(tall?16:17));
+  let left=(W-width)/2;
+  for(const [i,cmd] of choices.entries()){
+    const w=width*units[i]/total;
+    if(i)line('#fcfaea66',1.5,left,y-10,left,y+10);
+    text(cmd,left+w*.5,y,tall?29:26,i===0?gold:paper,650,face,w-24);
+    left+=w;
   }
+}
 
+function noticeboard(d,map,city,plots,names,help){
+  const won=city.ending==='won',awards=city.awards||[];
+  const seals=won?city.seats.filter(a=>a.gold).length:0;
+  const title=city.ending?(won?'The first night tram':'The last ferry'):help?'Town ledger':'Millwater';
+  const sub=city.ending?(won?'Homes supplied · Track complete'+(seals?' · Gold seals '+seals:''):'Departure missed'):
+    help&&city.stakes==='charter'?'!bond · Pay 1 at 3:30 and 4:30 elapsed. !settle returns the terrace.':
+    'Light two floors per business. Finish the night tram.';
+  const x=map.width/2,y=map.hud.top.h+18,w=Math.min(982,map.width-76);
+  const list=city.ending?awards.slice(0,3):[];
+  const height=city.ending?list.length?191:122:155;
+  d.box('#0b191fe8',x-w/2,y,w,height,4);
+  d.box(gold,x-47,y,94,3);
+  d.text(title,x,y+44,48,paper,600,'Georgia',w-48);
+  d.text(sub,x,y+92,25,gold,600,face,w-50);
+  for(const [i,a] of list.entries()){
+    const span=(w-38)/list.length,cx=x+(i-(list.length-1)/2)*span;
+    const name=names.get(a.n)||plots.get(a.n)?.address;
+    d.text(a.title+(a.value?' · '+a.value:''),cx,y+134,21,accent,600,face,span-10);
+    d.text(clip(name,22),cx,y+162,23,paper,700,face,span-10);
+  }
+  if(!city.ending){
+    const hint=help?'!build mill    !floor 2    !upgrade    !works tram    !me':'Type !build mill or !join in chat';
+    d.text(hint,x,y+128,23,accent,600,face,w-50);
+  }
+}
+
+export function paintHud(d,map,city,plots,names,focus,phase,t,help){
+  const {width:W,tall}=map,{box,text,shade}=d;
+  const [state,color]=status(city,plots,phase,t);
+  const h=map.hud.top.h,y=tall?42:32;
+  box(shade(0,h,'#08131bf2','#08131bb8','#08131b00'),0,0,W,h);
+  const span=Math.min(1330,W-18),mid=W/2;
+  const x=f=>mid+span*f;
+  text('Millwater',x(-.405),y,34,paper,700,'Georgia',span*.17);
+  const owners=city.seats.length;
+  const housing=city.target?city.lit+' / '+city.target+' lit':city.started?owners+(owners===1?' plot':' plots'):'1–99 builders';
+  const survey=city.started&&t<120000;
+  const track=survey?'Track in '+timer(120000-t):city.required?'Track  '+city.spans+' / '+city.required:'Tram survey';
+  text(housing,x(-.21),y,27,paper,650,face,span*.163);
+  text(state,x(.017),y,25,color,650,face,span*.248);
+  text(track,x(.255),y,26,paper,650,face,span*.185);
+  text(timer(360000-t),x(.431),y,33,gold,700,face,span*.118);
+  meter(d,x(-.21),y+20,span*.127,city.lit,city.target);
+  if(!survey)meter(d,x(.255),y+20,span*.127,city.spans,city.required);
+  commands(d,map,city);
   if(help||!city.started||city.ending){
-    const won=city.ending==='won',awards=city.awards||[];
-    const seals=won?city.seats.filter(a=>a.gold).length:0;
-    const title=city.ending?(won?'The first night tram':'The last ferry'):help?'Town ledger':'Millwater';
-    const sub=city.ending?(won?'Homes supplied · Track complete'+(seals?' · Gold seals '+seals:''):city.reason||'Service missed'):
-      help&&city.stakes==='charter'?'!bond · Pay 1 at 3:30 and 4:30 elapsed. !settle returns the terrace.':
-      'Light two floors per business. Finish the night tram.';
-    const extra=city.ending?awards.slice(0,3).map(a=>{
-      const name=clip(names.get(a.n)||plots.get(a.n)?.address||'',awards.length>2?10:16);
-      return a.title+(a.value?' '+a.value:'')+' · '+name;
-    }).join('    '):
-      help?'!build mill    !floor 2    !upgrade    !works tram    !me':'Type !build mill or !join in chat';
-    const w=Math.min(940,W-84),y0=city.ending?H*.36:H*.42;
-    rail(d,W,y0,w,extra?165:131);
-    text(title,W*.5,y0+44,51,gold,700,'Georgia',w-60);
-    text(sub,W*.5,y0+94,28,paper,750,'Arial',w-62);
-    if(extra)text(extra,W*.5,y0+134,25,'#a7eee1',700,'Arial',w-56);
+    noticeboard(d,map,city,plots,names,help);
+    return;
+  }
+  const notice=context(city,focus,plots,names,t);
+  if(notice){
+    const caption=notice.join('   ·   '),w=Math.min(W-60,caption.length*12+42);
+    box('#101a20e6',mid-w/2,y+29,w,34,3);
+    text(caption,mid,y+46,22,paper,600,face,w-24);
   }
 }

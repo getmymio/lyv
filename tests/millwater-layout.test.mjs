@@ -9,13 +9,14 @@ const load = count=>({seats:Array.from({length:count},(_,i)=>({
 const overlap = (a,b)=>a.x<b.x+b.w && b.x<a.x+a.w && a.y<b.y+b.h && b.y<a.y+a.h;
 
 test('both native Millwater projections keep every roof and label on city land, clear of the HUD',()=>{
-  for(let i=1;i<=99;i++){
-    const model=load(i);
+  for(const seed of [0,1,2])for(let i=1;i<=99;i++){
+    const model={...load(i),seed};
     for(const [w,h] of [[1920,1080],[1080,1920]]){
       const map=layoutMillwater(model,w,h);
       assert.deepEqual(map.lots.map(p=>p.address),model.seats.map(p=>p.address));
       assert.equal(new Set(map.lots.map(p=>p.n)).size,i);
       for(const p of map.lots){
+        assert.ok(p.x-p.cw*.45>map.bank(p.y),p.address+' too close to the river');
         for(const b of [p.roofBounds,p.labelBounds]){
           assert.ok(b.x>=0 && b.y>=0 && b.x+b.w<=w && b.y+b.h<=h,p.address);
           assert.ok(!overlap(b,map.hud.top) && !overlap(b,map.hud.bottom),p.address);
@@ -25,6 +26,20 @@ test('both native Millwater projections keep every roof and label on city land, 
         }
       }
     }
+  }
+});
+
+test('shared streets follow the bank, vary by seed and stay fixed when a shop changes',()=>{
+  for(const [w,h] of [[1920,1080],[1080,1920]])for(const n of [1,20,50,99]){
+    const s={...load(n),seed:1},m=layoutMillwater(s,w,h);
+    assert.equal(m.sites.length,m.wards.length*12);
+    assert.equal(new Set(m.sites.map(p=>p.address)).size,m.sites.length);
+    assert.ok(m.streets.some(r=>r.points.length>10 && Math.max(...r.points.map(v=>v.y))-Math.min(...r.points.map(v=>v.y))>12));
+    assert.ok(m.lots.every(p=>p.x-p.cw*.4>m.bank(p.y)));
+    const positions=map=>map.lots.map(p=>[p.address,p.x,p.y,p.slot]);
+    s.seats[0].business='works';
+    assert.deepEqual(positions(layoutMillwater(s,w,h)),positions(m));
+    assert.notDeepEqual(positions(layoutMillwater({...s,seed:2},w,h)),positions(m));
   }
 });
 
