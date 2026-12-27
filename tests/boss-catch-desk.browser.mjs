@@ -28,11 +28,27 @@ try{
   }
   const page=await tab();
   const state=async()=>fetch(base+'/api/games?mode=rehearsal').then(r=>r.json());
+  async function until(test){
+    const deadline=Date.now()+6000;
+    while(!test(await state())){
+      assert.ok(Date.now()<deadline,String(test));
+      await page.waitForTimeout(24);
+    }
+  }
   const button=id=>page.locator('[data-gm="'+id+'"]').first();
   await page.goto(base+'/#games');
   await page.locator('button.gm-card[data-game="boss"]').click();
+  const portraits=page.locator('.gm-portraits');
+  await portraits.waitFor();
+  assert.equal(await portraits.locator('input[name=champion]').count(),9);
+  assert.equal(await portraits.locator(':checked').inputValue(),'jinra');
+  await portraits.locator('label').filter({hasText:'Orrin'}).click();
+  await page.locator('#gm-technique small').filter({hasText:'Execution Arc'}).waitFor();
+  assert.equal(await portraits.locator(':checked').inputValue(),'orrin');
   await button('start').click();
   await page.selectOption('select[name=giant]','!catch high');
+  const first=await state();
+  assert.equal(first.scene.boss.champion,'orrin');
   await Promise.all([
     page.waitForResponse(r=>r.url()===base+'/api/games'&&r.request().method()==='POST'&&r.request().postData()?.includes('practiceBoss')&&r.ok()),
     button('practiceBoss').click()
@@ -43,6 +59,32 @@ try{
   await page.locator('.gm-chat button').click();
   await page.waitForFunction(()=>document.querySelector('.gm-seat')?.textContent.includes('#1'));
   assert.equal((await state()).scene.boss.seats[0].body,'hook');
+  await button('fight').click();
+  await page.waitForFunction(()=>document.activeElement.matches('.gm-fight-seat'));
+  assert.match(await page.locator('.gm-fight-bar').textContent(),/Execution Arc at 40/);
+  assert.ok(await page.locator('.gm-ring').evaluate(el=>el.scrollHeight<=el.clientHeight+1));
+  await until(v=>v.scene.boss.t>0);
+  await page.keyboard.down('ArrowLeft');
+  await until(v=>v.scene.boss.fight.x<0);
+  await page.keyboard.up('ArrowLeft');
+  for(const code of ['a','a','s']){
+    await page.keyboard.press(code);
+    await page.waitForTimeout(155);
+  }
+  await until(v=>v.scene.boss.fight.move?.name==='flurry');
+  if(out)await page.screenshot({path:join(out,'fight.png')});
+  await page.waitForTimeout(700);
+  await page.keyboard.down('f');
+  await until(v=>v.scene.boss.fight.guard);
+  await page.keyboard.press('Escape');
+  await page.keyboard.up('f');
+  await page.locator('.gm-ring').waitFor({state:'hidden'});
+  await until(v=>!v.scene.boss.fight.guard);
+  const chat=page.locator('input[name=chat]');
+  await chat.fill('');
+  await chat.pressSequentially('asdfgeq');
+  assert.equal(await chat.inputValue(),'asdfgeq');
+  assert.equal((await state()).scene.boss.fight.move,null);
   await page.selectOption('[name=size]','99');
   await button('crowd').click();
   await page.waitForFunction(()=>document.querySelector('.gm-players')?.textContent.includes('99'));
@@ -51,16 +93,39 @@ try{
     const p=await tab(w,h);
     await p.goto(base+'/display?widget=games&layout='+layout,{waitUntil:'domcontentloaded'});
     const canvas=p.locator('canvas.gm-boss-canvas');
-    await canvas.waitFor();
+    await p.waitForSelector('canvas.gm-boss-canvas[data-ready="true"]');
+    assert.equal(await p.locator('.gm-fight-seat,.gm-fight-bar').count(),0);
     const dims=await canvas.evaluate(c=>[c.width,c.height,Math.round(c.getBoundingClientRect().width),Math.round(c.getBoundingClientRect().height)]);
     assert.deepEqual(dims,[w,h,w,h]);
     assert.match(await canvas.getAttribute('aria-label'),/99 players/);
     outputs.push(p);
     if(out)await p.screenshot({path:join(out,layout+'-obs.png')});
   }
+  // Two independent OBS pages display the same fight. Only the focused host
+  // can send inputs. Switching away from Lyv must not leave a held guard.
+  const readGuard=(p,guard)=>p.waitForFunction(expectGuard=>
+    document.querySelector('canvas.gm-boss-canvas').getAttribute('aria-label').includes('Guard')===expectGuard,guard);
+  for(const p of outputs){
+    await p.keyboard.down('f');
+    await p.waitForTimeout(100);
+    assert.equal((await state()).scene.boss.fight.guard,false);
+    await p.keyboard.up('f');
+  }
+  await page.bringToFront();
+  await button('fight').click();
+  await page.keyboard.down('f');
+  await until(v=>v.scene.boss.fight.guard);
+  await Promise.all(outputs.map(p=>readGuard(p,true)));
+  if(out)await Promise.all([page,...outputs].map((p,i)=>p.screenshot({path:join(out,['host','wide','tall'][i]+'-guard.png')})));
+  await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  await until(v=>!v.scene.boss.fight.guard);
+  await Promise.all(outputs.map(p=>readGuard(p,false)));
+  await page.keyboard.up('f');
+  await page.keyboard.press('Escape');
+  await page.locator('.gm-ring').waitFor({state:'hidden'});
   await button('interact').click();
-  await page.waitForFunction(async()=> (await fetch('/api/games?mode=rehearsal').then(r=>r.json())).turn>=99);
-  await page.waitForFunction(async()=> (await fetch('/api/games?mode=rehearsal').then(r=>r.json())).scene.boss.t>1000);
+  await until(v=>v.turn>=99);
+  await until(v=>v.scene.boss.t>1000);
   await button('pause').click();
   await page.waitForFunction(()=>document.querySelector('.gm-phase')?.textContent.includes('Paused'));
   const frozen=await state();
@@ -74,7 +139,12 @@ try{
   await button('finish').click();
   await button('again').click();
   await page.locator('select[name=giant]').waitFor();
-  assert.equal((await state()).players,0);
+  const rematch=await state();
+  assert.notEqual(rematch.round,first.round);
+  assert.equal(rematch.players,0);
+  assert.equal(rematch.scene.boss.champion,'orrin');
+  assert.equal(rematch.scene.boss.fight.champion,'orrin');
+  assert.equal(rematch.scene.boss.fight.meter,0);
   for(const p of outputs)await p.close();
   for(const [w,h] of [[1920,1080],[390,844]]){
     const p=await tab(w,h);
@@ -85,20 +155,25 @@ try{
       el.muted=true;
       el.textTracks[0].mode='hidden';
       await el.play();
-      el.currentTime=78;
+      const captions=el.querySelector('track');
+      if(captions.readyState<2)await new Promise((resolve,reject)=>{
+        captions.addEventListener('load',resolve,{once:true});
+        captions.addEventListener('error',()=>reject(new Error('Caption track failed to load.')),{once:true});
+      });
+      el.currentTime=105;
       await new Promise(resolve=>el.addEventListener('seeked',resolve,{once:true}));
       el.pause();
       return [el.videoWidth,el.videoHeight,el.duration,el.textTracks[0].cues?.length];
     });
     console.log(w,h,info);
     assert.deepEqual(info.slice(0,2),w>h?[1920,1080]:[1080,1920]);
-    assert.ok(Math.abs(info[2]-82.1)<.09);
-    assert.equal(info[3],33);
+    assert.ok(Math.abs(info[2]-119.90)<.09);
+    assert.equal(info[3],38);
     if(out)await p.screenshot({path:join(out,'guide-'+w+'.png')});
     await p.close();
   }
   assert.deepEqual(errors,[]);
-  console.log('Desk, practice boss, 99 seats, OBS, pause, restart, both video tracks, captions and seeking passed.');
+  console.log('Fighter selection, practice boss, 99 seats, OBS, pause, rematch, both video tracks, captions and seeking passed.');
 }finally{
   if(errors.length)console.error(errors);
   if(out)await writeFile(join(out,'browser-errors.json'),JSON.stringify(errors));

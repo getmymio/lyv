@@ -1,3 +1,5 @@
+import {champions,championFor,alternateCost} from './boss-champions.js';
+import {bossController} from './boss-controller.js';
 import {html,icon} from '../ui.js';
 import {catalogue,artStyle,artNames,illustration,stage,subscribe,resultTitle} from './stage.js';
 import {mountPlayerDesk} from './panel-desk.js';
@@ -13,7 +15,7 @@ const searchTerms={
   'ferry-hungry':'cooperative co-op cooking chefs kitchen noodles rice eggs food boat ferry harbour harbor pantry dinner restaurant rescue service',
   'borrowed-walls':'medieval politics intrigue political succession duchy claimant alliances pact houses bribe expose envoy estate horse riding strategy competitive solo hart fox boar keep abbey ford',
   millwater:'cooperative city builder economy industry housing transport railway tram planning infrastructure power mill',
-  boss:'streamer versus chat boss fight circus cannon slingshot fighter hook bell acrobat stunt',
+  boss:'streamer versus chat boss fight signature arena Jinra Vey Brann Soryn Razek Varro Silt Morrow Orrin minion cannon slingshot warrior hook bell keyboard arcade brawler combo',
   wagons:'co-op cooperative cosy cozy caravan camp ferry rescue bell lantern hunt gift woodland stories animals journey fish forage planting habitats cottage pond garden nest',
   aisle:'co-op cooperative supermarket grocery groceries retail shop simulator cashier scanner checkout delivery dock till trolley stock milk pennybridge',
   cork:'alchemy potion tavern merchant shopkeeper grey market Prague Europe wedding Azeroth Undermine Warcraft Runeterra Piltover Zaun League of Legends',
@@ -78,6 +80,14 @@ function library(v) {
 function settings(v,live,id){
   return `<div class="panel gm-stack gm-round">
     <h2>Round setup</h2>
+    ${id==='boss'?`<fieldset class="gm-roster">
+      <legend>Choose your fighter</legend>
+      <div class="gm-portraits">${champions.map((c,i)=>`<label>
+        <input type="radio" name="champion" value="${c.id}" ${i?'':'checked'} aria-describedby="gm-technique">
+        <span style="--face-x:${i%3*50}%;--face-y:${Math.floor(i/3)*50}%;--accent:${c.tint}"><i></i>${c.name}</span>
+      </label>`).join('')}</div>
+      <div id="gm-technique" aria-live="polite"><strong></strong><span></span><small></small></div>
+    </fieldset>`:''}
     ${id==='millwater'?`<label>Town rules<select name="stakes" aria-describedby="gm-stakes-note">
       <option value="crew">Cooperative</option><option value="charter">Charter · optional loans</option>
     </select></label><small id="gm-stakes-note" role="status"></small>`:''}
@@ -112,7 +122,7 @@ function settings(v,live,id){
       id==='ferry-hungry'?'<small>1–99 chefs. The first !join starts three 110-second crossings. Allow 0.8 seconds between orders.</small>':
       id==='borrowed-walls'?'<small>1–99 envoys. The first !join starts five 42-second days. Allow 3 minutes 30 seconds and leave 0.8 seconds between orders.</small>':
       id==='millwater'?'<small>1–99 owners. First !join or !build starts six minutes. Allow 0.8 seconds between orders.</small>':
-      id==='boss'?'<small>1–99 acrobats plus the streamer. The first fighter starts the three-minute clock. Orders repeat four times. Allow 0.8 seconds between moves.</small>':
+      id==='boss'?'<small>1–99 warriors plus the streamer. The first fighter starts the three-minute clock. Chat orders last four volleys. Streamer keyboard controls are real time.</small>':
       id==='wagons'?'<small>1–99 wagons. The first !join or valid gift starts the clock. Allow 0.8 seconds between orders from the same chatter.</small>':
       id==='aisle'?'<small>The first worker starts the clock. Up to 99 can join. Allow 0.8 seconds between orders from the same player.</small>':
       id==='cork'?'<small>The first brewer starts the clock. Take ten orders and settle any returns. Players can join through order eight.</small>':
@@ -238,7 +248,7 @@ function chatCommands(v,seat){
 function rehearsal(scene) {
   const numbered=scene.tower||scene.shop||scene.storm||scene.seal||scene.cork||scene.aisle||scene.wagons||scene.millwater||scene.walls||scene.ferry||scene.boss?.seats;
   return `<div class="panel gm-stack gm-practice">
-    ${scene.boss?.seats?`<label class="gm-row">Boss menu<select name="giant">
+    ${scene.boss?.seats?`<label class="gm-row gm-boss-legacy">Chat defence<select name="giant">
       <optgroup label="Guard">${['!catch high','!catch mid','!catch low','!bat high','!bat mid','!bat low','!stomp'].map(c=>`<option>${c}</option>`).join('')}</optgroup>
       <optgroup label="Return">${['cannon','sling','drop'].map(c=>`<option>!return ${c}</option>`).join('')}</optgroup>
       <optgroup label="Sweep">${['high','mid','low'].map(c=>`<option>!sweep ${c}</option>`).join('')}</optgroup>
@@ -287,7 +297,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
   const root=target.firstElementChild, find=q=>root.querySelector(q), area=find('.gm-area');
   find('[data-monitor=wide]').href=link(false)+'&monitor=1';
   find('[data-monitor=tall]').href=link(true)+'&monitor=1';
-  let board,players,latest,selected='',layout='',busy=false,offline=false,closed=false;
+  let fight,board,players,latest,selected='',layout='',busy=false,offline=false,closed=false;
   const audio=createGameAudio();
   let listening,exampleTurn=0,editingMix=false,savingMix=false,pendingMix;
   function readMix(){
@@ -339,7 +349,8 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       b.disabled=busy||offline||b.dataset.gm==='resolve'&&!latest.votes||
         b.dataset.gm==='crowd'&&(latest.phase!=='open'||latest.animating||(!latest.simulated&&latest.players>=Number(find('[name=size]').value)))||
         b.dataset.gm==='interact'&&(latest.phase!=='open'||latest.animating)||
-        b.dataset.gm==='practiceBoss'&&latest.phase!=='open'||
+        b.dataset.gm==='fight'&&latest.phase!=='open'||
+        b.dataset.gm==='practiceBoss'&&(latest.phase!=='open'||latest.scene.boss.fight.active)||
         b.dataset.gm==='host'&&(latest.phase!=='open'||latest.votes>0||latest.animating)||
         b.hasAttribute('data-move')&&((latest.phase!=='open'&&!latest.scene?.results?.left)||latest.animating);
     }
@@ -385,6 +396,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       pendingMix=null;
       layout=next;
       showGuide?.(id||'games',mode,!idle);
+      fight?.destroy(); fight=null;
       board?.destroy(); board=null;
       players?.destroy(); players=null;
       find('.gm-bar h2').textContent=id?catalogue[id][0]:'Game library';
@@ -424,6 +436,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
           `<div class="panel gm-stack gm-round">
             <div class="gm-row"><h2 class="gm-phase"></h2><span class="badge gm-state"></span></div>
             <strong class="gm-players"></strong>
+            ${id==='boss'&&!ended?button('fight','Fight as boss','primary'):''}
             <p class="gm-explain"></p>
             <div class="gm-host" hidden><h3>Host move</h3><div class="actions"></div><small>Choose before the first chat order.</small></div>
             ${ended?button('again','Play again','primary')+button('clear','Back to games'):
@@ -446,6 +459,17 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       area.insertAdjacentHTML('beforeend','<div class="gm-stack gm-player-desk"></div>');
       players=mountPlayerDesk(find('.gm-player-desk'),{json,session,mode});
       board=stage(find('.gm-preview'));
+      if(id==='boss'&&idle){
+        const roster=find('.gm-portraits');
+        import('./boss-faces.js').then(({faceSheet})=>{
+          if(roster.isConnected)roster.style.setProperty('--faces',`url("${faceSheet}")`);
+        });
+      }
+      if(id==='boss'&&!idle&&!ended)fight=bossController(root,v.round,championFor(v.scene.boss.champion),async packet=>{
+        if(latest?.round!==packet.round||latest.phase!=='open')return;
+        await json('/api/games',{method:'POST',headers:{'Content-Type':'application/json',
+          'X-Lyv-Action':await session(),'X-Lyv-Mode':mode},body:JSON.stringify(packet)});
+      });
     }
     if (!id) {lock();return;}
     const data=idle?{...v.preview[id],phase:'preview',id}:v;
@@ -453,7 +477,15 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       if(!editingMix&&!savingMix)refreshLevels(data.mix);
       audio.update(data,'desk');
     }
-    if(idle&&id==='millwater'){
+    if(idle&&id==='boss'){
+      const champ=championFor(find('[name=champion]:checked').value);
+      find('#gm-technique strong').textContent=champ.name+' · '+champ.arena;
+      find('#gm-technique span').textContent=champ.lore;
+      find('#gm-technique small').textContent='E · '+champ.signature+' at 40 meter. '+champ.effect+
+        ' R · '+champ.alternate+' at '+alternateCost+'. '+champ.alternateEffect;
+      board.update({...data,scene:{...data.scene,boss:{...data.scene.boss,champion:champ.id,
+        fight:{...data.scene.boss.fight,champion:champ.id}}}});
+    }else if(idle&&id==='millwater'){
       const stakes=find('[name=stakes]').value;
       find('#gm-stakes-note').textContent=stakes==='charter'?
         'Owners can borrow against a loft. Two missed payments can cost them their block.':
@@ -491,6 +523,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       const city={europe:data.scene.seal.city,ironforge:'High Seat',demacia:'High Silvermere'}[campaign];
       board.update({...data,scene:{...data.scene,seal:{...data.scene.seal,campaign,city}}});
     }else board.update(data);
+    fight?.update(v);
     players.update(data);
     find('.gm-instructions p').textContent=id==='ferry-hungry'?
       'Send !join, then !me to find your stove. Try !cook egg then !finish rice. With friends, send !pass 12 to the open rice or noodles at stove 12. !pass safe tries a partner, then the pantry. Match the special for a lunch box. Use !cool before a rush burns. Feed the last ferry and at least one earlier boat.':
@@ -499,7 +532,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       id==='millwater'?
       'Try !build mill for bread, !build works for power or !build depot for access. Use !me to find your plot. Add a loft with !floor 2 and help lay track with !works tram from 2:00. Hold enough lit floors at 5:45 and 6:00.':
       id==='boss'?
-      'Type !join, then !me to find your fighter. Try !cannon high hook against a cannon return, !spawn fuse against a drop or !sling low over a stomp. Renew four shots with !again. '+(live?'As the broadcaster, choose !catch high, !bat mid or !stomp. Use !return cannon, !return sling or !return drop.':'Use the boss menu to practise a catch and a return.'):
+      'Click Fight as boss. Face a shot with ← or →, then strike as it reaches you. A jabs mid, S kicks high or mid, D punches high. Tap A A S for both sides, A S D to launch, S A D for a long ram or A D S to sweep both sides low and mid. F guards and G throws. Spend meter on E at 40, R at '+alternateCost+' or Q at 100. Esc returns here. Viewers type !join, !me to find their fighter, !cannon high hook or !sling low. !again reloads.':
       id==='wagons'?
       'Claim a wagon with !join. Type !me to spot it. Use the current ticket to give one tool. Row across the river, water and pick fruit, then aim a beacon. You can also lend or echo. Follow clues for dishes and build homes for animals. Win two stops for a reunion.':
       id==='aisle'?
@@ -520,6 +553,10 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       const ferry=v.scene?.ferry;
       const walls=v.scene?.walls;
       const giant=id==='boss'?v.scene.boss:null;
+      if(giant&&!live&&!ended){
+        find('.gm-boss-legacy').hidden=giant.fight.active;
+        find('[data-gm=practiceBoss]').hidden=giant.fight.active;
+      }
       const wagons=v.scene?.wagons;
       const aisle=v.scene?.aisle;
       const cork=v.scene?.cork;
@@ -547,7 +584,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
         ferry?(!ferry.started?'Send !join to start breakfast.':`Boat ${ferry.boat}/3 · ${ferry.special} · ${ferry.manifest.served}/${ferry.manifest.target} fed. ${ferry.hint}`):
         walls?(!walls.started?'Send !join to open the council.':`Day ${walls.day}/5 · ${walls.card.title}. ${walls.hint}`):
         city?(!city.started?'Send !join or !build mill to start the clock.':v.stats.join(' · ')+'. '+v.hint):
-        giant?(!giant.started?'Send !join to begin. ':v.stats.join(' · ')+'. ')+(live?'Broadcaster chat · !catch high · !bat mid · !stomp · !return cannon · !sweep low':v.hint):
+        giant?(!giant.started?'Send !join to begin. ':v.stats.join(' · ')+'. ')+(giant.fight.active?'Keyboard fight · Resume with Fight as boss.':live?'Click Fight as boss, then face the shot.':'Add a crowd, then select Fight as boss.'):
         wagons?!wagons.started?'Send !join to start the journey.':
           wagons.phase==='supper'?'Supper · '+supperReport(wagons):
           `${wagons.title} · Ticket ${wagons.ticket} · ${Math.ceil(wagons.stopMs/wagons.rate/1000)}s to departure · ${wagons.chairs}/${wagons.target} chairs${wagons.phase==='travel'?' · Last favours':''}`:
@@ -731,7 +768,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
     if(action==='copy'||action==='portrait') return copy(link(action==='portrait'),action==='portrait'?'Portrait link':'Landscape link');
     if(action==='prompt'&&latest.scene?.ferry)return copy(ferryPrompt(latest),'Chat prompt');
     if(action==='prompt'&&latest.scene?.walls)return copy(wallsPrompt(latest),'Chat prompt');
-    if(action==='prompt') return copy(latest.id==='millwater'?'Millwater · Claim a plot with !build mill, !build works or !build depot. Find it with !me. Add !floor 2 and help with !works tram from 2:00. Keep the city lit!':latest.id==='boss'?'Boss, Catch! · Ring all three bells. Try !cannon high hook, !sling low or !spawn fuse. !again renews four shots. Find your number with !me.':latest.scene?.wagons?wagonPrompt(latest.scene.wagons):latest.scene?.aisle?
+    if(action==='prompt') return copy(latest.id==='millwater'?'Millwater · Claim a plot with !build mill, !build works or !build depot. Find it with !me. Add !floor 2 and help with !works tram from 2:00. Keep the city lit!':latest.id==='boss'?'Boss, Catch! · Ring all three bells. Try !cannon high hook, !sling low or !spawn fuse. !again renews four volleys. Find your number with !me.':latest.scene?.wagons?wagonPrompt(latest.scene.wagons):latest.scene?.aisle?
       'Aisle 99 · '+(latest.scene.aisle.closed?'Intake closed. Use !me to find your apron.':'Type !join to clock in and !me to find your apron.')+
       ' Choose a job with '+latest.scene.aisle.commands.filter(cmd=>!['!join','!me','!help'].includes(cmd)).join(' or ')+
       '. Make a profit, sell at least 75% and clear every notice!':
@@ -749,6 +786,11 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       latest.prompt+' '+chatCommands(latest).join(' / '),'Chat prompt');
     if(offline || !latest) return;
     const v=latest;
+    if(action==='fight'){
+      fight.open();
+      fight.update(v);
+      return;
+    }
     const round={round:v.round,turn:v.turn};
     if(action==='listen'){
       if(listening)return stopExample();
@@ -771,11 +813,11 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
         await control({action,...round,size});
       }
       else if(action==='start') await control({action,id:selected,mix:readMix(),pace:find('[name=pace]')?.value??'normal',
-        campaign:find('[name=campaign]')?.value,stakes:find('[name=stakes]')?.value,
+        champion:find('[name=champion]:checked')?.value,campaign:find('[name=campaign]')?.value,stakes:find('[name=stakes]')?.value,
         anonymous:find('[name=anonymous]').checked,visible:find('[name=visible]').checked,bot:!!find('[name=bot]')?.checked});
       else if(action==='again'){
         await control({action:'clear',...round});
-        if(!closed) await control({action:'start',id:v.id,campaign:v.scene?.cork?.campaign??v.scene?.seal?.campaign,stakes:v.scene?.millwater?.stakes??v.scene?.wagons?.stakes??v.scene?.aisle?.stakes,pace:v.pace,anonymous:v.anonymous,visible:v.visible,bot:v.bot});
+        if(!closed) await control({action:'start',id:v.id,champion:v.scene?.boss?.champion,campaign:v.scene?.cork?.campaign??v.scene?.seal?.campaign,stakes:v.scene?.millwater?.stakes??v.scene?.wagons?.stakes??v.scene?.aisle?.stakes,pace:v.pace,anonymous:v.anonymous,visible:v.visible,bot:v.bot});
       } else if (action==='chat' && !live) {
         const field=find('[name=chat]');
         const text=move||field.value.trim();
@@ -813,7 +855,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
     if(listening)example();
   });
   root.addEventListener('change',e=>{
-    if(e.target.matches('[name=campaign],[name=pace],[name=stakes]')&&latest?.phase==='idle')render(latest);
+    if(e.target.matches('[name=campaign],[name=champion],[name=pace],[name=stakes]')&&latest?.phase==='idle')render(latest);
     if(e.target.matches('[name=size],[name=viewer]')&&!offline&&latest){
       if(latest.practiceSeats)render(latest);
       else lock();
@@ -835,11 +877,12 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
   root.addEventListener('submit',e=>{e.preventDefault();void run('chat');});
   const stop=subscribe(live,false,render,()=>{
     offline=true;
+    fight?.leave();
     stopExample();
     editingMix=false;
     pendingMix=null;
     feedback('Game controls disconnected. Trying again…',true);
     lock();
   });
-  return ()=>{closed=true;stopExample();stop();board?.destroy();players?.destroy();};
+  return ()=>{closed=true;fight?.destroy();stopExample();stop();board?.destroy();players?.destroy();};
 }

@@ -139,6 +139,16 @@ test('Boss bells, saves and final ring-outs sound once per event even when sever
   assert.equal(gameCue(scene(hit),scene(hit,{id:12,out:true})),'danger');
 });
 
+test('Warden combat cues follow a new contact, never repeat with the clock',()=>{
+  const frame=last=>({id:'boss',phase:'open',scene:{boss:{fight:{last}}}});
+  for(const [result,cue] of [['hit','strike'],['counter','strike'],['parry','deflect'],['guard','deflect'],['miss','breach']]){
+    const v=frame({id:5,result});
+    assert.equal(gameCue(frame(null),v),cue);
+    assert.equal(gameCue(v,v),null);
+    const pcm=gameSound('boss',cue);
+    assert.ok(pcm.length>1000&&pcm.some(x=>Math.abs(x)>.08)&&pcm.every(x=>Math.abs(x)<1));
+  }
+});
 test('a completed Aisle 99 sale produces a scanner double beep even without a new bulletin',()=>{
   const scan=sold=>({id:'aisle',phase:'open',scene:{aisle:{receipt:{sold},lastEvent:{id:9,kind:'move'}}}});
   assert.equal(gameCue(scan(0),scan(1)),'reward');

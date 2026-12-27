@@ -25,6 +25,7 @@ try{
   await page.evaluate(async()=>{
     const {createBoss}=await import('/games/boss-stage.js');
     window.views=['main','aside'].map(sel=>createBoss(document.querySelector(sel),{manual:true}));
+    await Promise.all(views.map(v=>v.ready));
     window.layout=(await import('/games/boss-layout.js')).layoutBoss;
   });
   for(const n of [1,20,99]){
@@ -45,6 +46,10 @@ try{
       if(name==='rescue')assert.ok(b.events.some(e=>e.save)||b.seats.some(p=>p.net));
       if(name==='final')assert.ok(b.final);
       if(name==='result')assert.equal(snap.phase,'ended');
+      if(name==='launcher')assert.equal(b.fight.last?.result,'hit');
+      if(name==='flurry')assert.equal(b.fight.move?.name,'flurry');
+      if(name==='parry')assert.equal(b.fight.last?.result,'parry');
+      if(name==='super')assert.equal(b.fight.move?.name,'super');
       const paths=[];
       for(const tall of [false,true]){
         const scene=broadcastScene(snap,tall);
@@ -62,6 +67,7 @@ try{
         assert.equal(new Set(result.seats).size,n);
         assert.ok(result.visible&&result.colors>80,name+' '+n+' '+result.colors);
         assert.doesNotMatch(result.label,/undefined|NaN|providerId/);
+        if(b.fight?.active)assert.match(result.label,/stamina/);
         const path=(tall?'portrait':'landscape')+'-'+n+'-'+name+'.png';
         if(out)await writeFile(join(out,path),Buffer.from(result.png,'base64'));
         paths.push(path);
@@ -83,6 +89,55 @@ try{
     now=64000;crew('!cannon mid rubber');
     await capture('final',150500);
     await capture('result',180000);
+    // Exercise the streamer's real input path, including a buffered A S D
+    // launcher timed for the first cannon impact at match time 2.5 seconds.
+    room.control({action:'clear'});
+    now=0;
+    room.control({action:'start',id:'boss'});
+    crew('!cannon high hook');
+    const press=(t,press,held=press?[press]:[])=>{
+      now=t+2000;
+      room.snapshot(true);
+      room.control({action:'bossInput',round:room.current().round,held,press});
+    };
+    press(-1100,'left');
+    press(-1000,null);
+    await capture('ready',210);
+    press(320,'up');
+    press(520,'s');
+    await capture('air',670);
+    press(1150,'down');
+    press(1200,'s',['down','s']);
+    await capture('low',1370);
+    press(1750,'f');
+    await capture('guard',1870);
+    press(2000,'a');
+    await capture('jab',2060);
+    press(2120,'s');
+    await capture('kick',2240);
+    press(2290,'d');
+    await capture('launcher',2560);
+    press(3000,'right');
+    press(3070,null);
+    press(3170,'right');
+    await capture('dash',3290);
+    press(3750,'a');
+    press(3840,null);
+    press(3910,'a');
+    press(4070,'s');
+    await capture('flurry',4290);
+    if(n===99){
+      // Three right-side perfect guards earn the rest of a real super.
+      for(const seat of [24,30,36]){
+        const t=2500+Math.floor((seat-1)*12000/n);
+        press(t-58,'f');
+        if(seat===24)await capture('parry',t+45);
+        press(t+80,null);
+      }
+      press(7080,'q');
+      await capture('super',7500);
+    }
+    await capture('finish',180000);
     console.log(n+' viewers · '+cases.join(', ')+' · both layouts');
   }
   if(process.argv.includes('--profile')){

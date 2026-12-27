@@ -14,6 +14,8 @@ import {millwater,millwaterBulletin} from './millwater.mjs';
 import {walls,wallsBulletin} from './borrowed-walls.mjs';
 import {ferry,ferryBulletin} from './ferry-hungry.mjs';
 import {boss,bossBulletin} from './boss.mjs';
+import {maxHeldKeys} from './boss-fight.mjs';
+import {champions} from '../../public/games/boss-champions.js';
 import {wagons,wagonsBulletin} from './wagons.mjs';
 import {randomUUID} from 'node:crypto';
 import {existsSync, readFileSync, mkdirSync, writeFileSync, renameSync, unlinkSync} from 'node:fs';
@@ -188,6 +190,8 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       [anonymous,visible,bot].every(v=>typeof v==='boolean') && (!bot||live),'Select a game and valid round settings.',422);
     const now=clock();
     const game=registry[id];
+    if(game===boss&&options.champion!==undefined)
+      requireThat(champions.some(c=>c.id===options.champion),'Choose an available champion.',422);
     if(game===aisle&&options.stakes!==undefined)
       requireThat(['crew','high'].includes(options.stakes),'Select Crew or High Stakes.',422);
     if(game===millwater&&options.stakes!==undefined)
@@ -204,6 +208,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     const speed=ordered?'normal':(game===cork||game===aisle||game===wagons)&&pace==='manual'?'normal':pace;
     const ticketBase=game===cork?nextCorkTicket:game===aisle?nextAisleTicket:game===wagons?nextWagonTicket:undefined;
     const state=game.create({campaign,round,pace:speed,ticketBase,
+      ...(game===boss?{champion:options.champion}:{}),
       ...(game===aisle||game===wagons||game===millwater?{stakes:options.stakes??'crew'}:{}),
       realtime:!!timer,random,legacy:structuredClone(book.get(id).legacy),now:timer?0:now,turn:0,leading:null,animating:false});
     if(game===cork)nextCorkTicket+=12;
@@ -437,6 +442,15 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       if(action==='interact')requireThat(s.extras&&s.game.interactions?.length,'Fill the crowd before assigning jobs.');
       return rehearse(s,action==='interact',options.size);
     }
+    if(action==='bossInput'){
+      requireThat(s.game===boss&&s.phase==='open'&&options.round===s.round,'Focus the current boss fight.');
+      const {held,press=null}=options;
+      requireThat(Array.isArray(held)&&held.length<=maxHeldKeys&&new Set(held).size===held.length&&
+        (press===null||held.includes(press)),'Invalid fighting input.',422);
+      const result=boss.keyboard(s.state,{held,press,activate:options.activate===true});
+      requireThat(!result.error,result.error,422);
+      return ++revision;
+    }
     if(action==='practiceBoss'){
       requireThat(!live&&s.game===boss&&s.phase==='open'&&options.round===s.round,'Practice controls require an open rehearsal.');
       const error=handleBoss(s,options.cmd,'Practice boss');
@@ -447,6 +461,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       requireThat(options.round===s.round,'The game changed. Refresh the controls.');
       setMix(s.id,options.mix);
     } else if (action==='pause' && s.phase==='open') {
+      if(s.game===boss)boss.keyboard(s.state,null);
       s.timer?.pause();
       s.paused=now;
       s.phase='paused';
@@ -473,6 +488,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       s.phase='ended';
       s.paused=null; s.unlock=0; s.deadline=0; s.votes.clear();
       s.waiting.clear(); s.help=null;
+      if(s.game===boss)boss.keyboard(s.state,null);
       if(s.game===ferry)ferry.stop(s.state);
       s.note=s.game===ferry?'Shift stopped':'Round closed by the host.';
       finishLeague(s);
@@ -871,5 +887,9 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
   }
   function current(){return session?{id:session.id,round:session.round,phase:session.phase}:null;}
   function reset(){session=null;revision++;}
-  return {receive,claims,snapshot,tick,control,reset,profile,current};
+  function fastFrames(){
+    return session?.game===boss&&session.phase==='open'&&session.state.fight.active&&
+      (session.state.origin!==null||!!session.state.fight.move||session.state.fight.held.length>0||session.state.fight.jump!==null);
+  }
+  return {receive,claims,snapshot,tick,control,reset,profile,current,fastFrames};
 }

@@ -1,0 +1,34 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { bindBossKeys } from '../public/games/boss-keys.js';
+
+test('only focused host keys send edges, refresh holds and release on loss of focus', async () => {
+  const win = new EventTarget(), doc = Object.assign(new EventTarget(), {defaultView:win});
+  const el = Object.assign(new EventTarget(), {ownerDocument:doc,blur(){doc.activeElement=null;this.dispatchEvent(new Event('blur'));}});
+  const packets=[], off=bindBossKeys(el,value=>packets.push(value));
+  const key=(code,flags={},type='keydown')=>el.dispatchEvent(Object.assign(new Event(type,{cancelable:true}),{code,...flags}));
+  assert.ok(key('KeyA'));
+  doc.activeElement=el;
+  assert.ok(key('KeyA',{ctrlKey:true}));
+  assert.ok(key('Tab'));
+  assert.equal(key('ArrowDown'),false);
+  key('KeyS');key('KeyS',{repeat:true});key('KeyS');
+  assert.deepEqual(packets,[{held:['down'],press:'down'},{held:['down','s'],press:'s'}]);
+  key('KeyS',{},'keyup');
+  await new Promise(r=>setTimeout(r,260));
+  assert.ok(packets.length>=4);
+  assert.deepEqual(packets.at(-1),{held:['down'],press:null});
+  win.dispatchEvent(new Event('blur'));
+  assert.deepEqual(packets.at(-1),{held:[],press:null});
+  key('KeyF');key('Escape');
+  assert.equal(doc.activeElement,null);
+  assert.deepEqual(packets.at(-1),{held:[],press:null});
+  doc.activeElement=el;
+  const before=packets.length;
+  key('KeyR',{ctrlKey:true});key('KeyR');key('KeyR',{repeat:true});key('KeyR',{},'keyup');
+  const alternate=packets.slice(before);
+  key('KeyQ');off();
+  assert.deepEqual(alternate,[{held:['r'],press:'r'},{held:[],press:null}]);
+  assert.deepEqual(packets.at(-1),{held:[],press:null});
+  assert.ok(key('KeyG'));
+});

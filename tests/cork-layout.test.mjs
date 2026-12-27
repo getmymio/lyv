@@ -5,7 +5,7 @@ import {corkLayout,planCork} from '../public/games/cork-layout.js';
 import {corkOrders,corkLabel} from '../public/games/cork-hud.js';
 
 for(const portrait of [false,true]){
-  const [w,h,left,top,right,bottom]=portrait?[1080,1920,45,492,1035,1716]:[1920,1080,80,240,1840,960];
+  const [w,h,left,top,right,bottom]=portrait?[1080,1920,14,307,1066,1714]:[1920,1080,18,164,1902,971];
   const viewport=portrait?{portrait,w:900,h:1600}:{portrait,w:1200,h:675};
   test('Cork '+w+' keeps every stall in bounds and in sync with the atlas, even at 99',()=>{
     for(let count=1;count<=99;count++){
@@ -16,7 +16,7 @@ for(const portrait of [false,true]){
       assert.deepEqual(layout.map(m=>m.n),slots.map(m=>m.n));
       assert.deepEqual(units.map(m=>m.n),slots.map(m=>m.n));
       for(const [index,{x,y,width,height}] of layout.entries()){
-        assert.ok(width>=82 && height>=72);
+        assert.ok(width>=78 && height>=78);
         assert.ok(x-width/2>=left+4 && y-height/2>=top+4);
         assert.ok(x+width/2<=right-4 && y+height/2<=bottom-4);
         assert.ok(Math.abs(units[index].x*w/viewport.w-x)<.001);
@@ -34,7 +34,12 @@ for(const portrait of [false,true]){
     assert.deepEqual(corkLayout(w,h,roster.reverse()),before);
     assert.deepEqual(corkLayout(w,h,[{n:20,status:'ready'}]),[before[19]]);
     assert.deepEqual(corkLayout(w,h,[]),[]);
-    assert.deepEqual(before[19],portrait?{n:20,x:936,y:1563,width:190,height:298}:{n:20,x:1664,y:870,width:344,height:172});
+    assert.equal(new Set(before.map(v=>v.row)).size,portrait?4:2);
+    assert.ok(new Set(before.map(v=>v.y)).size>10,'benches follow the curve of the tower');
+    assert.ok(before[0].height>210&&before[0].width>142,'room for detailed people');
+    const few=corkLayout(w,h,roster.slice(-3).reverse());
+    assert.equal(new Set(few.map(v=>v.row)).size,1);
+    assert.ok(few[1].x-few[0].x<480,'three people share a workbench');
   });
 }
 

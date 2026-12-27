@@ -1,4 +1,4 @@
-import {clearZone,showMs} from './boss-rules.mjs';
+import {clearZone,showMs,period} from './boss-rules.mjs';
 
 // A reservation belongs to both signers. Each roster still owns its original slots
 // until the earlier one actually fires. Cancelling cannot manufacture a new slot.
@@ -27,7 +27,10 @@ export function offer(s,n){
 export function pair(s,loader,flyer){
   if(loader===flyer||!available(s,loader)||!available(s,flyer)||!(s.offers.get(flyer)>s.t))
     return {error:'Choose another free volunteer with an open offer.'};
-  const reservation={flyer,loader,boundary:s.nextRoster,at:null,launched:false};
+  const defer=s.nextRoster%period&&(!s.volley.has(flyer)||!s.volley.has(loader));
+  const boundary=defer?Math.ceil(s.nextRoster/period)*period:s.nextRoster;
+  if(boundary>=showMs)return {error:'No circuit left for this pair.'};
+  const reservation={flyer,loader,boundary,at:null,launched:false};
   s.offers.delete(flyer);
   s.offers.delete(loader);
   s.pairs.set(flyer,reservation);
@@ -79,17 +82,18 @@ function describe(event){
   if(event.ring)return 'Rang '+event.zone+'!';
   if(event.applied)return event.zone+' +'+Number(event.applied.toFixed(3));
   if(event.out)return 'Ring-out';
+  if(event.fatal)return 'KO · back next launch';
   if(event.save)return 'Saved by #'+event.save;
   return event.loader?'Padded landing':'Blocked';
 }
 
 export function land(s,shot){
   const p=s.seats.get(shot.n),loader=s.seats.get(shot.loader);
-  const event={...shot,at:s.t,applied:0,ring:false,save:null,out:false,protected:null};
+  const event={...shot,at:s.t,applied:0,ring:false,save:null,out:false,fatal:false,protected:null};
   const left=3-s.bells[shot.zone];
   if(left<=0)event.reason='closed';
   else if(shot.value>0){
-    const raw=shot.value/shot.N;
+    const raw=shot.value*(shot.weight??1)/shot.N;
     event.applied=raw>=left-1e-9?left:raw;
     s.bells[shot.zone]+=event.applied;
     if(loader){
@@ -105,7 +109,15 @@ export function land(s,shot){
     s.lastBlock=event;
     if(!loader){
       if(p.net)rescue(s,p,event);
-      else if(shot.final)p.eliminated=event.out=true;
+      else if(shot.final||shot.contact){
+        // One unprotected stop kills the launched minion. Until the last
+        // bell, its owner can still queue orders for the replacement.
+        event.fatal=true;
+        s.kos++;
+        p.deaths++;
+        p.respawnAt=shot.final?null:s.t+650;
+        if(shot.final)p.eliminated=event.out=true;
+      }
     }
   }
   if(loader){

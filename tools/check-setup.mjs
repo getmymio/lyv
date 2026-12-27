@@ -37,9 +37,8 @@ async function checkFiles(){
       if(lesson!=='fourth-seal')required.add('public/games/'+lesson+'-vertical.mp4');
     }
   }
-  required.add('public/games/cork-guests.webp');
-  for(const backdrop of ['','undermine-','zaun-']){
-    for(const view of ['wide','tall'])required.add('public/games/cork-'+backdrop+view+'.webp');
+  for(const asset of ['europe','undermine','zaun','masters','apprentices','guests','tools','oak']){
+    required.add('public/games/cork-'+asset+'.webp');
   }
   for(const view of ['valley','pass','forge-wide','forge-tall','keep-wide','keep-tall']){
     required.add('public/games/seal-'+view+'.webp');

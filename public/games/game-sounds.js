@@ -137,7 +137,27 @@ function kitchenCue(random,rate,cue){
   return out;
 }
 
+// Drum-like body impact, bright steel deflection, or a bell taking damage.
+function combatSound(cue,seed,rate){
+  const metal=cue==='deflect',bell=cue==='breach';
+  const out=new Float32Array(Math.round(rate*(bell?.47:metal?.22:.29)));
+  let air=0;
+  for(let i=0;i<out.length;i++){
+    const t=i/rate,u=i/out.length;
+    seed=Math.imul(seed,1664525)+1013904223|0;
+    const impulse=seed/2147483648;
+    air+=.46*(impulse-air);
+    const a=2*Math.PI*(metal?756:bell?322:78)*t;
+    const crack=(metal?.29*impulse:.35*air)*Math.exp(-46*t);
+    const body=metal||bell?(.21*Math.sin(a)+.12*Math.sin(a*2.49)+.055*Math.sin(a*4.3))*Math.exp(-(metal?21:8)*t):
+      (.47*Math.sin(a+4.2*(1-Math.exp(-100*t)))+.12*air)*Math.exp(-18*t);
+    out[i]=(body+crack)*Math.min(1,1800*t,(1-u)*16);
+  }
+  return out;
+}
+
 export function gameSound(id,cue,variant=0,sampleRate=48000){
+  if(id==='boss'&&['strike','deflect','breach'].includes(cue))return combatSound(cue,variant,sampleRate);
   if(!hasGameAudio(id)||(cue!=='move'&&!Object.hasOwn(patterns,cue)))return new Float32Array();
   const [pitch,glide,noise,decay,strikes,second,third,cut]=voices[id];
   let seed=pitch+Math.imul(variant,789221);
@@ -229,6 +249,10 @@ export function gameCue(previous,current){
     case 'boss': {
       const before=a.boss,now=b.boss;
       if(now?.final&&!before?.final)return 'danger';
+      const contact=now?.fight?.last;
+      if(contact&&contact.id!==before?.fight?.last?.id){
+        return contact.result==='miss'?'breach':['guard','parry'].includes(contact.result)?'deflect':'strike';
+      }
       const cursor=before?.events?.at(-1)?.id??0;
       const hits=now?.events?.filter(e=>e.id>cursor)??[];
       if(hits.some(e=>e.ring||e.save))return 'reward';

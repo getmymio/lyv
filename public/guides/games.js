@@ -265,12 +265,12 @@ export const gameGuides={
       'Connect the town','!works tram','Lay track','<path d="M39 125H307M39 137H307" stroke="#ffdf99" stroke-width="4"/>')
   ]},
   boss:{title:'Boss, Catch!',steps:[
-    step('boss','Into the ring','The streamer guards three bells. Join as an acrobat and use !me to find your number.',
-      'Ring all three in 3 minutes','!join','Four launches','<circle cx="278" cy="72" r="34" stroke="#ffdf53" stroke-width="4"/>'),
-    step('boss','Watch the glove','If the streamer catches high and returns by cannon, your hook pulls their glove into the helmet.',
-      'Helmet · Cannon return','!cannon high hook','Glove reversal','<path d="M40 147Q210 0 278 65" stroke="#48e5db" stroke-width="6"/>'),
-    step('boss','Change the trick','A drop slips your hook. A fuse sticks instead. Use !again to renew four shots. A blocked solo shot in the final 30 seconds costs you the match unless a net saves you.',
-      'Return changed to drop','!spawn fuse','Fuse loaded','<path d="M257 63l16 15 8-28 9 30 24-17" stroke="#ffd33a" stroke-width="6"/>')
+    step('boss','Pick your fighter','Choose one of nine fighters and start the round. Click Fight as boss. Face the attack with ← or →. A jabs, S kicks and D hits high. Viewers type !join.',
+      'Ring all three in 3 minutes','!join','Four volleys','<circle cx="278" cy="72" r="34" stroke="#ffdf53" stroke-width="4"/>'),
+    step('boss','Break the guard','Tap A A S to strike both sides or A S D to launch. S A D charges forward. A D S spins through low and mid shots. F guards and G throws.',
+      'Helmet · Cannon return','!cannon high hook','Hook reversal','<path d="M40 147Q210 0 278 65" stroke="#48e5db" stroke-width="6"/>'),
+    step('boss','Spend your meter','Use E at 40 for your signature, R at 60 for your second special or Q at 100 for all heights. Chat can aim low against Jinra’s Bell Palm or high against Brann’s Quarry Break. Use !again to reload.',
+      'Jinra · Bell Palm','!sling low','Boot hit','<path d="M40 147Q180 20 278 193" stroke="#ffd33a" stroke-width="6"/>')
   ]},
   wagons:{title:'Where the Wagons Were',steps:[
     step('wagons','Find your wagon','Type !join. You’re wagon 07. A dog waits on the far bank and wagon 12 will ring the first bell.',

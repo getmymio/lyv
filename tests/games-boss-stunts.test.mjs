@@ -10,6 +10,21 @@ function crew(n=2){
   return s;
 }
 const to=(s,t)=>advance(s,t+2000);
+test('a chat-controlled boss also kills a stopped solo fighter and the next shot stays loaded',()=>{
+  const s=open();
+  direct(s,'!catch mid');
+  arrive(s,{key:'1',label:'os0'});
+  order(s,1,'!cannon mid rubber');
+  // The first fighter departs before the three-second guard windup ends.
+  to(s,18000);
+  assert.equal(s.events[0].fatal,false);
+  assert.equal(s.events[1].fatal,true);
+  assert.equal(s.events[1].out,false);
+  assert.equal(project(s).seats[0].respawnAt,18650);
+  assert.equal(s.kos,1);
+  to(s,31000);
+  assert.equal(s.flights[0].n,1);
+});
 test('volunteers can load others, only first loader claims a flyer, paired credit splits',()=>{
   const s=crew(3);
   for(const n of [1,2,3])offer(s,n);

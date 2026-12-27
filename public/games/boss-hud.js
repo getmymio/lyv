@@ -1,23 +1,28 @@
-import {ink,cream,paper,mint,aqua,pink,gold,danger,shade} from './boss-ink.js';
+import {championFor,alternateCost} from './boss-champions.js';
 import {clamp,zones} from './boss-layout.js';
-
-const seconds=ms=>Math.max(0,Math.ceil(ms/1000));
-const timer=ms=>Math.floor(seconds(ms)/60)+':'+String(seconds(ms)%60).padStart(2,'0');
-const upper=s=>String(s??'').toUpperCase();
-const fighter=(b,n)=>b.seats.find(a=>a.n===n)?.label||'#'+n;
-const title={high:'Helmet',mid:'Belt',low:'Boot'};
-function eventText(e,b){
-  const who=fighter(b,e.n);
-  if(e.ring)return who+' rang the '+title[e.zone]+'!';
-  if(e.out)return who+' is out!';
-  if(e.save)return fighter(b,e.save)+' saved '+who;
-  if(e.protected)return who+' tied a net for #'+e.protected;
-  if(e.loader)return fighter(b,e.loader)+' fired '+who;
-  if(e.reason==='closed')return who+' landed safely';
-  if(e.reason==='hook')return who+' pulled the glove back!';
-  if(e.reason==='rubber')return who+' bounced back!';
-  if(e.reason==='fuse')return who+' stuck the fuse!';
-  return who+(e.applied?' hit the '+title[e.zone]:' was blocked');
+const ivory='#fff1d3',gold='#ecbf78',ice='#c2e3ec',red='#ff8862';
+const time=ms=>ms>0?Math.floor(Math.ceil(ms/1000)/60)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0'):'0:00';
+function text(c,value,x,y,size,color=ivory,align='center',width=1000,serif=false){
+  c.save();
+  c.font=(serif?'bold '+size+'px Georgia,serif':'600 '+size+'px "Segoe UI",Arial,sans-serif');
+  c.textAlign=align;c.textBaseline='middle';
+  c.shadowColor='#000';c.shadowOffsetY=2;c.shadowBlur=5;
+  c.fillStyle=color;c.fillText(value,x,y,width);
+  c.restore();
+}
+function rule(c,x,y,w,value,color){
+  c.save();c.translate(x,y);
+  c.fillStyle='#090a0cce';c.fillRect(0,-3,w,18);
+  c.fillStyle='#534f47';c.fillRect(1,-1,w-2,14);
+  c.fillStyle='#18191a';c.fillRect(2,0,w-4,12);
+  const g=c.createLinearGradient(0,0,0,12);
+  g.addColorStop(0,'#ffedd9');g.addColorStop(.27,color);g.addColorStop(1,'#784327');
+  c.fillStyle=g;c.fillRect(2,0,(w-4)*clamp(value),12);
+  for(const side of [0,w]){
+    c.save();c.translate(side,6);c.rotate(Math.PI/4);c.fillStyle='#110f0e';c.fillRect(-6,-6,12,12);
+    c.strokeStyle=gold;c.strokeRect(-6,-6,12,12);c.restore();
+  }
+  c.restore();
 }
 export function commands(b,t){
   const live=zones.find(z=>b.bells[z]<3)??'high';
@@ -36,141 +41,106 @@ export function commands(b,t){
   ];
   return sets[Math.floor(t/10500)%3];
 }
-export function status(d,f,b,phase,focus){
-  const {rect,text,line,dot,begin,end,star}=d;
-  const {w,h,tall,center,header,footer,t}=f;
-  const elapsed=clamp(t,0,180000);
-  const count=Object.values(b.bells).filter(v=>v>=3).length;
-  const g=b.guard??{},sweep=g.sweep;
-  const liveSweep=sweep&&t<sweep.until;
-  const guard=g.mode==='open'?'OPEN':upper(g.mode)+' '+upper(g.zone);
-  const reply=upper(g.reply||'cannon');
-  const pending=g.pending??g.pendingReply;
-  let guardTitle=guard+'  /  '+reply;
-  let detail='BOSS  ·  GUARD / RETURN';
-  if(g.tiredUntil>t)guardTitle='TIRED '+seconds(g.tiredUntil-t)+'s  /  '+reply;
-  if(pending){
-    const next=pending.mode?pending.mode+' '+pending.zone:'return '+pending.reply;
-    detail='NEXT   '+upper(next)+'   '+seconds(pending.at-t)+'s';
-  }
-  const left=tall?25:36;
-  rect(0,0,w,header,ink);
-  rect(0,header-4,w,4,b.final?danger:mint);
-  text('RING ALL 3 BELLS',left,header*.36,tall?29:30,gold,300,'left',true);
-  text(count+' / 3  RUNG    ·    '+b.seats.length+' / 99 PLAYERS',left,header*.75,tall?20:19,cream,306,'left');
-  const clock=phase==='paused'?'PAUSED':b.loadInMs?'READY':timer(180000-elapsed);
-  const box=tall?196:220;
-  begin(center,0);
-  rect(-box/2,-14,box,header+23,b.final?danger:shade,5,18,ink);
-  for(const side of [-1,1])star(side*(box/2+31),header*.5,13,gold,.28);
-  text(clock,0,header*.53,tall?47:45,paper,box-22);end();
-  text(guardTitle,w-left,header*.36,tall?28:30,aqua,tall?347:550,'right',true);
-  text(detail,w-left,header*.75,20,paper,tall?347:550,'right');
 
-  for(const {key,x,anchor:y} of f.badges){
-    const rung=b.bells[key]>=3;
-    const dangerHere=liveSweep&&sweep.zone===key,active=dangerHere&&sweep.at<=t;
-    const shield=g.zone===key&&g.mode!=='open';
-    begin(x,y);
-    const fill=clamp(b.bells[key]/3);
-    rect(-73,-29,146,59,ink,4,12,rung?mint:shield?pink:cream);
-    text(rung?'RUNG':upper(key),0,-7,27,rung?mint:gold,134,'center',true);
-    rect(-58,11,116,9,shade,0,4);
-    if(fill)rect(-58,11,116*fill,9,rung?mint:gold,0,4);
-    for(const at of [-19,19])line(at,9,at,22,ink,2);
-    if(dangerHere){
-      rect(-94,32,188,38,danger,4,8);
-      text((active?'SWEEP ':'IN ')+seconds((active?sweep.until:sweep.at)-t)+'s · SLING',0,52,21,paper,176);
-    }else if(shield&&!rung){
-      rect(-58,30,116,31,ink,0,8);
-      text(upper(g.mode),0,46,19,pink,108);
-    }
-    end();
-  }
-
-  rect(0,h-footer,w,footer,ink);
-  if(b.ending){
-    const a=b.awards??{};
-    const winner=b.ending==='won'?'CHAT WINS!':'BOSS WINS!';
-    const winners=[];
-    if(a.decisive){
-      const {n,loader}=a.decisive;
-      winners.push((b.ending==='won'?'Last bell · ':'Last block · ')+fighter(b,n)+(loader?' + '+fighter(b,loader):''));
-    }
-    if(a.rescue)winners.push('Rescue · '+fighter(b,a.rescue.n));
-    if(a.reversal)winners.push('Reversal · '+fighter(b,a.reversal.n));
-    text(winner,center,h-footer*.69,tall?42:35,gold,w*.9,'center',true);
-    text(winners.join('     /     ')||count+' of 3 bells rung',center,h-footer*.24,tall?29:23,cream,w-60);
-    return;
-  }
-  const order=commands(b,t);
-  const gap=tall?26:61,size=tall?35:36;
-  const lengths=order.map(cmd=>cmd.length*.545*size);
-  const total=lengths.reduce((n,v)=>n+v,0)+gap*(order.length-1);
-  const k=Math.min(1,(w-60)/total);
-  let start=center-total*k/2;
-  for(const [i,cmd] of order.entries()){
-    const y=h-footer*(tall ? .36 : .46);
-    const length=lengths[i]*k;
-    text(cmd,start+length/2,y,size,i===0?mint:cream,length);
-    start+=length+gap*k;
-    if(i<order.length-1)dot(start-gap*k/2,y,4,shade);
-  }
-
-  const event=[...(b.events??[])].reverse().filter(e=>t-e.at<2300&&e.at<=t);
-  const best=event.find(e=>e.ring||e.out||e.save||e.loader||['hook','rubber','fuse'].includes(e.reason))??event[0];
-  const subject=b.seats.find(a=>a.n===focus);
-  let message='';
-  if(subject){
-    const next=subject.eliminated?'OUT':subject.active?
-      upper(subject.body)+' · '+upper(subject.launcher)+' '+upper(subject.target??subject.zone)
-      +(subject.nextAt!=null?' · '+seconds(subject.nextAt-t)+'s':''):'!again';
-    message='#'+subject.n+' '+subject.label+'    '+next+(subject.last?'   /   '+subject.last:'');
-  }else if(!b.started)message='TYPE !JOIN TO CHALLENGE THE BOSS';
-  else if(liveSweep)message='SWEEP '+upper(sweep.zone)+'  ·  USE !SLING '+upper(sweep.zone);
-  else if(b.final&&(!best||t%7000<3300))message='LAST 30s   ·   BLOCKED SOLO SHOTS ARE OUT';
-  else if(best)message=eventText(best,b);
-  else if(!b.seats.some(a=>a.active))message='TYPE !AGAIN TO REJOIN THE FIGHT';
-  else if(tall)message='!again renews four flights';
-  if(message){
-    if(tall)text(message,center,h-footer+27,28,b.final?gold:paper,w-54);
-    else{
-      const width=clamp(33+message.length*15,252,420);
-      const x=center-384,y=header/2;
-      rect(x-width/2,y-20,width,40,shade,2,12,cream);
-      text(message,x,y+1,23,b.final?gold:paper,width-20);
+export function names({c},f,b,focus){
+  const {markers,tall,w}=f,used=[];
+  const crowded=markers.length>26;
+  const incoming=new Set([-1,1].map(side=>f.active.find(s=>(s.side??(s.n%2?-1:1))===side&&s.at+1500>=f.t)?.n));
+  const queue=markers.map((p,i)=>[p,b.seats[i]]).sort(([a],[b])=>Number(b.n===focus)-Number(a.n===focus)||Number(!!b.shot)-Number(!!a.shot));
+  for(const [p,a] of queue){
+    const live=p.n===focus||incoming.has(p.n)||(!crowded&&!!p.shot), full=live||markers.length<=(tall?14:24);
+    const name=full?p.n+'  '+a.label:String(p.n);
+    const font=live?(tall?29:24):crowded?(tall?18:16):tall?20:18;
+    const mw=live?208:crowded?36:tall?102:117;
+    c.font='600 '+font+'px "Segoe UI",Arial,sans-serif';
+    const width=Math.min(mw,c.measureText(name).width)+10;
+    const head=f.targets.high;
+    const nearFace=Math.abs(head.x-p.x)<width*.5+71&&Math.abs(p.y-p.size*39-head.y)<108;
+    const x=clamp(nearFace?head.x+p.side*(width*.5+96):p.x,width/2+5,w-width/2-5);
+    let y=p.y-p.size*39-font*.72;
+    for(let i=0;i<7&&used.some(q=>Math.abs(q.x-x)<(width+q.width)/2+2&&Math.abs(q.y-y)<font+4);i++)y-=font+6;
+    y=Math.max(f.header+font,y);
+    used.push({x,y,width});
+    const tint=a.eliminated?'#b7a199':live?gold:ivory;
+    const g=c.createLinearGradient(x-width*.65,y,x+width*.65,y);
+    g.addColorStop(0,'#06070a00');g.addColorStop(.2,'#06070adc');g.addColorStop(.8,'#06070adc');g.addColorStop(1,'#06070a00');
+    c.fillStyle=g;c.fillRect(x-width*.65,y-font*.71,width*1.3,font*1.42);
+    text(c,name,x,y,font,tint,'center',mw);
+    if(live||a.net){
+      c.fillStyle=a.net?ice:gold;
+      c.fillRect(x-width*.38,y+font*.71,width*.76,2);
     }
   }
 }
-
-// Reserve label space independently of geometry. Numbers are never culled,
-// long names fit their box and a locate request outranks automatic callouts.
-export function names(d,f,b,focus){
-  const busy=f.markers.map(p=>({x:p.x,y:p.y,w:31*p.size,h:54*p.size}));
-  for(const tag of f.badges)busy.push({x:tag.x,y:tag.y,w:tag.rx*2,h:tag.ry*2});
-  const queue=f.markers.filter(p=>p.n===focus||p.shot||b.seats.length<=24)
-    .sort((a,z)=>(z.n===focus)-(a.n===focus)||Number(!!z.shot)-Number(!!a.shot));
-  for(const [i,p] of queue.entries()){
-    if(b.seats.length>24&&i>=3)break;
-    const a=b.seats.find(s=>s.n===p.n);
-    const size=f.tall||p.shot?21:18;
-    const label=(p.shot?'#'+p.n+' ':'')+(a.label||'#'+p.n);
-    const lane=f.stations[p.index];
-    const width=clamp(22+label.length*size*.62,64,p.shot?250:Math.min(158,lane.bank/lane.count-6));
-    const height=size+10;
-    const candidates=[[0,-33*p.size-height*.61]];
-    if(p.shot||focus===p.n){
-      const side=p.x<f.center?-1:1;
-      const shift=side*(width*.5+24*p.size+8);
-      candidates.push([shift,0],[-shift,0],[0,28*p.size+height*.61]);
-    }
-    const point=candidates.map(([dx,dy])=>({x:clamp(p.x+dx,width/2+8,f.w-width/2-8),y:p.y+dy}))
-      .find(({x,y})=>y>=f.header+height&&y<=f.h-f.footer-height&&
-        busy.every(q=>2*Math.abs(q.x-x)>=width+q.w+2||2*Math.abs(q.y-y)>=height+q.h+2));
-    if(!point)continue;
-    const {x,y}=point,box={x,y,w:width,h:height};
-    busy.push(box);
-    d.rect(x-width/2,y-height/2,width,height,ink,1,8);
-    d.text(label,x,y+1,size,p.n===focus||p.shot?aqua:cream,width-12);
+export function status({c},f,b,phase,focus){
+  const {center,w,h,tall,t}=f;
+  const champ=championFor(b.champion);
+  const a=b.fight,edge=tall?30:58,span=center-edge-(tall?94:132),gap=19;
+  const unit=(span-2*gap)/3;
+  const heading=tall?25:24;
+  const count=zones.filter(z=>b.bells[z]>=3).length;
+  text(c,'CHAT   /   '+b.seats.length,edge,32,heading,ivory,'left',span*.6,true);
+  text(c,count+' / 3 BELLS',edge+span,32,heading,gold,'right',span*.49);
+  text(c,champ.name.toUpperCase(),w-edge,32,heading,champ.tint,'right',span*.4,true);
+  const follow=a?.followUp;
+  const pending=follow&&t>=follow.started&&t<follow.activeUntil?follow.label:null;
+  const title=!b.started?champ.arena:a?.active?(pending??a.move?.label??(a.guard?'Guard':a.crouch?'Crouch':a.combo?a.combo+' combo':'Ready')):
+    b.guard?.mode==='open'?'Defend one bell':[b.guard?.mode,b.guard?.zone].join(' ');
+  text(c,title.toUpperCase(),w-edge-span,32,heading,gold,'left',span*.58);
+  for(const [i,z] of zones.entries()){
+    const x=edge+i*(unit+gap),filled=b.bells[z]>=3;
+    rule(c,x,55,unit,b.bells[z]/3,'#d85c39');
+    text(c,filled?'RUNG':z.toUpperCase(),x+unit/2,87,20,filled?red:ivory);
   }
+  const length=(span-gap)/2;
+  for(const [i,label] of ['STAMINA','METER'].entries()){
+    const n=i?a?.meter??0:a?.stamina??100,x=w-edge-span+i*(length+gap);
+    rule(c,x,55,length,n/100,i?'#ffb13c':'#d0ccb3');
+    text(c,i&&n>=100?'Q   READY':label+'  '+n,x+length/2,87,20,i?gold:ivory,'center',length);
+  }
+  text(c,b.loadInMs?'READY':time(Math.max(0,180000-(b.ending?b.t:t))),center,48,tall?45:55,b.final?red:ivory,'center',tall?155:210,true);
+  if(b.final)text(c,'KNOCKOUT',center,94,21,red);
+  if(a?.active&&!b.ending&&a.meter>=40){
+    // The second move unlocks without displacing the first or covering the shot timers.
+    const x=w-edge-length/2;
+    text(c,'E  ·  '+champ.signature.toUpperCase(),x-length-gap,110,18,champ.tint,'center',length);
+    if(a.meter>=alternateCost)text(c,'R  ·  '+champ.alternate.toUpperCase(),x,110,18,champ.tint,'center',length);
+  }
+  const threats=f.active.filter(s=>s.at+1500>=t);
+  for(const side of [-1,1]){
+    const s=threats.find(shot=>(shot.side??(shot.n%2?-1:1))===side);
+    if(!s)continue;
+    const value=Math.max(0,(s.contactAt??s.at+1500)-t)/1000,y=tall?153:137,x=center+side*(tall?281:506);
+    const label=(side<0?'◂  ':'')+s.zone.toUpperCase()+'    '+value.toFixed(1)+'s'+(side>0?'  ▸':'');
+    const g=c.createLinearGradient(x-165,y,x+165,y);
+    g.addColorStop(0,'#05070900');g.addColorStop(.5,'#050709d9');g.addColorStop(1,'#05070900');
+    c.fillStyle=g;c.fillRect(x-165,y-25,330,50);
+    text(c,label,x,y,30,value<.45?red:ivory);
+    c.fillStyle=value<.45?red:gold;c.fillRect(x-100*value/1.5,y+24,200*value/1.5,2);
+  }
+  if(b.kos)text(c,b.kos+' KO',edge,120,21,red,'left',136);
+  const action=a?.last;
+  if(action&&t-action.at<590&&action.result!=='miss'){
+    const x=center-action.side*(tall?345:564),y=tall?540:355;
+    c.save();
+    c.globalAlpha=clamp((590-t+action.at)/210);
+    text(c,action.label.toUpperCase(),x,y,36,gold,'center',tall?350:470,true);
+    if(a.combo>1)text(c,a.combo+'  HITS',x,y+43,26);
+    c.restore();
+  }
+  const found=focus&&b.seats.find(p=>p.n===focus);
+  const event=b.events.at(-1);
+  const note=found?found.label+'   /   #'+found.n+'   /   '+found.body+'   /   '+found.launcher+' '+found.zone:
+    !b.started?'Ring all three bells in three minutes':event?.out&&t-event.at<1400?'#'+event.n+' knocked out':event?.ring&&t-event.at<1600?event.zone.toUpperCase()+' bell rung':'';
+  if(note&&!b.ending)text(c,note,center,h-(tall?122:89),tall?30:25,gold,'center',w-60);
+  const ending=b.ending||phase==='ended';
+  if(ending||phase==='paused'){
+    const y=ending?h*.36:h*.5;
+    const v=c.createLinearGradient(0,y-120,0,y+120);
+    v.addColorStop(0,'#06070600');v.addColorStop(.5,'#060706de');v.addColorStop(1,'#06070600');
+    c.fillStyle=v;c.fillRect(0,y-120,w,240);
+    text(c,!ending?'PAUSED':b.ending==='won'?'CHAT TRIUMPHS':b.ending==='lost'?champ.name.toUpperCase()+' WINS':'FIGHT ENDED',center,y-10,tall?68:80,ivory,'center',w*.94,true);
+    if(ending)text(c,count+' OF 3 BELLS RUNG   /   '+(b.kos||0)+' KO   /   BEST COMBO  '+(a?.best||0),center,y+57,tall?27:25,gold);
+  }
+  if(!ending)text(c,commands(b,t).join('     ·     '),center,h-(tall?57:38),tall?36:32,ivory,'center',w-60);
 }

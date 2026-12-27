@@ -297,7 +297,9 @@ function view(s){
   if(target)actions.push(mend(target.n,t));
   const scene={now:s.now,started:s.start!=null,realtime:true,elapsed:s.start==null?0:s.now-s.start,cork:{
     ...closingReport(s),transitMs:rules.DEPART_MS,
-    campaign,service:s.service,ticket:t,remainingMs,phase,closed:closed(s)||done,cardId:c?.id??0,guest:c?.guest??'',
+    // Reuse the public commission rotation for scenery. No extra gameplay
+    // random draw or private order information reaches either browser.
+    variation:s.ledger.offset,campaign,service:s.service,ticket:t,remainingMs,phase,closed:closed(s)||done,cardId:c?.id??0,guest:c?.guest??'',
     request:c?.request??'',standard:c?.standard??'',bold:[...c?.bold??[]],jobs:[...c?.jobs??[]],options,slots,warnings,
     lastEvent:s.lastEvent?{...s.lastEvent,recipe:[...s.lastEvent.recipe]}:null,
     winners:[...s.result?.winningSeats??[]],ending:s.result?.ending??'',

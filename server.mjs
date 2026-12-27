@@ -456,11 +456,22 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
     gameRevision[mode]=revision;
     notify(gameViews[mode]);
   }
+  // The local arcade fight has sub-200 ms strike windows. Use its own clock
+  // only while a keyboard fight is underway. Other games keep their usual pace.
+  let fightClock;
+  function refreshFights(){
+    const active=Object.keys(gameRooms).filter(mode=>gameRooms[mode].fastFrames());
+    if(!active.length){clearInterval(fightClock);fightClock=null;return;}
+    fightClock??=setInterval(refreshFights,40).unref();
+    for(const mode of active)flushGames(mode);
+  }
   const fishingClock = setInterval(() => {
     flushFishing('rehearsal');
     flushFishing('live');
-    flushGames('rehearsal');
-    flushGames('live');
+    for(const mode of ['rehearsal','live']){
+      if(!gameRooms[mode].fastFrames())flushGames(mode);
+    }
+    if(!fightClock)refreshFights();
     trivia.tick();
   },200);
   fishingClock.unref();
@@ -548,6 +559,10 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
         room.control(options);
         if(options.action==='clear') await panels[mode].stop();
         flushGames(mode);
+        if(options.action==='bossInput'){
+          if(!fightClock&&room.fastFrames())refreshFights();
+          return json(response,200,{ok:true});
+        }
         return json(response,200,room.snapshot());
       }
       if (pathname === '/api/fishing') {
@@ -680,7 +695,7 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
       errorResponse(response,error);
     }
   });
-  server.on('close', () => { clearInterval(heartbeat); clearInterval(fishingClock); });
+  server.on('close', () => { clearInterval(heartbeat); clearInterval(fishingClock); clearInterval(fightClock); });
   const webhookReceiver = webhookUrl ? createServer({requestTimeout:10000,headersTimeout:5000}, async (request,response) => {
     if (request.url !== '/kick/chat' || request.method !== 'POST') {
       response.writeHead(404).end();
@@ -698,7 +713,7 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
     webhookReceiver,
     get pad() { return pad; },
     async close() {
-      clearInterval(fishingClock);
+      clearInterval(fishingClock); clearInterval(fightClock);
       chatTools.close();
       clearInterval(heartbeat);
       await trivia.close();

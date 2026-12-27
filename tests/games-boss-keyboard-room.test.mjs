@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createGameRoom} from '../src/games/room.mjs';
+
+for(const live of [false,true]) test('boss inputs are scoped, immediate and independent of chat in '+(live?'live':'practice'),()=>{
+  let now=100000;
+  const room=createGameRoom({clock:()=>now,live});
+  room.control({action:'start',id:'boss'});
+  const {round}=room.current();
+  const key=(press,held=press?[press]:[],r=round)=>room.control({action:'bossInput',round:r,held,press});
+  const state=()=>room.snapshot(true).scene.boss.fight;
+  assert.throws(()=>key('a',['a'],'previous'));
+  assert.throws(()=>key('a',[]));
+  room.receive({provider:'twitch',channelId:'stream',authorId:'user',name:'Chat',providerId:'join1',text:'!cannon mid',at:now});
+  now+=3500;
+  key('left');now+=120;key(null);
+  assert.ok(state().x<0);
+  assert.equal(state().active,true);
+  assert.equal(room.fastFrames(),true);
+  now+=380;key('a');key(null);
+  now+=150;key('a');key(null);
+  now+=170;key('s');key(null);
+  assert.equal(state().move.name,'flurry');
+  now+=190;room.tick();
+  assert.equal(state().last.result,'hit');
+  assert.equal('held' in state(),false);
+  now+=900;key('right');
+  room.control({action:'pause',round});
+  assert.equal(room.fastFrames(),false);
+  assert.throws(()=>key('a'));
+  const before=state().x;
+  now+=5000;room.control({action:'resume',round});
+  now+=1000;room.tick();
+  assert.equal(state().x,before);
+  room.control({action:'finish',round});
+  assert.throws(()=>key('a'));
+  assert.equal(room.fastFrames(),false);
+});

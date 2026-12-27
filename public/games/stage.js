@@ -17,7 +17,7 @@ export const catalogue={
   'ferry-hungry':["Ferry Hungry","Co-op cooking","Run a floating kitchen. Toss eggs to another chef, save a rush order and feed the last ferry.","#ffbd63",null],
   'borrowed-walls':["The Empty Saddle","Succession","The duke’s horse came home alone. Back a claimant, sway three estates and make a pact before dusk.","#e9c892",null],
   millwater:["Millwater","Co-op economy","Build a riverside city, supply its homes and finish the first night tram.","#f6ba54",null],
-  boss:["Boss, Catch!","Streamer vs chat","Fire your acrobat at three bells. Make the giant punch their own helmet.","#56e7dc",null],
+  boss:["Boss, Catch!","Streamer vs chat","Choose a fighter and defend the bells with keyboard combos, or join chat and break through.","#ecbf78",null],
   wagons:["Where the Wagons Were","Co-op road story","Give a tool, bring a guest home and uncover the missing supper. Fill two stops for a reunion.","#ffd08a",null],
   aisle:["Aisle 99","Co-op supermarket","Five baskets block the milk delivery. Clear the till or drive the long way. Keep the shop in profit together.","#ffe399",null],
   cork:["The Crooked Cork","Potion trade","Sell a quick cure or risk a lasting dose. Recall a bad bottle or earn silver saving a rival’s licence.","#f3c076",null],
