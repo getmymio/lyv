@@ -15,7 +15,7 @@ import {symbol} from './symbols.js';
 import {html} from '../ui.js';
 export const catalogue={
   'ferry-hungry':["Ferry Hungry","Co-op cooking","Run a floating kitchen. Toss eggs to another chef, save a rush order and feed the last ferry.","#ffbd63",null],
-  'borrowed-walls':["Borrowed Walls","Co-op siege","Guard Rookford through five assaults. Give up your roof to brace a gate or take in a neighbour.","#ffd187",null],
+  'borrowed-walls':["The Empty Saddle","Succession","The duke’s horse came home alone. Back a claimant, sway three estates and make a pact before dusk.","#e9c892",null],
   millwater:["Millwater","Co-op economy","Build a riverside city, supply its homes and finish the first night tram.","#f6ba54",null],
   boss:["Boss, Catch!","Streamer vs chat","Fire your acrobat at three bells. Make the giant punch their own helmet.","#56e7dc",null],
   wagons:["Where the Wagons Were","Co-op road story","Give a tool, bring a guest home and uncover the missing supper. Fill two stops for a reunion.","#ffd08a",null],
@@ -59,7 +59,7 @@ export const catalogue={
   chaser:["The Rain Chaser","Survival","Tend a roof garden on a moving giant. Bring rainwater to the valley before the herd tires.","#ade88c","expeditions"],
   nonogram:["Community Nonogram","Puzzle","Read a stained-glass grid and restore your assigned cell on fourteen different panes.","#d8b2ff",null],
 };
-export const artNames=['','3D','Alpine 3D','Tactical 3D','Diorama','Tabletop 3D','Retro','Pixel noir','Painted fantasy','Painted tactics','Painted tavern','Isometric 3D','Woodland','Circus','Painted city','Winter village','Harbour kitchen'];
+export const artNames=['','3D','Alpine 3D','Tactical 3D','Diorama','Tabletop 3D','Retro','Pixel noir','Painted fantasy','Painted tactics','Painted tavern','Isometric 3D','Woodland','Circus','Painted city','Medieval landscape','Harbour kitchen'];
 export const artStyle=id=>id==='ferry-hungry'?16:id==='borrowed-walls'?15:id==='millwater'?14:id==='boss'?13:id==='wagons'?12:id==='aisle'?11:id==='cork'?10:id==='seal'?9:id==='lastshop'?8:id==='tower'?7:['aram','doom','rift','horde','arena','raid','battler','corners','regiment'].includes(id)?3:
  ['checkpoint','nonogram','party','estate'].includes(id)?5:id==='climber'?2:['dungeon','merchant','aquarium'].includes(id)?1:4;
 export const packs={};
@@ -82,7 +82,15 @@ export const resultTitle=value=>({won:'Victory',lost:'Try again',draw:'Draw'}[va
 
 export function broadcastScene(v,portrait=false) {
   const crew=(v.crew||[]).map(p=>({...p,name:p.label})).sort((a,b)=>a.number-b.number);
-  return {...v.scene,...(['dungeon','rift','climber'].includes(v.id)?{present:!!v.animating,outcome:v.end}:{}),...(v.id==='trails'?{leading:v.leading}:{}),crew,focus:v.focus,
+  // Use only the public roster. A parked rider keeps a number even after
+  // their name leaves the roster, and an anonymous room stays anonymous.
+  let scene=v.scene;
+  if(scene.walls){
+    const names=new Map(crew.map(p=>[p.number,p.label]));
+    const seats=scene.walls.seats.map(p=>({...p,label:names.get(p.n)||'#'+p.n}));
+    scene={...scene,walls:{...scene.walls,seats}};
+  }
+  return {...scene,...(['dungeon','rift','climber'].includes(v.id)?{present:!!v.animating,outcome:v.end}:{}),...(v.id==='trails'?{leading:v.leading}:{}),crew,focus:v.focus,
     viewport:portrait?{w:900,h:1600,portrait}:{w:1200,h:675,portrait}};
 }
 

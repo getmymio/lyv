@@ -107,7 +107,12 @@ test('default rehearsal crowd can use side actions and then submit independent o
     assert.equal(room.snapshot().votes,ready.realtime?0:20,id);
     if(!ready.realtime)room.control({action:'resolve',turn:0});
     const result=room.snapshot(true);
-    assert.equal(result.turn,ready.realtime?ready.turn+20:1,id);
+    if(id==='borrowed-walls'){
+      // Rehearsal riders on the road finish their journey before taking another order.
+      const travelling=ready.scene.walls.seats.filter(h=>h.arriveAt>ready.scene.walls.t);
+      assert.ok(travelling.length>0&&travelling.length<20);
+      assert.equal(result.turn,ready.turn+20-travelling.length,id);
+    }else assert.equal(result.turn,ready.realtime?ready.turn+20:1,id);
     assert.doesNotMatch(JSON.stringify(result),/rehearsal-crowd|authorId|simulated/,id);
   }
 });
@@ -151,20 +156,21 @@ test('Ferry Hungry shows each stove once on both outputs with its own command st
   }
 });
 
-test('Borrowed Walls keeps 99 addresses and one set of command hints on both outputs',()=>{
+test('The Empty Saddle keeps 99 riders and one set of command hints on both outputs',()=>{
   const {room,read,act,advance}=start('borrowed-walls');
   room.control({action:'crowd',turn:0,size:99});
   advance();
   act('interact');
   const v=read();
   assert.equal(broadcastCommands(v),'');
-  assert.ok(v.scene.walls.seats.every(s=>s.dispatch?.kind!=='strip'));
+  const names=new Map(v.crew.map(p=>[p.number,p.label]));
   for(const portrait of [false,true]){
     const scene=broadcastScene(v,portrait);
     const plan=design(scenes[v.id],scene);
     assert.equal(new Set(plan.units.map(p=>p.n)).size,99);
-    assert.deepEqual(scene.walls,v.scene.walls);
-    assert.equal(scene.walls.seats[98].address,'99');
+    assert.deepEqual(scene.walls.seats,v.scene.walls.seats.map(seat=>({...seat,label:names.get(seat.n)})));
+    assert.equal(broadcastScene({...v,crew:[]},portrait).walls.seats[98].label,'#99');
+    assert.ok(!v.scene.walls.seats.some(seat=>Object.hasOwn(seat,'label')));
   }
 });
 

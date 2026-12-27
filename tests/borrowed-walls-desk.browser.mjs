@@ -53,7 +53,7 @@ try{
     await desk.waitForFunction(()=>document.querySelector('[name=chat]').value==='');
   };
   await desk.goto(base+'/#games',{waitUntil:'domcontentloaded'});
-  await at('.gm-search input').fill('siege');
+  await at('.gm-search input').fill('politics');
   await at('button.gm-card[data-game="borrowed-walls"]').click();
   assert.equal(await at('.gm-bar a').getAttribute('href'),'/games-help.html#borrowed-walls');
   assert.equal(await at('[name=pace]').count(),0);
@@ -66,7 +66,7 @@ try{
   await at('[data-move="!join"]').waitFor();
   assert.deepEqual(await at('[data-move]').allTextContents(),['!join']);
   await send('!join');
-  await at('.gm-seat').filter({hasText:'House 01'}).waitFor();
+  await at('.gm-seat').filter({hasText:'Envoy 01'}).waitFor();
   assert.equal((await state(true)).phase,'idle');
   await at('[data-panel=inbox]').click();
   const link=at('[data-inbox] a');
@@ -79,7 +79,7 @@ try{
   for(const p of [first,second]){
     await p.goto(url);
     await p.locator('#gate').waitFor();
-    assert.equal(await p.locator('#title').textContent(),'Borrowed Walls');
+    assert.equal(await p.locator('#title').textContent(),'The Empty Saddle');
     assert.match(await p.locator('#gate-intro').textContent(),/!join/);
   }
   await first.locator('#code').fill(await at('[data-inbox] code').textContent());
@@ -95,13 +95,13 @@ try{
   await send(await second.locator('#command').textContent());
   await second.locator('#dashboard').waitFor();
   for(const [p,address] of [[first,'01'],[second,'02']]){
-    assert.match(await p.locator('#user').textContent(),new RegExp('House '+address));
-    assert.match(await p.locator('#personal').textContent(),/Shelf/);
+    assert.match(await p.locator('#user').textContent(),new RegExp('Envoy '+address));
+    assert.match(await p.locator('#personal').textContent(),/Renown/);
     assert.ok(await p.locator('#choices button').evaluateAll(list=>list.every(b=>b.offsetHeight>=44&&b.offsetWidth>=44)));
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    await shot(p,'owner-'+address);
+    await shot(p,'envoy-'+address);
   }
-  const choice=second.locator('#choices button').filter({hasText:'!make '}).first();
+  const choice=second.locator('#choices button').filter({hasText:'!ride '}).first();
   const order=await choice.locator('code').textContent();
   await choice.click();
   assert.equal(await second.evaluate(()=>window.copied),order);
@@ -109,7 +109,7 @@ try{
   now+=1000;
   await send(order);
   await at('.gm-seat').filter({hasText:order.split(' ')[1]}).waitFor();
-  assert.equal((await state()).scene.walls.seats[1].trade,order.split(' ')[1]);
+  assert.equal((await state()).scene.walls.seats[1].site,order.split(' ')[1]);
   await desk.selectOption('[name=size]','20');
   await button('crowd').click();
   await at('.gm-players').filter({hasText:'20/99'}).waitFor();
@@ -122,23 +122,25 @@ try{
   await at('.gm-state').filter({hasText:'OBS on'}).waitFor();
   const air=await state(true);
   assert.equal(air.scene.walls.locator.n,2);
-  assert.doesNotMatch(JSON.stringify(air),/Cedar|Moss|practiceSeats|authorId|!link |password|shelf/i);
+  assert.doesNotMatch(JSON.stringify(air),/Cedar|Moss|practiceSeats|authorId|!link |password|receipts/i);
   assert.deepEqual(air.scene.walls,(await state()).scene.walls);
-  const watch='!watch '+air.scene.walls.fronts[0].id;
+  const change=(await state()).practiceSeats.Moss.commands.find(c=>c.startsWith('!back '));
+  assert.ok(change,'the selected envoy can switch houses before a first intrigue');
   const outputs=[];
   for(const [layout,w,h] of [['landscape',1920,1080],['portrait',1080,1920]]){
     const p=await tab(w,h);
     await p.goto(base+'/display?widget=games&layout='+layout,{waitUntil:'domcontentloaded'});
     const canvas=p.locator('canvas.gm-borrowed-walls-canvas');
-    await canvas.waitFor();
+    await p.waitForSelector('canvas.gm-borrowed-walls-canvas[data-ready="true"]');
     assert.deepEqual(await canvas.evaluate(c=>[c.width,c.height,c.clientWidth,c.clientHeight]),[w,h,w,h]);
-    assert.match(await canvas.getAttribute('aria-label'),/20 households/);
+    assert.match(await canvas.getAttribute('aria-label'),/20 envoys/);
     assert.equal(await p.locator('.gm-head:visible,.gm-notice:visible,.gm-options:visible').count(),0);
     await shot(p,layout);
     outputs.push(p);
   }
-  await at('[data-move="'+watch+'"]').click();
-  await at('.gm-seat').filter({hasText:watch}).waitFor();
+  await at('[data-move="'+change+'"]').click();
+  await at('.gm-seat').filter({hasText:change.split(' ')[1]}).waitFor();
+  assert.equal((await state()).scene.walls.seats[1].house,change.split(' ')[1]);
   await button('pause').click();
   await at('.gm-phase').filter({hasText:'Paused'}).waitFor();
   const frozen=(await state()).scene.walls.t;
@@ -159,11 +161,11 @@ try{
   assert.deepEqual(fresh.scene.walls.events,[]);
   const guide=await tab(390,844);
   await guide.goto(base+'/games-help.html#borrowed-walls');
-  assert.match(await guide.locator('section[aria-labelledby=borrowed-walls]').innerText(),/!strip G2.*your own roof/);
+  assert.match(await guide.locator('section[aria-labelledby=borrowed-walls]').innerText(),/!bribe[\s\S]*!expose/);
   assert.equal(await guide.locator('#borrowed-walls + video source').count(),2);
   await shot(guide,'guide');
   assert.deepEqual(errors,[]);
-  console.log('Borrowed Walls passed hidden rehearsal, independent sign-ins, chat, locator, both outputs, pause and restart.');
+  console.log('The Empty Saddle passed hidden rehearsal, independent sign-ins, chat, locator, both outputs, pause and restart.');
 }finally{
   if(errors.length)console.error(errors);
   if(out)await writeFile(join(out,'desk-errors.json'),JSON.stringify(errors));

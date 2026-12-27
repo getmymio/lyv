@@ -243,15 +243,18 @@ export const gameGuides={
       '<path d="M154 162Q280 6 406 162" stroke="#fff3af" stroke-width="5" fill="none" stroke-dasharray="8 8"/>'+
       [17,12].map((n,i)=>`<g transform="translate(${154+i*252} 155)"><path d="M-43 -10H43Q34 31 0 31T-43 -10" fill="#cb4925" stroke="#ffefce" stroke-width="4"/><text y="16" text-anchor="middle" font-size="24" fill="white">${n}</text></g>`).join('')+pulse(406,156,52))
   ]},
-  'borrowed-walls':{title:'Borrowed Walls',steps:[
-    step('borrowed-walls','Claim a cottage','Type !join to start work, then !me to find your house. Follow the scout flags. A ram needs chain.',
-      'Defend Rookford until dawn','!join','House 08',
-      '<g class="tg-pop" transform="translate(280 136)"><path d="M-42 0V49H42V0L0-40Z" fill="#834b36" stroke="#ffdf94" stroke-width="4"/><path d="M-57 9L0-47 57 9" stroke="#edf7ff" stroke-width="10"/><text y="31" text-anchor="middle" font-size="32" fill="#ffedb6">08</text></g>'),
-    step('borrowed-walls','Guard the gate','Send a guard to the marked site. A matching supply adds strength. For a shortage, !strip G2 spends your own roof. You can’t recall it.',
-      'Gate G2 · Ram','!watch G2','Guard sent',guard),
-    step('borrowed-walls','Give shelter','17 braced the gate. Offer a bed to stop their cold clock. They help on your next watch. They can also rebuild with !mend.',
-      'House 17 needs a bed','!host 17','17 is safe',
-      '<path d="M221 138L280 82 339 138V192H221Z" fill="#614234" stroke="#fff1c2" stroke-width="4"/><path d="M242 137H270V170H242Z" fill="#ffbf57"/><path class="tg-pop" d="M290 137H318V170H290Z" fill="#ffef9d"/>'+pulse(304,154,34))
+  'borrowed-walls':{title:'The Empty Saddle',steps:[
+    step('borrowed-walls','Choose a house','The duke’s horse returned alone. Type !join, then !me. Stay with Hart or switch with !back fox. Lead the most estates at dusk to earn a crown.',
+      'Five days to crown a successor','!join','Hart · Keep',
+      '<g class="tg-pop"><path d="M225 80H335V137Q335 171 280 196Q225 171 225 137Z" fill="#203f38" stroke="#e4c183" stroke-width="4"/>'+
+      '<path d="M253 117L274 147 312 103" fill="none" stroke="#fbe0a8" stroke-width="6"/></g>'+pulse(280,133,52)),
+    step('borrowed-walls','Swing an estate','Type !ride ford to take your influence there in four seconds. Pact with an ally using !pact 17. Once they answer with your number, ride apart for a bonus.',
+      'Your ally holds the keep','!ride ford','4s to Ford',
+      '<path d="M151 158Q218 52 415 152" stroke="#fbe0a8" stroke-width="4" fill="none" stroke-dasharray="10 8"/>'+
+      [17,1].map((n,i)=>`<g class="tg-pop"><circle cx="${151+i*264}" cy="152" r="34" fill="#203f38" stroke="#e4c183" stroke-width="4"/><text x="${151+i*264}" y="161" text-anchor="middle" font-size="26" fill="#ffedb6">#${n}</text></g>`).join('')+pulse(415,152,43)),
+    step('borrowed-walls','Risk a bribe','A coin usually buys three influence for today. A rival can sacrifice their own influence with !expose to erase every local bribe. Most crowns after five days wins.',
+      'Ford · One coin at stake','!bribe','+3 today',
+      '<g class="tg-pop"><circle cx="280" cy="141" r="41" fill="#9f6d30" stroke="#ffe2a1" stroke-width="5"/><circle cx="280" cy="141" r="32" stroke="#e2b76f" stroke-width="2"/><text x="280" y="151" fill="#fff1c6" font-size="30" text-anchor="middle">+3</text></g>'+burst(280,141))
   ]},
   millwater:{title:'Millwater',steps:[
     step('millwater','Claim a roof','Choose a mill for bread, works for power or a depot for access. Use !me to find your address.',

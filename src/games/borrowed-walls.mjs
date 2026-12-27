@@ -1,207 +1,185 @@
-import {RULES as r,CARDS,goods,sites,address,seat,deadlines,slots} from './borrowed-walls-rules.mjs';
-import {open,claim,park,closed,advance} from './borrowed-walls-time.mjs';
-import {parseOrder,quote,issue,productive,totals} from './borrowed-walls-orders.mjs';
+import {RULES as r,closed,dusk,estates,houses,seat,standings,title,travel,weight} from './borrowed-walls-rules.mjs';
+import {open,advance,claim,park} from './borrowed-walls-time.mjs';
+import {issue,parseOrder,refusal} from './borrowed-walls-orders.mjs';
 
-const intro='Claim a house with !join. Watch for the scout flags.';
-const help='!join claims a cottage · !make chain, stakes or bread · !watch a marked site · !strip sends your own roof permanently · !mend rebuilds · !host 17 shelters house 17 · !host self asks the abbey when alone · !me locates you · !score · !leave';
-const labels={make:'Change trade',watch:'Send or redirect a guard',strip:'Spend your roof permanently',
-  host:'Offer a bed and pause work',mend:'Rebuild your roof',me:'Find my cottage',help:'Show commands',join:'Claim a cottage'};
-const choices=['!make stakes','!make bread','!make chain'];
-const choice=cmd=>({cmd,label:cmd==='!host self'?'Ask the abbey':labels[cmd.slice(1).split(' ')[0]]});
-const active=s=>s.raid&&!s.raid.resolved;
-const alive=s=>[...s.seats.values()].filter(h=>!h.eliminated);
-const exposed=s=>[...s.seats.values()].filter(h=>h.coldAt).sort((a,b)=>a.coldAt-b.coldAt);
-const seconds=ms=>Math.max(0,Math.ceil(ms/1000))+'s';
-const score=h=>h.points+h.rescues;
-
-function publicSeat(s,h){
-  const {n,address,trade,parked,eliminated,roof,coldAt,mendAt,host,guest,points,rescues}=h;
-  let dispatch=null;
-  if(h.dispatch){
-    const {kind,frontId,sentAt,dueAt,strength,favour}=h.dispatch;
-    dispatch={kind,frontId,sentAt,dueAt,strength,favour};
-  }
-  const pulseAt=h.pulseAt!==null&&s.t<h.pulseAt+6000?h.pulseAt:null;
-  return {n,address,trade,parked,eliminated,roof,coldAt,mendAt,host,guest,points,rescues,pulseAt,dispatch,
-    working:productive(h)&&h.hostUntil<=s.t,hostUntil:h.hostUntil>s.t?h.hostUntil:null};
-}
-
-function publicFronts(s){
-  if(!s.raid)return [];
-  return s.raid.fronts.map(f=>{
-    const {id,good,need}=f;
-    if(s.raid.resolved)return {...f,braces:[...f.braces],decisive:[...f.decisive]};
-    return {id,good,...(s.t>=s.raid.hornAt?{need}:{}),...totals(s,id)};
-  });
-}
-
-function guidance(s,fronts){
-  if(!s.seats.size)return {hint:intro,commands:['!join','!help']};
-  if(s.ending)return {hint:s.reason,commands:[]};
-  const commands=[],owners=alive(s).filter(h=>!h.parked);
-  function offer(cmd){
-    if(commands.length>=3||commands.includes(cmd))return;
-    const order=parseOrder(cmd);
-    if(!owners.some(h=>quote(s,h.n,order).ok))return false;
-    commands.push(cmd);
-    return true;
-  }
-  const danger=exposed(s)[0];
-  let hint='Prepare the workshops for the next attack.';
-  if(danger){
-    hint=danger.address+' needs shelter · '+seconds(danger.coldAt-s.t)+' left';
-    offer('!host '+danger.address);
-    offer('!host self');
-    offer('!mend');
-  }
-  if(active(s)){
-    const targets=fronts.filter(f=>f.need===undefined||f.committed<f.need);
-    const f=targets[0];
-    if(!danger)hint=!f?'All approaches covered.':f.need===undefined?'Scout flags up. Prepare '+f.good+' for '+f.id+'.':
-      s.t>s.raid.safeAt?'Safe send time passed.':f.id+' needs '+(f.need-f.committed)+'. A strip spends your own roof.';
-    // A third target must not push the workshop or the roof decision off screen.
-    targets.some(target=>offer('!watch '+target.id));
-    if(s.phase==='watch'&&s.t<=s.raid.safeAt)targets.some(target=>offer('!strip '+target.id));
-    else if(s.phase==='scout'&&s.t+r.firstCraftMs<=s.raid.safeAt)targets.some(target=>offer('!make '+target.good));
-    for(const target of targets)offer('!watch '+target.id);
-    if(s.raid.hit===CARDS.length)hint='Answer the final bell · '+hint;
-  }else if(!danger){
-    offer('!mend');
-    for(const cmd of choices)offer(cmd);
-  }
-  if(commands.length<3)commands.push('!me');
-  if(!closed(s)&&commands.length<3)commands.push('!join');
-  return {commands,hint};
+const intro='The duke’s horse returned without him. !join as an envoy. Hold the most estates at dusk.';
+const help='!join · !back hart, fox or boar · !ride keep, abbey or ford · !bribe spends a coin for influence · !expose voids bribes at the cost of your vote · !pact 17 both ways, then split up for +1 each · !pact off · !me · !score';
+const seconds=t=>Math.max(0,Math.ceil(t/1000))+'s';
+const byId=(a,b)=>a.n-b.n;
+const commands=[...estates.map(id=>'!ride '+id),...houses.map(id=>'!back '+id),'!bribe','!expose'];
+function choice(cmd){
+  const [verb,arg]=cmd.split(' ');
+  const names={'!bribe':'Spend one coin','!expose':'Give up vote and audit','!me':'Find my rider',
+    '!join':'Become an envoy','!help':'All commands','!score':'My renown'};
+  const label=names[cmd]??(verb==='!ride'?'Ride to '+title(arg):verb==='!back'?'Back '+title(arg):
+    arg==='off'?'Leave pact':'Pact with #'+arg);
+  return {cmd,label};
 }
 
 function locate(s,p){
   const h=seat(s,p);
-  if(!h||s.ending)return;
-  if(h.pulseAt===null||s.t-h.pulseAt>=r.actionMs)h.pulseAt=s.t;
-  s.locate=(s.locate??0)+1;
-  s.locator={n:h.n,label:p.label,hit:active(s)?s.raid.hit:null,until:h.pulseAt+6000};
+  if(!h||h.parked||s.ending)return;
+  h.pulseAt=s.t;
+  s.locate++;
+  s.locator={n:h.n,label:p.label,until:s.t+6000};
 }
-function locator(s){
-  const a=s.locator;
-  if(!a||a.until<=s.t||s.ending)return null;
-  const h=s.seats.get(a.n);
-  if(h.parked||h.eliminated)return null;
-  const targets=active(s)&&a.hit===s.raid.hit?s.raid.fronts
-    .filter(f=>h.dispatch?h.dispatch.frontId===f.id:h.shelf.some(x=>x.good===f.good)).map(f=>f.id):[];
-  return {n:a.n,label:a.label,targets,until:a.until};
+
+const writ=bid=>bid?title(bid.house)+' +'+bid.strength+' at '+title(bid.site):'No bid';
+function guidance(s,sites){
+  if(s.origin===null)return {hint:intro,commands:['!join','!help']};
+  if(s.ending)return {hint:s.reason,commands:[]};
+  const left=dusk(s)-s.t;
+  const paid=sites.find(a=>a.bribes&&!a.exposed);
+  const seats=[...s.seats.values()].filter(h=>!h.parked);
+  const rivals=sites.toSorted((a,b)=>margin(a)-margin(b));
+  const list=[];
+  function add(cmd){
+    if(list.length>=4||list.includes(cmd))return;
+    const order=parseOrder(cmd);
+    if(seats.some(h=>!refusal(s,h,order)))list.push(cmd);
+  }
+  const deadline=left<r.rideMs+r.lagMs;
+  if(!closed(s))list.push('!join');
+  if(paid)add('!expose');
+  if(!deadline){
+    add('!ride '+rivals[0].id);
+    if(s.day===1&&s.t<12000)add('!back fox');
+    else add('!bribe');
+    const offer=seats.find(h=>h.offer);
+    if(offer)add('!pact '+offer.n);
+    add('!ride '+rivals[1].id);
+  }
+  if(list.length<4)list.push('!me');
+  const hint=deadline?'Dusk in '+seconds(left)+' · riders must arrive before the bell.':
+    paid?title(paid.id)+' has paid votes. !expose there gives up your vote and voids them.':
+    s.card.detail+'. '+(s.bid?'Council bid · '+writ(s.bid):'Hold the most estates at dusk.');
+  return {hint,commands:list};
+}
+
+function margin(site){
+  const top=Object.values(site.influence).sort((a,b)=>b-a);
+  return top[0]-top[1];
 }
 
 export function project(s){
-  const fronts=publicFronts(s);
-  const {t,phase,bolts,held,attempted,ending,reason}=s;
-  const seats=[...s.seats.values()].map(h=>publicSeat(s,h));
-  const timing=deadlines(s.raid?.hit??1);
-  return {started:s.origin!==null,closed:closed(s),t,phase,...timing,bolts,held,attempted,
-    alive:alive(s).length,seats,fronts,locator:locator(s),events:s.events.map(e=>({...e})),
-    ending,reason,chronicle:[...s.chronicle],perfect:!!s.perfect,mastery:!!s.mastery,showHelp:false,
-    ...guidance(s,fronts)};
+  const {t,day,phase,seed,ending,reason,mvp,winner}=s;
+  const sites=standings(s);
+  const seats=[...s.seats.values()].map(h=>({
+    ...h,influence:weight(s,h),pulseAt:h.pulseAt!==null&&t-h.pulseAt<6000?h.pulseAt:null
+  }));
+  return {t,day,phase,seed,ending,reason,mvp,winner,sites,seats,started:s.origin!==null,closed:closed(s),
+    duskAt:dusk(s),safeAt:dusk(s)-r.rideMs-r.lagMs,sealAt:dusk(s)-r.sealMs,
+    crowns:{...s.crowns},totals:{...s.totals},honours:[...s.honours],
+    bid:s.bid?{...s.bid}:null,card:{...s.card},nextCard:day<r.days?{...s.calendar[day].card}:null,
+    locator:s.locator&&t<s.locator.until?{...s.locator}:null,
+    events:s.events.map(e=>({...e})),chronicle:s.chronicle.map(e=>({...e,leaders:{...e.leaders},won:{...e.won}})),
+    showHelp:false,...guidance(s,sites)};
 }
 
 function view(s){
   const a=project(s);
-  const first=a.seats.length===1?a.seats[0].trade:null;
-  return {scene:{now:s.now,started:a.started,realtime:true,elapsed:s.t,locate:s.locate??0,walls:a},
-    choices:choices.filter(cmd=>cmd!=='!make '+first).map(choice),actions:a.commands.map(choice),
-    seconds:0,prompt:a.ending?a.reason:'Keep Rookford standing until dawn',hint:a.hint,help,
-    stats:[a.bolts+' bolts',a.held+'/'+a.attempted+' held',a.alive+'/'+a.seats.length+' families']};
+  // When a single rider is present, lead with a journey they can take.
+  const choices=commands.slice(0,6);
+  if(a.seats.length===1&&choices[0]==='!ride '+a.seats[0].site)choices.push(choices.shift());
+  return {scene:{now:s.now,started:a.started,realtime:true,elapsed:s.t,locate:s.locate,walls:a},
+    choices:a.ending?[]:choices.map(choice),actions:a.commands.map(choice),
+    seconds:0,prompt:a.reason||'Win the most crowns in five days',hint:a.hint,help,
+    stats:houses.map(h=>title(h)+' '+a.crowns[h])};
+}
+
+function contacts(s,h){
+  return [...s.seats.values()].filter(p=>p!==h&&!p.parked&&p.house===h.house&&!p.pact)
+    .sort((a,b)=>Number(b.offer===h.n)-Number(a.offer===h.n)||Number(b.site!==h.site)-Number(a.site!==h.site)||byId(a,b));
 }
 
 function playerChoices(s,p){
   const h=seat(s,p);
-  if(!h||s.ending||h.eliminated)return [];
-  const targets=active(s)?s.raid.fronts.map(f=>f.id):[];
-  const roofs=s.t<=s.raid?.safeAt?targets.map(id=>'!strip '+id):[];
-  const orders=['!mend','!host self',...exposed(s).map(h=>'!host '+h.n),
-    ...targets.map(id=>'!watch '+id),...choices,...roofs];
-  return [...orders.filter(cmd=>quote(s,h.n,parseOrder(cmd)).ok),'!me'].map(choice);
+  if(!h||h.parked||s.ending)return [];
+  const options=commands.slice();
+  if(!h.pact)for(const a of contacts(s,h).slice(0,3))options.push('!pact '+a.n);
+  if(h.pact||h.offer)options.push('!pact off');
+  const legal=options.filter(cmd=>!refusal(s,h,parseOrder(cmd)));
+  return [...legal,'!me'].map(choice);
 }
 
+// Rehearsal riders use only legal orders. They can accept invitations, break
+// enemy bribes and target close contests without privileged simulation data.
 function next(s,p){
   const h=seat(s,p);
-  if(!h)return null;
+  if(!h||h.parked||s.ending||travel(s,h))return null;
   const list=playerChoices(s,p);
-  const legal=cmd=>list.find(c=>c.cmd===cmd);
-  const rescue=list.find(c=>c.cmd==='!mend'||c.cmd.startsWith('!host '));
-  if(rescue)return rescue;
-  if(active(s)){
-    if(h.dispatch)return null;
-    const equip=s.raid.fronts.find(f=>h.shelf.some(x=>x.good===f.good)&&legal('!watch '+f.id));
-    if(equip)return legal('!watch '+equip.id);
-    const target=s.raid.fronts.find(f=>legal('!watch '+f.id));
-    if(target){
-      if(s.t+r.firstCraftMs<=s.raid.safeAt&&h.roof==='intact'&&!h.favour){
-        if(h.trade===target.good&&productive(h))return null;
-        const make=legal('!make '+target.good);
-        if(make)return make;
-      }
-      return legal('!watch '+target.id);
-    }
+  const pick=cmd=>list.find(a=>a.cmd===cmd);
+  const sites=standings(s),here=sites.find(f=>f.id===h.site);
+  const ready=contacts(s,h).find(a=>a.offer===h.n);
+  const joining=ready&&pick('!pact '+ready.n);
+  if(joining)return joining;
+  if(here.bribes&&!here.exposed&&here.leader!==h.house&&pick('!expose'))return pick('!expose');
+  if(here.leader!==h.house&&margin(here)<4&&pick('!bribe'))return pick('!bribe');
+  if(h.n%4===0&&!h.offer&&!h.pact){
+    const invite=list.find(c=>c.cmd.startsWith('!pact '));
+    if(invite)return invite;
   }
-  return list.find(c=>c.cmd.startsWith('!make '))??null;
+  const targets=sites.filter(f=>f.id!==h.site&&f.leader!==h.house&&pick('!ride '+f.id))
+    .sort((a,b)=>margin(a)-margin(b));
+  if(!targets.length||h.exposing)return null;
+  if(here.leader===h.house&&margin(here)<=weight(s,h)&&here.noble!==h.house)return null;
+  return pick('!ride '+targets[0].id);
 }
 
 function query(s,p,text){
   if(text==='!help')return help;
   if(text!=='!me'&&text!=='!score')return null;
   const h=seat(s,p);
-  if(!h)return closed(s)?'Entry closed. Use !join to reclaim a living household.':intro;
+  if(!h)return closed(s)?'New envoys are closed. !join returns to your horse.':intro;
   if(text==='!me')locate(s,p);
-  return [h.address,h.trade,h.roof,h.dispatch?.frontId,h.points+' defence',h.rescues+' rescues'].filter(Boolean).join(' · ');
+  const offer=contacts(s,h).find(a=>a.offer===h.n);
+  return ['#'+h.address,title(h.house),title(h.site)+(travel(s,h)?' in '+seconds(h.arriveAt-s.t):''),
+    weight(s,h)+' influence',h.points+' renown',h.coins+' coins',
+    h.pact?'pact #'+h.pact:offer?'ally offered · !pact '+offer.n:''].filter(Boolean).join(' · ');
 }
 
 function stats(s,p){
-  const h=seat(s,p),d=h.dispatch;
-  const production=productive(h)?seconds(Math.max(0,h.hostUntil-s.t)+h.nextWorkMs-h.workMs):
-    h.shelf.length>=slots(h)?'Shelf full':'Paused';
-  const shared={Assault:(s.raid?.hit??1)+'/'+CARDS.length,Bolts:s.bolts,
-    Held:s.held+'/'+s.attempted,Families:alive(s).length+'/'+s.seats.size};
-  if(h.eliminated)return {personal:{House:h.address,Roof:'lost',Defence:h.points,Rescues:h.rescues},shared};
-  return {personal:{House:h.address,Trade:h.trade,Shelf:h.shelf.map(x=>x.good).join(' · ')||'Empty',
-    Production:production,Order:d?'!'+d.kind+' '+d.frontId+' · '+(d.dueAt>s.t?seconds(d.dueAt-s.t):'Arrived'):'Home',
-    Roof:h.roof,Cold:h.coldAt?seconds(h.coldAt-s.t):'Safe',Repair:h.mendAt?seconds(h.mendAt-s.t):'None',
-    Guest:h.guest?address(h.guest):'None',Bed:h.host??(h.bedUsed?'Spent':'Available'),
-    Favour:h.favour?'Next watch with '+address(h.favour):d?.favour?'With '+address(d.favour):'None',
-    Defence:h.points,Rescues:h.rescues},shared};
+  const h=seat(s,p);
+  const offer=contacts(s,h).find(a=>a.offer===h.n);
+  return {personal:{Envoy:'#'+h.address,House:title(h.house),Estate:title(h.site)+(travel(s,h)?' in '+seconds(h.arriveAt-s.t):''),
+    Influence:weight(s,h),Renown:h.points,Coins:h.coins,Pact:h.pact?'#'+h.pact:'None',
+    Offer:offer?'Accept with !pact '+offer.n:h.offer?'Sent to #'+h.offer:'None',
+    Order:h.intrigueAt?(h.bribed?'Bribe at ':'Audit at ')+title(h.intrigueAt):'Intrigue available'},
+    shared:{Day:s.day+'/'+r.days,Dusk:seconds(dusk(s)-s.t),Hart:s.crowns.hart,Fox:s.crowns.fox,Boar:s.crowns.boar,Edict:s.card.detail,Council:writ(s.bid)}};
 }
 
 export function wallsBulletin(scene,end,seen){
   const a=scene.walls;
   if(!a.started)return null;
   const entry=(id,text)=>seen.has(id)?null:{id,text};
-  if(end)return entry('end',a.reason+' · '+a.held+'/'+a.attempted+' held · '+a.alive+'/'+a.seats.length+' families');
-  const danger=a.seats.find(h=>h.coldAt>a.t);
-  if(danger)return entry('rescue'+danger.n,danger.address+' needs shelter. '+a.commands.join(' '));
-  if(a.phase==='watch'&&a.t<=a.safeAt){
-    const f=a.fronts.find(f=>f.committed<f.need);
-    if(f)return entry('warning'+a.hit,sites[f.id[0]]+' needs '+(f.need-f.committed)+'. !watch '+f.id+
-      ' defends.'+(a.commands.includes('!strip '+f.id)?' !strip '+f.id+' costs your roof.':''));
-  }
-  if(a.t<deadlines(1).hornAt)return entry('open',intro);
-  return null;
+  if(end)return entry('end',a.reason+' · '+houses.map(k=>title(k)+' '+a.crowns[k]).join(' · ')+
+    (a.mvp?' · Top envoy #'+a.mvp:''));
+  if(!seen.has('open'))return entry('open',intro+' !ride ford · !back fox · !me');
+  if(a.t>a.safeAt)return null;
+  const paid=a.sites.find(f=>f.bribes&&!f.exposed);
+  if(paid&&!seen.has('bribe'+a.day))return entry('bribe'+a.day,title(paid.id)+' has paid votes. !ride '+paid.id+' then !expose to void them at the cost of your vote.');
+  return entry('day'+a.day,'Day '+a.day+'/5 · '+a.card.detail+'. '+(a.bid?'Council bid · '+writ(a.bid)+'. ':'')+a.commands.join(' '));
 }
 
 export const walls={
   realtime:true,individual:true,keepProgress:true,capacity:r.maxSeats,
-  verbs:['make','watch','strip','host','mend','me','help'],interactions:['!make','!watch','!mend','!host'],
-  create:open,closed,leave:park,join:(s,p,{returning})=>claim(s,p.key,s.now,returning?.n),
+  verbs:['ride','back','bribe','expose','pact','me','help'],interactions:['!ride','!bribe','!expose','!pact'],
+  create:open,closed,leave:park,join:(s,p,{returning}={})=>claim(s,p.key,s.now,returning?.n),
   checkout:(s,p)=>({n:seat(s,p).n}),publicNumber:(s,p)=>seat(s,p)?.n,
-  canMove:(s,p)=>!!seat(s,p)&&!seat(s,p).eliminated&&!s.ending,
+  canMove:(s,p)=>!!seat(s,p)&&!seat(s,p).parked&&!s.ending,
   entryError(s,cmd,p,returning){
     if(cmd!=='!join')return 'Type !join before giving orders.';
-    if(returning)return s.seats.get(returning.n)?.eliminated?'This family was lost to the cold.':null;
-    return closed(s)?'New cottages are closed. Use !join to return to your house.':null;
+    if(returning)return null;
+    return closed(s)?'The court is closed. Use !join to reclaim your horse.':null;
   },
   parse:(_s,text)=>parseOrder(text)?.canonical??null,
   act:(s,text,{player})=>issue(s,seat(s,player)?.n,parseOrder(text)),
   tick:(s,{now})=>advance(s,now),view,stats,query,locate,playerChoices,next,
-  scoreView(s){return {best:s.held,byKey:new Map([...s.people].map(([key,n])=>[key,score(s.seats.get(n))]))};},
+  scoreView(s){return {best:Math.max(...Object.values(s.crowns)),
+    byKey:new Map([...s.people].map(([key,n])=>[key,s.seats.get(n).points]))};},
   member(s,p){
     const h=seat(s,p);
-    return {role:h.address+' · '+h.trade,level:1,detail:h.roof+' · '+h.points+' defence · '+h.rescues+' rescues'};
+    return {role:'#'+h.address+' · '+title(h.house),level:h.points+1,
+      detail:title(h.site)+' · '+h.points+' renown · '+h.coins+' coins'};
   }
 };

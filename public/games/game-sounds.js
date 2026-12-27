@@ -2,7 +2,7 @@
 // Pitch, glide, noise, decay, strikes, two resonant partials, noise filter cutoff.
 const voices={
   'ferry-hungry':[487,.08,.43,.31,2,2.27,4.36,.55], // wok and enamel bowl
-  'borrowed-walls':[231,-.19,.33,.23,2,2.67,4.51,.47], // cart wheels on a frozen road
+  'borrowed-walls':[191,-.24,.26,.18,2,2.69,4.23,.38], // iron shoes and a bronze council bell
   millwater:[286,-.12,.18,.24,2,2.53,4.12,.34], // timber and iron
   boss:    [376,-.47,.11,.23,1,1.98,3.15,.29], // stretched sling
   wagons:  [327,-.075,.19,.19,2, 2.04,4.73,.39], // two wooden wheels over a dock plank
@@ -84,25 +84,34 @@ function tramBell(random,rate,departure){
   return pcm;
 }
 
-// A single breath through a low horn, or a wooden latch with a small iron catch.
-// The warning and the shelter sound have distinct attacks even on a phone.
-function wallsCue(random,rate,horn){
-  const pcm=new Float32Array(Math.ceil(rate*(horn ? .92 : .48)));
-  const hz=(horn?169:302)*(.985+random()*.03);
-  let breath=0;
+// The trot is uneven on packed ground. The council bell hangs over the
+// next day. A raspy hunting horn cuts through it when a bribe is exposed.
+function saddleCue(random,rate,cue){
+  const ride=cue==='move',bell=cue==='reward';
+  const pcm=new Float32Array(Math.ceil(rate*(ride?.41:bell?1.23:.81)));
+  const hz=(ride?179:bell?484:141)*(.98+random()*.04);
+  let air=0;
   for(let i=0;i<pcm.length;i++){
     const t=i/rate,u=i/(pcm.length-1);
-    breath+=.29*(random()*2-1-breath);
-    if(horn){
-      const phase=2*Math.PI*hz*t*(1-.09*Math.exp(-22*t)-.012*u*u);
-      const brass=.11*Math.sin(phase)+.09*Math.sin(phase*2)+.042*Math.sin(phase*3)+.02*Math.sin(phase*5);
-      pcm[i]=Math.min(1,14*t,3*(1-u))*(brass+.04*breath);
+    air+=.35*(random()*2-1-air);
+    let sample;
+    if(ride){
+      const x=t<.091?t:t<.248?t-.091:t-.248;
+      const p=2*Math.PI*hz*x*(1+.22*Math.exp(-31*x));
+      const sole=(.22*Math.sin(p)+.09*Math.sin(1.65*p)+.26*air)*Math.exp(-41*x);
+      const nail=.08*Math.sin(6.8*p)*Math.exp(-78*x);
+      sample=(sole+nail)*Math.min(1,810*x)*(t<.091?1:t<.248?.58:.78);
+    }else if(bell){
+      const p=2*Math.PI*hz*t;
+      sample=.15*Math.sin(p*.501)*Math.exp(-3*t)+.13*Math.sin(p)*Math.exp(-4*t)
+        +.086*Math.sin(1.19*p)*Math.exp(-6*t)+.067*Math.sin(2.67*p)*Math.exp(-8*t)
+        +.16*air*Math.exp(-86*t);
     }else{
-      const latch=t-.105;
-      const wood=(.17*Math.sin(2*Math.PI*hz*t)+.19*breath)*Math.exp(-34*t);
-      const click=latch<0?0:(.13*Math.sin(2*Math.PI*hz*3.03*latch)+.07*Math.sin(2*Math.PI*hz*5.8*latch)+.14*breath)*Math.exp(-18*latch);
-      pcm[i]=(wood+click)*Math.min(1,t*480,(1-u)*16);
+      const p=2*Math.PI*hz*t*(1-.095*Math.exp(-20*t)-.024*u*u);
+      const brass=.11*Math.sin(p)+.095*Math.sin(p*2)+.064*Math.sin(p*3)+.027*Math.sin(p*5);
+      sample=Math.min(1,14*t,3*(1-u))*(brass+.05*air);
     }
+    pcm[i]=sample*Math.min(1,520*t,20*(1-u));
   }
   return pcm;
 }
@@ -134,7 +143,7 @@ export function gameSound(id,cue,variant=0,sampleRate=48000){
   let seed=pitch+Math.imul(variant,789221);
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
   if(id==='ferry-hungry'&&['danger','reward','move'].includes(cue))return kitchenCue(random,sampleRate,cue);
-  if(id==='borrowed-walls'&&(cue==='danger'||cue==='reward'))return wallsCue(random,sampleRate,cue==='danger');
+  if(id==='borrowed-walls'&&['move','reward','danger'].includes(cue))return saddleCue(random,sampleRate,cue);
   if(id==='millwater'&&(cue==='win'||cue==='reward'))return tramBell(random,sampleRate,cue==='win');
   if(id==='wagons'&&cue==='reward')return ferryBell(random,sampleRate);
   if(id==='aisle'&&['start','reward','danger'].includes(cue))return shopCue(cue,random,sampleRate);
@@ -199,9 +208,12 @@ export function gameCue(previous,current){
   if(current.id==='borrowed-walls'){
     const cursor=previous.scene?.walls?.events?.at(-1)?.id??0;
     const events=current.scene?.walls?.events?.filter(e=>e.id>cursor)??[];
-    if(events.some(e=>e.type==='horn'))return 'danger';
-    if(events.some(e=>e.type==='host'||e.type==='repair'))return 'reward';
-    if(events.some(e=>e.type==='impact'||e.type==='strip'))return 'move';
+    if(events.some(e=>e.type==='expose'))return 'danger';
+    if(events.some(e=>e.type==='dusk'||e.type==='pact'))return 'reward';
+    if(events.some(e=>e.type==='join'))return 'join';
+    if(events.some(e=>['ride','bribe','back','offer'].includes(e.type)))return 'move';
+    // Arrival and dawn have already sounded at departure and dusk.
+    if(events.length)return null;
   }
   if(current.players>previous.players)return 'join';
   const a=previous.scene??{}, b=current.scene??{};

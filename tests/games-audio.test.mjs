@@ -20,31 +20,34 @@ test('Ferry Hungry plays only fresh kitchen events and gives heat priority over 
   assert.equal(gameCue(a,frame('cook','reject')),null);
 });
 
-test('Borrowed Walls sounds one horn per event and one shelter latch without a music request',t=>{
+test('The Empty Saddle sounds each proclamation, pact and ride once without a music request',t=>{
   const id='borrowed-walls';
   const room=createGameRoom();
   room.control({action:'start',id,mix:{output:'portrait',music:60,effects:50}});
   const view=room.snapshot(true);
   assert.equal(view.mix.track,false);
   const event=(id,type)=>({...view,scene:{walls:{events:[{id,type}]}}});
-  const horn=event(1,'horn'),saved=event(2,'host');
-  assert.equal(gameCue(view,horn),'danger');
-  assert.equal(gameCue(horn,structuredClone(horn)),null);
-  assert.equal(gameCue({...horn,phase:'paused'},horn),null);
-  assert.equal(gameCue(horn,saved),'reward');
-  assert.equal(gameCue(saved,structuredClone(saved)),null);
+  const alarm=event(1,'expose'),pact=event(2,'pact');
+  assert.equal(gameCue(view,alarm),'danger');
+  assert.equal(gameCue(alarm,structuredClone(alarm)),null);
+  assert.equal(gameCue({...alarm,phase:'paused'},alarm),null);
+  assert.equal(gameCue(alarm,pact),'reward');
+  assert.equal(gameCue(pact,structuredClone(pact)),null);
+  for(const type of ['back','bribe','ride','offer'])assert.equal(gameCue(pact,event(3,type)),'move');
+  assert.equal(gameCue(pact,event(3,'dusk')),'reward');
+  assert.equal(gameCue(pact,event(3,'arrive')),null);
   const {sources,contexts,render,loads}=mixer(t);
   render(view);
   assert.equal(contexts.length,1);
   contexts[0].currentTime=1;
-  render(horn);
+  render(alarm);
   contexts[0].currentTime=2;
-  render({...horn,phase:'paused'});
-  render(horn);
-  render(saved);
+  render({...alarm,phase:'paused'});
+  render(alarm);
+  render(pact);
   assert.equal(sources.length,3);
   assert.equal(sources.at(-1).bus.gain.value,.25);
-  render({...saved,mix:{...view.mix,effects:0}});
+  render({...pact,mix:{...view.mix,effects:0}});
   assert.equal(sources.at(-1).bus.gain.value,0);
   assert.deepEqual(loads,[]);
 });

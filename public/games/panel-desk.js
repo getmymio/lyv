@@ -92,7 +92,7 @@ export function mountPlayerDesk(root,{json,session,mode}) {
       guide.textContent=ended?'Check the local inbox for a code from this round.':game.id==='ferry-hungry'?
         (preview?'Start a rehearsal. ':'')+'Send !join in Try a move. Use the local inbox code to check your stove. Copy orders back into chat.':
         game.id==='borrowed-walls'?
-        (preview?'Start a rehearsal. ':'')+'Send !join in Try a move. Check that chatter’s inbox for a code to see their shelf and orders. Keep playing in chat.':
+        (preview?'Start a rehearsal. ':'')+'Send !join in Try a move. Check that chatter’s inbox for a code to see their allegiance, coins and pact. Keep playing in chat.':
         game.id==='millwater'?'Claim a plot with !join and check your rehearsal inbox for the code.':game.id==='boss'?'Use Try a move to send !join, then check the rehearsal inbox for your fighter’s code.':game.id==='wagons'?
         (preview?'Start a rehearsal. ':'')+'Send !join in Try a move. Check the local inbox for the code to your wagon journal. Send !password for a replacement.':
         game.id==='aisle'?
@@ -136,7 +136,7 @@ export function mountPlayerDesk(root,{json,session,mode}) {
         state && !state.tunnelAvailable?'The temporary tunnel is unavailable. You can use your own HTTPS address below.':
         'Opening a link shares only this game’s player page.';
       const delivery=game.id==='ferry-hungry'?' Claim your stove with !join before pairing or requesting a code. Send orders in Twitch chat.':
-        game.id==='borrowed-walls'?' Claim your cottage with !join before pairing or requesting a code. Send all orders in Twitch chat.':
+        game.id==='borrowed-walls'?' Send !join to enter the council before pairing or requesting a code. Send all orders in Twitch chat.':
         game.id==='millwater'?' Claim your plot with !join before pairing. Place orders in Twitch chat.':game.id==='boss'?' Fighters join with !join before pairing. Use Twitch chat for moves.':game.id==='wagons'?' Claim your wagon with !join before requesting a code or pairing.':
         game.id==='aisle'?' Clock in with !join before requesting a code or pairing.':
         state && !state.canWhisper?'':' With the link open, Lyv! whispers a code on the first move, !join or !password.';

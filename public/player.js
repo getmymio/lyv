@@ -17,7 +17,7 @@ const badges={
   lastshop:['Last Shop Before the Boss','#ffcf89'],
   millwater:['Millwater','#e8bb70'],
   'ferry-hungry':['Ferry Hungry','#ffbd63'],
-  'borrowed-walls':['Borrowed Walls','#ffd187'],
+  'borrowed-walls':['The Empty Saddle','#e9c892'],
   boss:['Boss, Catch!','#62efe5'],
   wagons:['Where the Wagons Were','#ffda8f'],
   aisle:['Aisle 99','#ffe399'],
@@ -217,16 +217,13 @@ function theme(id,role='',path='') {
     return;
   }
   if(key==='borrowed-walls'){
+    // A horse on the privy seal. The mark stays local to the player page.
     $('art').innerHTML=`<svg viewBox="0 0 180 132">
-      ${dot(96,58,53,'#b7e3ff22')}
-      ${p('M18 104V32H31V43H43V32H56V83H147V104Z','#7a9ab2')}
-      ${rect(116,29,17,44,2,'#9f5037')}
-      ${p('M47 108V72L93 29L139 72V108Z','#d68c52')}
-      ${p('M38 75L93 19L148 75L140 83L93 39L46 83Z','#eaf7ff')}
-      ${p('M93 42V107M48 76H138','none','#633e34',5)}
-      ${[58,104].map(x=>rect(x,80,23,21,2,gold)+p('M'+(x+11)+' 82v17','none',cream,3)).join('')}
-      ${p('M8 111Q28 102 68 108T155 105L166 115H8Z','#dfedf5')}
-      ${star(149,32,.72,cream)+star(65,17,.44,cream)}
+      ${dot(90,66,58,'#462e24')+dot(90,66,55,'#d4ad6a')+dot(90,66,52,'#562e23')+dot(90,66,47,'#782b1c')}
+      ${p('M76 36L74 19L94 31Q130 35 127 98H61C65 83 90 76 88 58L64 72L51 63L76 36Z','#d7b77b',cream,2)}
+      ${p('M95 35Q119 44 111 74L107 61L99 76Q106 56 95 35Z','#79502b')}
+      ${p('M69 48L81 64M74 46Q80 55 95 53M61 99H128M66 104H123','none','#492418',3)}
+      ${dot(80,42,2.9,'#26170f')+dot(58,62,1.8,'#26170f')}
     </svg>`;
     return;
   }
@@ -416,7 +413,7 @@ function signedOut(reason='') {
   $('phase').removeAttribute('data-phase');
   setText('phase','Your game');
   if(game==='ferry-hungry')setText('gate-intro','Type !join in chat to claim a stove. Pair to see your pan and partners, then copy orders into chat.');
-  if(game==='borrowed-walls')setText('gate-intro','Claim a cottage with !join in chat before pairing. Check your supplies here and send orders in chat.');
+  if(game==='borrowed-walls')setText('gate-intro','Join the council with !join in chat before pairing. Check your pact and coins here. Send orders in chat.');
   setText('message',reason);
   notice('');
   for(const id of ['personal','shared','choices','user','score','turn','players','prompt','hint','note','error']) $(id).replaceChildren();
@@ -896,8 +893,6 @@ function commands(choices,hero,turn,step,mode='') {
     const suggestOrder=mode!=='';
     if(mode==='aisle')choices=choices.map(aisleChoice);
     if(mode==='wagons')choices=choices.map(wagonChoice);
-    if(mode==='borrowed-walls')choices=choices.map(choice=>choice.cmd.startsWith('!strip ')?
-      {...choice,label:'Spend your own roof. You can’t recall the cart.'}:choice);
     if(mode==='climber'){
       const targeted=c=>/^!push \d+$/.test(c.cmd);
       const targets=choices.filter(targeted);
@@ -1013,16 +1008,14 @@ function show(data) {
     if(phase==='open')setText('prompt',shuttered?'Two burns. Your stove is closed.':
       [pan.get('Pan'),pan.get('Heat'),pan.get('Queue')].filter(item=>item&&item!=='None').join(' · '));
   }
-  const lostHouse=id==='borrowed-walls'&&personal.some(row=>row.label==='Roof'&&row.value==='lost');
   if(id==='borrowed-walls'){
-    setText('mine-heading','My household');
-    setText('group-heading','Defence of Rookford');
-    setText('user','House '+String(data.number).padStart(2,'0')+' · '+label);
-    if(phase==='open'&&!lostHouse){
-      const home=new Map(personal.map(row=>[row.label,row.value]));
-      const cold=home.get('Cold');
-      const task=home.get('Order')==='Home'?'Trade · '+home.get('Trade'):home.get('Order');
-      setText('prompt',[cold!=='Safe'?'Shelter needed in '+cold:task,'Shelf · '+home.get('Shelf')].join(' · '));
+    setText('mine-heading','My envoy');
+    setText('group-heading','Race for the saddle');
+    setText('user','Envoy '+String(data.number).padStart(2,'0')+' · '+label);
+    if(phase==='open'){
+      const mine=new Map(personal.map(row=>[row.label,row.value]));
+      const council=new Map(shared.map(row=>[row.label,row.value]));
+      setText('prompt',[mine.get('House'),mine.get('Estate'),council.has('Dusk')?'Dusk in '+council.get('Dusk'):''].filter(Boolean).join(' · '));
     }
   }
   if(id==='millwater'){
@@ -1125,7 +1118,7 @@ function show(data) {
     }
   }
   const open=phase==='open';
-  setText('actions',open?lostHouse||shuttered?'Spectating':climb&&!choices.length?'Climb complete':'Play in chat':phase==='ended'?'Round complete':'Game paused');
+  setText('actions',open?shuttered?'Spectating':climb&&!choices.length?'Climb complete':'Play in chat':phase==='ended'?'Round complete':'Game paused');
   $('prompt').hidden=!open;
   if(winter&&!open)$('winter-stay').hidden=true;
   const mode=(aisle||wagons||id==='cork'||id==='borrowed-walls'||id==='ferry-hungry')?id:court?'seal':climb?'climber':league?'league':tower?'tower':shop?'lastshop':'';

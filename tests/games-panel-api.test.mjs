@@ -159,14 +159,14 @@ test('Ferry Hungry keeps the queued dish on its owner’s panel, with chat as th
   await play('status',{},robin.cookie,401);
 });
 
-test('Borrowed Walls keeps one read-only pane per owner and revokes both at restart',async t=>{
+test('The Empty Saddle keeps one read-only pane per envoy and revokes both at restart',async t=>{
   const gameId='borrowed-walls';
   const {visit,config,say,play,login,get,panel,control}=await fixture(t,{mode:'rehearsal',gameId});
   assert.equal((await visit('/play/'+gameId)).status,200);
   assert.equal((await visit('/play/unknown-game')).status,404);
   const cedar=await login(config.code);
   assert.equal(cedar.body.id,gameId);
-  const cmd=cedar.body.choices.find(c=>c.cmd.startsWith('!make ')).cmd;
+  const cmd=cedar.body.choices.find(c=>c.cmd.startsWith('!ride ')).cmd;
   assert.deepEqual((await play('status',{cmd},cedar.cookie)).body,cedar.body);
   await play('move',{cmd},cedar.cookie,404);
   assert.equal((await get('/api/games?mode=rehearsal')).turn,0);
@@ -176,7 +176,7 @@ test('Borrowed Walls keeps one read-only pane per owner and revokes both at rest
     const {body}=await play('status',{},cookie);
     assert.equal(body.number,number);
     const stats=new Map(body.personal.map(r=>[r.label,r.value]));
-    for(const key of ['House','Shelf','Production','Order','Roof','Cold','Defence','Rescues'])assert.ok(stats.has(key),key);
+    for(const key of ['Envoy','House','Estate','Influence','Renown','Coins','Pact','Offer','Order'])assert.ok(stats.has(key),key);
     assert.doesNotMatch(JSON.stringify(body),new RegExp(other+'|practiceSeats|receipts|authorId'));
   }
   await control({action:'finish'});

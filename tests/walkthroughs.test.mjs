@@ -28,12 +28,13 @@ test('Ferry Hungry shows the pantry and a real handoff in the local introduction
   assert.ok(deskGuides.games.steps[0].scene.includes('/games/cards/ferry-hungry.webp'));
 });
 
-test('Borrowed Walls teaches a watch, roof cost and recovery in one inert guide',()=>{
+test('The Empty Saddle teaches allegiance, travel and political risk in one inert guide',()=>{
   const guide=gameGuides['borrowed-walls'];
-  assert.equal(guide?.title,'Borrowed Walls');
-  assert.deepEqual(guide.steps.map(({scene})=>scene.match(/data-type>(![^<]+)</)?.[1]),['!join','!watch G2','!host 17']);
-  assert.match(guide.steps[1].copy,/!strip G2.*your (own )?roof/i);
-  assert.match(guide.steps[2].copy,/!mend/);
+  assert.equal(guide?.title,'The Empty Saddle');
+  assert.deepEqual(guide.steps.map(({scene})=>scene.match(/data-type>(![^<]+)</)?.[1]),['!join','!ride ford','!bribe']);
+  assert.match(guide.steps[0].copy,/!back fox/);
+  assert.match(guide.steps[1].copy,/!pact/);
+  assert.match(guide.steps[2].copy,/!expose/);
   assert.ok(guide.steps.every(({scene})=>scene.includes('/games/cards/borrowed-walls.webp')));
   assert.ok(deskGuides.games.steps[0].scene.includes('/games/cards/borrowed-walls.webp'));
 });

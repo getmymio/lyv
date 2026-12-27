@@ -1,88 +1,76 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {layoutWalls,planWalls,locateWalls,journey,travelPriority} from '../public/games/borrowed-walls-layout.js';
+import {layoutWalls,planWalls,riderAt} from '../public/games/borrowed-walls-layout.js';
+import {riderTag} from '../public/games/borrowed-walls-hud.js';
+import {court} from './helpers/borrowed-walls.mjs';
 
 const sizes=[[1920,1080],[1080,1920]];
-const town=n=>({
-  seats:Array.from({length:n},(_,i)=>({n:i+1,address:String(i+1).padStart(2,'0'),parked:i%5===1,eliminated:i===12,trade:'chain'})),
-  fronts:[{id:'G2',need:8},{id:'M2',need:7},{id:'B2',need:6}].slice(0,n===0?0:n<12?1:n<45?2:3)
-});
-const overlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 
-test('one town, two projections, including every street boundary',()=>{
-  for(let n=0;n<=99;n++){
-    const walls=town(n);
-    for(const [width,height] of sizes){
-      const m=layoutWalls(walls,width,height);
-      assert.deepEqual(m.lots.map(p=>p.address),walls.seats.map(p=>p.address));
-      assert.deepEqual(m.fronts.map(p=>[p.id,p.need]),walls.fronts.map(p=>[p.id,p.need]));
-      const boxes=[...m.fronts.map(p=>p.labelBounds),...m.lots.map(p=>p.labelBounds)];
-      for(const [i,b] of boxes.entries()){
-        assert.ok(b.x>=0&&b.x+b.w<=width&&b.y>=m.hud.top.h&&b.y+b.h<=m.hud.bottom.y);
-        assert.ok(boxes.slice(i+1).every(p=>!overlap(p,b)),JSON.stringify({n,width,i,b}));
+test('all native stream sizes keep each seated horse and its number below the estate placard',()=>{
+  const all=court(99).read();
+  for(let count=0;count<=99;count++)for(const [width,height] of sizes){
+    const w={...all,seats:all.seats.slice(0,count)};
+    const map=layoutWalls(w,width,height);
+    assert.deepEqual(map.seats.map(p=>p.n),w.seats.map(s=>s.n));
+    for(const site of map.sites){
+      const boxes=[];
+      for(const p of map.seats.filter(a=>a.seat.site===site.id)){
+        assert.ok(p.x>30&&p.x<width-30&&p.y<height-(map.tall?205:148));
+        const c={fillText(){},fillRect(x,y,m,h){
+          if(h>3)boxes.push({x,y,w:m,h});
+        }};
+        riderTag(c,{...p,max:width},false);
       }
-      for(const p of m.lots){
-        assert.ok(p.font>=36&&p.labelBounds.w>=p.font*1.2);
-        assert.ok(p.roofBounds.y>=m.wall&&p.roofBounds.y+p.roofBounds.h<=m.hud.bottom.y);
+      for(const [i,a] of boxes.entries()){
+        assert.ok(a.x>=0&&a.x+a.w<=width);
+        assert.ok(a.y>site.ly+(map.tall?38.5:32.5),[count,width,site.id,a.y]);
+        for(const b of boxes.slice(i+1))assert.ok(a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y);
       }
-      assert.deepEqual(layoutWalls({...walls,seats:[...walls.seats].reverse()},width,height).lots,m.lots);
-      const actors=[];
-      const portrait=width<height,w=portrait?900:1200,h=portrait?1600:675;
-      planWalls({ground(){},actor:(...args)=>actors.push(args)},{walls,viewport:{portrait,w,h}});
-      assert.deepEqual(actors.map(p=>p[0]),walls.seats.map(s=>s.n));
-      assert.ok(actors.every(([,x,y])=>x>0&&x<w&&y>0&&y<h));
     }
   }
 });
 
-test('one safe locator links only announced targets and expires even without a snapshot',()=>{
-  for(const label of ['Frost'.repeat(24),'Player 17']){
-    const walls={...town(20),phase:'scout',locator:{n:17,label,until:86000,targets:['G2','B3'],stock:['chain','bread']}};
-    assert.deepEqual(locateWalls(walls,80000),{n:17,label,targets:['G2']});
-    assert.equal(locateWalls(walls,86000),null);
-    walls.phase='rescue';
-    assert.deepEqual(locateWalls(walls,80000).targets,[]);
+test('a crowd can gather at one estate without losing a number or pushing past the command strip',()=>{
+  for(const estate of ['keep','abbey','ford']){
+    const r=court(99);
+    for(const h of r.read().seats)if(h.site!==estate)r.move(h.n,'!ride '+estate);
+    r.at(4000);
+    for(const [w,h] of sizes){
+      const m=layoutWalls(r.read(),w,h);
+      assert.equal(new Set(m.seats.map(p=>p.x+','+p.y)).size,99);
+      assert.ok(m.seats.every(p=>p.x>=30&&p.x<w-30&&p.y<h-(m.tall?205:148)));
+    }
   }
 });
 
-test('in a mass sortie, leave routine assignments on the roofs and prioritise the located guard',async()=>{
-  const guard={dispatch:{kind:'watch'}};
-  assert.equal(travelPriority(guard,12,6000),1);
-  assert.equal(travelPriority(guard,13,6000),0);
-  assert.equal(travelPriority({dispatch:{kind:'strip'}},99,6000),2);
-  assert.equal(travelPriority({dispatch:{kind:'watch',favour:8}},99,6000),2);
-  assert.equal(travelPriority({...guard,pulseAt:1},99,6000),3);
-  assert.equal(travelPriority({...guard,pulseAt:0},99,6000),0);
-  const {pennant}=await import('../public/games/borrowed-walls-layout.js');
+test('a change of allegiance does not move the horse, and a parked rider disappears from both projections',()=>{
+  const r=court(20),before=r.read();
+  r.move(1,'!back fox');
+  const after=r.read();
+  for(const [w,h] of sizes){
+    const where=s=>layoutWalls(s,w,h).seats.map(p=>[p.n,p.x,p.y]);
+    assert.deepEqual(where(before),where(after));
+    const actors=[],portrait=w<h;
+    const viewport=portrait?{portrait,w:900,h:1600}:{portrait,w:1200,h:675};
+    const walls={...after,seats:after.seats.map(s=>({...s,parked:s.n===12}))};
+    planWalls({ground(){},actor:(...args)=>actors.push(args)},{walls,viewport});
+    assert.deepEqual(actors.map(a=>a[0]),walls.seats.filter(p=>p.n!==12).map(p=>p.n));
+    assert.ok(actors.every(([,x,y])=>x>0&&x<viewport.w&&y>0&&y<viewport.h));
+  }
+});
+
+test('a four second ride crosses the valley before stopping at the new estate',()=>{
+  const r=court(1);
+  r.move(1,'!ride ford',3000);
   for(const size of sizes){
-    const map=layoutWalls(town(99),...size);
-    const tag=pennant(map,170,map.wall,43,22,10);
-    assert.ok(tag);
-    assert.equal(pennant(map,170,map.wall,43,22,10,[tag]),null);
-  }
-});
-
-test('a cart follows its street in elapsed time and stops at the wall',()=>{
-  for(const size of sizes){
-    const map=layoutWalls(town(20),...size),leg=map.paths.find(p=>p.n===17&&p.id==='G2');
-    const a=journey(leg,0),b=journey(leg,.5),c=journey(leg,1);
-    assert.equal(a.x,map.lots[16].x);
-    assert.notDeepEqual(b,a);assert.notDeepEqual(b,c);
-    assert.equal(c.x,map.fronts[0].x);assert.equal(c.y,map.wall);
-    assert.deepEqual(journey(leg,2),c);
-  }
-});
-
-test('a guard leaving 12 never shows a partial number behind the roof address',async()=>{
-  const {pennant}=await import('../public/games/borrowed-walls-layout.js');
-  const map=layoutWalls(town(20),1920,1080);
-  const leg=map.paths.find(p=>p.n===12&&p.id==='M2');
-  for(let i=0;i<=80;i++){
-    const {x,y}=journey(leg,i/80);
-    const tag=pennant(map,x,y,48,32,44);
-    assert.ok(tag);
-    assert.ok(map.lots.every(p=>!overlap(p.labelBounds,tag)));
-    assert.ok(map.fronts.every(p=>!overlap(p.labelBounds,tag)));
-    assert.ok(tag.x>=0&&tag.x+tag.w<=map.width);
+    const m=layoutWalls(r.read(),...size),p=m.seats[0];
+    const at=t=>riderAt(m,p,t),point=t=>[at(t).x,at(t).y];
+    assert.deepEqual(point(3000),m.anchors.keep.slice(2));
+    assert.notDeepEqual(point(5000),point(3000));
+    assert.notDeepEqual(point(5000),point(7000));
+    assert.ok(at(6999).riding);
+    assert.deepEqual(point(7000),[p.x,p.y]);
+    assert.deepEqual(at(7000),at(12000));
+    assert.equal(at(7000).riding,false);
   }
 });

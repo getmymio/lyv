@@ -233,7 +233,7 @@ test('Boss commands require a current rehearsal, never a live desk or a viewer',
   await control('practiceBoss',{round:live.round,cmd:'!stomp'},'live',409);
 });
 
-test('Borrowed Walls keeps rehearsal households off air while hidden',async t=>{
+test('The Empty Saddle keeps rehearsal envoys off air while hidden',async t=>{
   const {control,games,chat,advance}=await fixture(t);
   const id='borrowed-walls';
   await control('start',{id,anonymous:true,visible:false});

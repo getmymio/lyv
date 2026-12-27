@@ -33,13 +33,13 @@ for(const id of Object.keys(games)){
   test(id+' accepts simultaneous orders and provides both layouts and personal reports',()=>{
     for(const count of [1,20,50,80]){
       const {room,read,tell,next,wait}=setup(id,count);
-      if(id==='boss'||id==='ferry-hungry')wait(800);
+      if(id==='boss'||id==='ferry-hungry'||id==='borrowed-walls')wait(800);
       const v=read();
       assert.equal(v.players,count);
       for(let i=0;i<count;i++){
         const job=v.actions[i%v.actions.length];
         if(job&&!v.realtime)assert.ok(tell(i,job.cmd),job.cmd);
-        const cmd=id==='borrowed-walls'?(v.scene.walls.seats[i].trade==='chain'?'!make bread':'!make chain'):
+        const cmd=id==='borrowed-walls'?(v.scene.walls.seats[i].site==='ford'?'!ride abbey':'!ride ford'):
           v.realtime?liveOpener[id]:v.choices[i%v.choices.length].cmd;
         assert.ok(tell(i,cmd),id+' opening action '+cmd);
       }

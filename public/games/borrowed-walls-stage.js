@@ -1,5 +1,5 @@
 import {layoutWalls} from './borrowed-walls-layout.js';
-import {villageSurface,drawVillage} from './borrowed-walls-art.js';
+import {prepare,landscape,drawCourt} from './borrowed-walls-art.js';
 import {drawHud} from './borrowed-walls-hud.js';
 export {planWalls} from './borrowed-walls-layout.js';
 
@@ -10,15 +10,23 @@ export function createWalls(root,{manual=false}={}){
   canvas.style.cssText='display:block;width:100%;height:100%;pointer-events:none';
   root.replaceChildren(canvas);
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  const c=canvas.getContext('2d',{alpha:false}),surface=villageSurface(c);
-  canvas.dataset.renderer=surface.kit?'three-orthographic-canvas':'canvas';
+  const c=canvas.getContext('2d',{alpha:false});
+  let layers,ground,plate;
+  const ready=prepare().then(data=>{layers=data;resume();});
+  canvas.dataset.renderer='saddle-court';
   let dead=false,frame=0,last=0,received=0,map,view,w;
   function drawAt(ms){
-    if(dead||!w)return;
+    if(dead||!w||!layers)return;
     const still=motion.matches||view.phase==='paused';
     const t=still?w.t:ms??w.t;
-    drawVillage(surface,map,w,t,still);
-    drawHud(c,map,view,w.started?t:w.t,still);
+    const key=Number(map.tall)+(w.seed%2?2:0);
+    if(plate!==key){
+      plate=key;
+      ground=landscape(layers[key],map.width,map.height);
+    }
+    c.drawImage(ground,0,0);
+    drawCourt(c,map,w,t,still,layers[4]);
+    drawHud(c,map,w,w.started?t:w.t,view.phase);
     canvas.dataset.ready='true';
     canvas.dataset.owners=String(w.seats.length);
   }
@@ -31,7 +39,7 @@ export function createWalls(root,{manual=false}={}){
     frame=requestAnimationFrame(play);
   }
   function resume(){
-    if(dead||!w)return;
+    if(dead||!w||!layers)return;
     drawAt(w.t);last=performance.now();
     if(!frame&&!manual)frame=requestAnimationFrame(play);
   }
@@ -43,7 +51,7 @@ export function createWalls(root,{manual=false}={}){
     if(w?.t!==v.scene.walls.t||view?.phase!==v.phase)received=performance.now();
     view=v;w=v.scene.walls;
     map=layoutWalls(w,width,height);
-    canvas.setAttribute('aria-label',['Borrowed Walls',w.seats.length+' households',w.bolts+' bolts',
+    canvas.setAttribute('aria-label',['The Empty Saddle',w.seats.length+' envoys','Day '+w.day,
       w.hint,...(w.commands||[])].filter(Boolean).join(' · '));
     resume();
   }
@@ -53,11 +61,11 @@ export function createWalls(root,{manual=false}={}){
     cancelAnimationFrame(frame);
     motion.removeEventListener('change',resume);
     document.removeEventListener('visibilitychange',resume);
-    surface.destroy();
+    layers=ground=null;
     canvas.remove();
     view=map=w=null;
   }
   motion.addEventListener('change',resume);
   document.addEventListener('visibilitychange',resume);
-  return {canvas,drawAt,update,destroy};
+  return {ready,canvas,drawAt,update,destroy};
 }

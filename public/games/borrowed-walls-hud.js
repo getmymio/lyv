@@ -1,190 +1,95 @@
-import {brushes} from './borrowed-walls-art.js';
-import {locateWalls,pad} from './borrowed-walls-layout.js';
-
-const ink='#101d29',cream='#fff5de',gold='#ffd07b',hot='#ff9079',ice='#8de7ff',mint='#a7efd3';
-const place={G:'Gate',B:'Bridge',M:'Mill'},threat={chain:'Ram',stakes:'Ladders',bread:'Sappers'};
-const left=(due,t)=>Math.max(0,Math.ceil((due-t)/1000))+'s';
-const shortName=name=>Array.from(name).length>15?Array.from(name).slice(0,14).join('')+'…':name;
-
-function roofs(c,map,scene,t,loc){
-  const {plaque,text,glow,box,line}=brushes(c);
-  const seats=new Map(scene.walls.seats.map(s=>[s.n,s]));
-  const names=new Map((scene.crew||[]).map(p=>[p.number,p.name||p.label]));
-  for(const p of map.lots){
-    const {n,labelBounds:b,font,x,y,w,h}=p,seat=seats.get(n);
-    const focus=n===loc?.n,lit=focus||(seat.pulseAt!=null&&t-seat.pulseAt<4200);
-    const cold=seat.roof==='exposed',guest=seat.host,bed=seat.guest;
-    const rim=lit?gold:cold?hot:guest||bed?ice:seat.roof==='away'?gold:null;
-    const bg=cold?'#642727':guest||bed?'#143648':ink;
-    const target=seat.dispatch?.frontId;
-    if(rim){
-      const width=Math.min(w-8,p.scale*190+28+(p.side?64:0)),height=Math.min(h-8,p.scale*171+35);
-      glow(x,y,Math.min(w,h)*.65,rim+'65');
-      plaque(x,y,width,height,cold?'#771e2245':'#19354b22',ink);
-      c.lineWidth=4;c.strokeStyle=rim;c.stroke();
-    }
-    const nx=b.x+b.w/2,ny=b.y+b.h/2;
-    plaque(nx,ny,b.w,b.h,lit?gold:bg,rim||'#a5bdc6');
-    text(p.address,nx,ny+2,font,lit?ink:rim||cream,b.w-4);
-    if(bed){
-      const {at,path,oval}=brushes(c);
-      for(const side of [-1,1]){
-        const sx=p.side?p.hx+side*13:nx+side*(p.names?Math.min(w*.39,83):Math.min(w*.39,56));
-        const sy=p.side?p.hy+11:p.names?ny-9:ny-16;
-        at(sx,sy,p.names?1.13:.58,()=>{
-          glow(0,0,41,'#ff8820');
-          line(ink,4,-5,-14,-5,-21,5,-21,5,-14);
-          path('#48281b',[-16,-10,0,-21,16,-10,12,15,-12,15]);
-          box(-9,-9,18,20,'#ffae37');
-          box(-6,-7,12,16,'#ffe777');
-          oval(0,3,4,7,'#fffefa');
-          line(gold,3,-13,-11,13,-11);
-          line(gold,3,-11,14,11,14);
-        });
-      }
-    }
-    if(seat.eliminated)line(hot,4,b.x+3,b.y+b.h-3,b.x+b.w-3,b.y+3);
-    const name=focus?loc.label:names.get(n);
-    const ny2=y+Math.min(h*.388,235),nameW=Math.min(w-20,map.solo?380:238);
-    const showName=p.names&&name;
-    if(showName){
-      const size=map.solo?34:24;
-      plaque(x,ny2,nameW,size*1.42,ink,rim||'#9bb6c2');
-      text(shortName(name),x,ny2+1,size,cream,nameW-12);
-    }
-    const small=!p.names;
-    const detail=seat.eliminated?'Lost':seat.mendAt?(small?'Fix ':'Mending ')+left(seat.mendAt,t):
-      cold?(small?'':'Cold ')+left(seat.coldAt,t):
-      target?(seat.dispatch.kind==='strip'&&!small?'Roof · ':'')+target+(seat.dispatch.favour?' +'+pad(seat.dispatch.favour):''):
-      guest?(guest==='abbey'?'Abbey':(small?'At ':'With ')+pad(guest)):
-      bed?(small?'+ ':'Houses ')+pad(bed):seat.parked?'Away':focus?loc.targets.join(' · '):'';
-    if(detail){
-      const size=small?18:map.solo?30:22;
-      const dy=small?ny+b.h/2+12:ny2-(showName?(map.solo?47:33):0);
-      const dw=Math.min(small?Math.min(81,w-9):nameW,Math.max(54,detail.length*size*.59+17));
-      plaque(small?nx:x,dy,dw,size*1.37,bg,rim||'#a4c7d2');
-      text(detail,small?nx:x,dy+1,size,rim||cream,dw-7);
-      if(seat.mendAt)box((small?nx:x)-dw/2,dy+size*.62,dw*Math.max(0,1-(seat.mendAt-t)/(seat.host?18000:30000)),3,gold);
-    }
+import {houses,colors,cloth,title,clamp} from './borrowed-walls-layout.js';
+const ink='#130f0cea',gold='#f0d29a',ivory='#fff4d4';
+function pen(c,x,y,s,px,color=ivory,width=220,serif=false){
+  c.textAlign='center';c.textBaseline='middle';
+  c.font=serif?'bold '+px+'px Georgia,serif':'600 '+px+'px "Segoe UI",Arial,sans-serif';
+  c.fillStyle=color;c.shadowColor='#0e0803';c.shadowBlur=4;c.shadowOffsetY=2;
+  c.fillText(s,x,y,width);c.shadowBlur=0;c.shadowOffsetY=0;
+}
+function banner(c,x,y,w,h,tint=gold){
+  const a=w/2,b=h/2;
+  c.save();c.translate(x,y);c.beginPath();
+  c.moveTo(-a,0);c.lineTo(9-a,-b);c.lineTo(a-9,-b);c.lineTo(a,0);c.lineTo(a-9,b);c.lineTo(9-a,b);c.closePath();
+  c.fillStyle=ink;c.fill();c.strokeStyle=tint;c.lineWidth=1.3;c.stroke();c.restore();
+}
+// Crown counts at the top and local influence below each gate use the same
+// heraldic order. Names remain visible without relying on the colours.
+function placard(c,site,tall){
+  const {lx:x,ly:y,leader,bribes,exposed}=site;
+  const tone=colors[leader]||gold;
+  const width=tall?364:304;
+  banner(c,x,y,width,tall?77:65,tone);
+  pen(c,x,y-(tall?17:14),title(site.id)+'   /   '+(leader?title(leader):'Contested'),tall?27:23,tone,width-36,true);
+  for(const [i,h] of houses.entries()){
+    pen(c,x+(i-1)*(tall?111:91),y+(tall?17:14),title(h)+' '+(site.influence?.[h]||0),tall?22:19,colors[h],tall?102:83);
+  }
+  if(bribes||exposed){
+    banner(c,x,y-(tall?55:48),tall?232:188,30);
+    pen(c,x,y-(tall?55:48),exposed?'Exposed':bribes+' paid',tall?21:18,exposed?'#ffd1ad':gold);
   }
 }
-
-function rampart(c,map,loc){
-  const {plaque,path,line,box,text}=brushes(c);
-  for(const f of map.fronts){
-    const {x,y,w,h}=f.labelBounds,cx=x+w/2,cy=y+h/2;
-    const short=f.need!=null&&f.committed<f.need,done=f.held!=null,marked=loc?.targets.includes(f.id);
-    const danger=done?!f.held:short;
-    const tint=danger?hot:f.need==null?gold:mint;
-    plaque(cx,cy,w,h,danger?'#401e25f7':'#0d2730f7',marked?gold:tint);
-    if(marked){c.lineWidth=6;c.stroke()}
-    const sx=x+32,sy=cy-16;
-    const shield=[sx-18,sy-20,sx+18,sy-20,sx+18,sy+4,sx,sy+21,sx-18,sy+4,sx-18,sy-20];
-    path(danger?'#922e29':'#205457',shield);path(tint,shield,3);
-    if(danger)line(tint,4,sx+5,sy-20,sx-4,sy-3,sx+4,sy,sx-3,sy+16);
-    else if(f.need!=null)line(tint,4,sx-10,sy-2,sx-3,sy+5,sx+10,sy-9);
-    else text('?',sx,sy,28,tint);
-    text(f.id+' '+place[f.id[0]],x+w*.385,cy-18,w<380?30:36,cream,w*.41,'Georgia');
-    const incoming=f.committed-f.arrived;
-    const strength=(incoming>0?f.arrived+'+'+incoming:f.arrived)+'/'+(f.need??'?');
-    text(strength,x+w*.799,cy-17,w<380?34:41,tint,w*.34);
-    const label=threat[f.good];
-    const credit=f.decisive?.[0]?'Beam '+pad(f.decisive[0])+' · ':'';
-    const detail=done?(f.held?credit+label+' stopped':'Breach · bolt lost'):label+' · '+f.good;
-    text(detail,cx,cy+23,27,cream,w-18);
-    const bw=w-32,px=x+16,py=y+h-11;
-    box(px,py,bw,6,'#71808a64');
-    if(f.need){
-      const a=Math.min(1,f.arrived/f.need)*bw,b=Math.min(1,f.committed/f.need)*bw;
-      box(px,py,a,6,tint);
-      for(let i=a;i<b-4;i+=9)line(tint,4,px+i,py+6,px+i+4,py);
+export function riderTag(c,p,focus){
+  const {x,y,seat:s,n,scale:k}=p;
+  const team=colors[s.house],name=(s.label||'').slice(0,18);
+  const full=focus||p.names&&!p.riding&&name&&name!=='#'+n;
+  const v=full?n+' '+name:String(n);
+  const px=focus?23:Math.round(clamp(k*17,14,20));
+  const width=focus?192:full?Math.min(140,p.width-2):Math.max(24,px+11);
+  const h=px+6,top=p.labelY??(y-60*k-h*.5-1);
+  const left=clamp(p.labelX??x,width/2+3,(p.max||1920)-width/2-3);
+  c.fillStyle=focus?gold:ink;c.fillRect(left-width/2,top-h/2,width,h);
+  c.fillStyle=cloth[s.house];c.fillRect(left-width/2,top+h/2-3,width,3);
+  pen(c,left,top-1,v,px,focus?'#170f08':team,width-5);
+  if(s.pact&&!p.riding&&k>.74)pen(c,x,y+11,'↔ '+s.pact,15,gold,65);
+}
+export function drawHud(c,map,w,t,phase){
+  const {width:W,height:H,tall}=map,X=W/2;
+  for(const site of map.sites)placard(c,site,tall);
+  const secs=Math.ceil(Math.max(0,w.duskAt-t)/1000);
+  const ruler=w.winner&&title(w.winner);
+  const y=tall?44:39;
+  pen(c,tall?140:182,y,'Day '+w.day+' / 5',tall?33:34,ivory,230,true);
+  for(const [i,house] of houses.entries()){
+    const x=X+(i-1)*(tall?180:235);
+    pen(c,x,y,title(house)+'  '+w.crowns[house],tall?32:35,colors[house],tall?170:205,true);
+  }
+  pen(c,tall?W-138:W-185,y,w.ending?'Final council':w.started?'Dusk in '+secs+'s':'Awaiting chat',tall?29:31,secs<=9?'#ffc18b':gold,tall?252:286,true);
+  const barY=tall?80:75;
+  c.fillStyle='#e0c59665';c.fillRect(36,barY,W-72,2);
+  c.fillStyle=gold;c.fillRect(36,barY,(W-72)*clamp((w.duskAt-t)/42000),3);
+  pen(c,X,barY+24,'Crowns',tall?21:19,gold);
+  const base=H-(tall?171:117);
+  const last=w.chronicle.at(-1);
+  const recap=last&&t-(w.day-1)*42000<4200;
+  const headline=recap?(last.winner?title(last.winner)+' wins the crown':'Split council. No crown'):w.card.title;
+  const detail=recap?'Yesterday’s council   /   Day '+last.day:w.card.detail;
+  pen(c,X,base,headline,tall?38:33,gold,W-100,true);
+  pen(c,X,base+(tall?43:33),detail,tall?27:24,ivory,W-80);
+  const foot=w.started?[...(!w.closed?['!join']:[]),...w.commands.filter(cmd=>cmd!=='!join'),'!me'].filter((a,i,l)=>l.indexOf(a)===i).slice(0,6):['!join   Claim your horse','!help   Orders'];
+  const n=foot.length,span=Math.min((W-42)/n,tall?255:305);
+  if(!w.ending)for(const [i,s] of foot.entries())pen(c,X+(i-(n-1)*.5)*span,H-(tall?53:35),s,tall?28:26,ivory,span-16);
+  const pause=phase==='paused';
+  if(pause||w.ending||!w.started){
+    const y=H*(tall?.51:.66);
+    const head=pause?'Council paused':!w.started?'The Empty Saddle':ruler?'House '+ruler+' takes the saddle':'A divided realm';
+    const second=!w.started?'The duke is missing. Win the most estates at dusk.':
+      ruler?w.crowns[w.winner]+' crowns    /    '+w.totals[w.winner]+' estates won across five days':w.reason;
+    const mvp=w.seats.find(s=>s.n===w.mvp),shared=w.honours?.length>1;
+    banner(c,X,y,Math.min(W-84,1030),mvp||shared?225:172);
+    pen(c,X,y-(mvp||shared?53:26),head,tall?54:62,ivory,Math.min(W-172,942),true);
+    pen(c,X,y+(mvp||shared?8:43),pause?'Waiting for the host':second,tall?26:25,gold,Math.min(W-180,941));
+    if(shared)pen(c,X,y+65,'Top renown shared by '+w.honours.length+' envoys   /   '+w.honours.slice(0,5).map(n=>'#'+n).join('  ')+(w.honours.length>5?' …':''),27,ivory,W-160,true);
+    if(mvp)pen(c,X,y+64,'Top envoy    '+(mvp.label||'#'+mvp.n)+'    /    '+mvp.points+' renown',tall?30:29,colors[mvp.house],W-180,true);
+  }else{
+    const mark=w.locator;
+    const best=map.seats.reduce((lead,p)=>p.seat.points>(lead?.points||0)?p.seat:lead,null);
+    const data=mark&&t<mark.until?w.seats.find(s=>s.n===mark.n):best;
+    if(w.bid&&!(mark&&t<mark.until))pen(c,W-(tall?220:250),tall?139:102,
+      'Council backs '+title(w.bid.house)+' at '+title(w.bid.site)+'  +'+w.bid.strength,22,colors[w.bid.house],409);
+    if(data){
+      const compact=tall?125:88;
+      pen(c,tall?230:250,compact+14,(mark&&data.n===mark.n?'#'+data.n:'Top')+'   '+(data.label||'#'+data.n)+'   /   '+data.points+' renown',tall?23:22,ivory,tall?400:448);
+      if(mark&&data.n===mark.n)pen(c,W-(tall?220:256),compact+14,title(data.house)+'   /   '+title(data.site)+'   /   '+data.coins+' coins',22,colors[data.house],420);
     }
   }
-}
-
-// A personal lookup never borrows the clock line. Keep the village visible
-// even when several people request instructions in a row.
-export function statusLines(w,t,loc=locateWalls(w,t)){
-  if(w.ending==='closed')return ['Closed by host',cream,''];
-  if(w.ending)return [w.ending==='won'?'Rookford stands':'Rookford fell',w.ending==='won'?mint:hot,''];
-  const cold=w.seats.find(s=>s.roof==='exposed'),host=w.seats.find(s=>s.guest);
-  const urgent=cold?pad(cold.n)+' needs shelter  ·  '+left(cold.coldAt,t):'';
-  let detail='';
-  if(w.scoreFor!=null){
-    const h=w.seats.find(h=>h.n===w.scoreFor);
-    detail=h?pad(h.n)+'  ·  '+h.points+' defence  ·  '+h.rescues+' rescues':w.held+' sites held';
-  }else if(w.showHelp){
-    detail=urgent?'!host opens a bed  ·  !mend repairs your roof':
-      '!join  ·  !me  ·  !make  ·  !watch  ·  !host  ·  !mend';
-  }else if(loc){
-    detail=pad(loc.n)+'  ·  '+shortName(loc.label)+(loc.targets.length?'  ·  '+loc.targets.join(' + '):'');
-  }
-  if(!w.started)return ['Claim a cottage with !join',gold,detail];
-  if(w.phase==='watch'||w.phase==='scout'){
-    const f=w.fronts.find(f=>f.committed<f.need);
-    const goal=w.hit===5?'Answer the final bell':f?f.id+' needs '+(f.need-f.committed):
-      w.phase==='scout'?'Scout flags':'On watch';
-    const send=t>w.safeAt?'Safe send passed':w.safeAt-t<=3000?'Send now':'Send within '+left(w.safeAt,t);
-    return [goal+'  ·  '+(t>w.cutoffAt?'Closed':send)+'  ·  Hit in '+left(w.impactAt,t),f?hot:gold,urgent||detail];
-  }
-  if(urgent)return [urgent,hot,detail];
-  if(host)return [pad(host.n)+' shelters '+pad(host.guest),ice,detail];
-  return [w.fronts.length?'Prepare for the next raid':'Prepare for the first raid',gold,detail];
-}
-
-function commands(c,map,w,t){
-  const {box,line,text,grad}=brushes(c),{x,y,w:width,h}=map.hud.bottom;
-  box(x,y,width,h,grad(y,h,'#1a303f','#101824'));box(x,y,width,3,'#d3a566');
-  if(w.ending==='closed'){
-    text('Round closed  ·  Waiting for the next siege',width/2,y+h/2,32,cream,width-32);
-    return;
-  }
-  if(w.ending){
-    text((w.ending==='won'&&w.chronicle?.slice(-2).join(' '))||w.reason||'The siege is over',width/2,y+h*.32,31,cream,width-32,'Georgia');
-    text(w.held+'/'+w.attempted+' sites held    ·    '+w.alive+'/'+w.seats.length+' families alive',width/2,y+h*.75,26,ice);
-    return;
-  }
-  const choices=(w.commands||[]).filter(a=>!a.startsWith('!strip')||t<=w.safeAt).slice(0,3);
-  if(!choices.length)choices.push(w.started?'!me':'!join','!help');
-  const span=width/choices.length;
-  for(const [i,cmd] of choices.entries()){
-    const left=i*span,mid=left+span/2,verb=cmd.split(' ')[0];
-    const label={'!join':'Claim a cottage','!make':'Change trade','!watch':'Send a guard','!strip':'Spend your own roof',
-      '!mend':'Repair your roof','!host':cmd==='!host self'?'Abbey bed':'Give shelter','!me':'Find home','!help':'How to play','!score':'Contributions'}[verb]||'';
-    const colour=verb==='!strip'?hot:verb==='!host'||!i?ice:gold;
-    if(i)line('#547183',2,left,y+15,left,y+h-15);
-    if(map.tall){
-      text(cmd,mid,y+40,39,colour,span-19);
-      text(label,mid,y+82,27,cream,span-19);
-    }else{
-      text(cmd,left+span*.29,y+h/2+3,41,colour,span*.52);
-      text(label,left+span*.762,y+h/2+3,28,cream,span*.43);
-    }
-  }
-}
-
-export function drawHud(c,map,view,t){
-  const scene=view.scene,w=scene.walls,loc=locateWalls(w,t);
-  const {width:W,tall,hud}=map,h=hud.top.h;
-  const {box,path,text,grad,plaque}=brushes(c);
-  roofs(c,map,scene,t,loc);rampart(c,map,loc);
-  box(0,0,W,h,grad(0,h,'#1a303f','#101824'));box(0,h-2,W,2,'#d3a566');
-  for(let i=0;i<3;i++){
-    const x=23+i*25,y=h*.5;
-    path(i<w.bolts?gold:'#536175',[x-9,y-17,x+9,y-17,x+9,y+9,x,y+18,x-9,y+9]);
-    box(x-8,y-14,16,4,i<w.bolts?cream:ink);box(x-8,y+1,16,5,'#765737');
-  }
-  text((tall?'':'Hold the keep   ·   ')+'Raid '+(w.hit||1)+' / 5',tall?177:305,h/2+2,30,cream,tall?169:410,'Georgia');
-  const [title,col,detail]=view.phase==='paused'?['Paused',cream]:statusLines(w,t,loc);
-  const limit=tall?590:930;
-  text(title,W*.53,detail?h*.27:h/2+1,detail?29:tall?30:36,col,limit);
-  if(detail)text(detail,W*.53,h*.74,tall?25:26,ice,limit);
-  const clock=w.ending?w.t:t;
-  text(Math.floor(clock/60000)+':'+pad(Math.floor(clock/1000)%60)+(w.ending?(w.ending==='won'?' · Dawn':' · End'):' · Dawn 6:30'),W-(tall?103:175),h/2+2,tall?24:31,'#b6deed',tall?194:320);
-  if(!w.started&&!w.ending){
-    plaque(W*.5,map.wall-94,488,117,ink,gold);
-    text('Borrowed Walls',W*.5,map.wall-111,51,cream,456,'Georgia');
-    text('Defend Rookford until dawn',W*.5,map.wall-64,27,gold);
-  }
-  commands(c,map,w,t);
 }

@@ -631,7 +631,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     if (!player) {
       if(s.game===ferry&&!access){log('Type !join before cooking.');return true;}
       if(!returning&&s.game.closed?.(s.state)){
-        if(s.game===walls){log('New cottages are closed. Return with !join.');return true;}
+        if(s.game===walls){log('The last council is closed. Return with !join.');return true;}
         if(s.game===millwater){log('New plots are closed. Return to your block with !join.');return true;}
         if(s.game===boss){log('Entry closed. Join the next show.');return true;}
         if(s.game===wagons){log('No new wagons now. Rejoin a parked wagon with !join.');return true;}
@@ -863,8 +863,8 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       ...(session.timer?{cooldownMs:actionMs}:{}),
       prompt:id==='climber'&&role?.role==='Escaped'?'Safe at the summit.':watching?'Spectating · Join again next round.':prompt,hint,
       choices:playerChoices(session,player,v),
-      note:phase!=='ended'?'':session.game===walls&&end==='won'?
-        (session.winners?.has(key)?'Victory · Family safe':'Town saved · Family lost'):(session.game===aisle||session.game===cork||session.game===tower||session.game===seal&&end!=='draw')&&session.winners?
+      note:phase!=='ended'?'':session.game===walls&&(end==='won'||end==='lost')?
+        (session.winners?.has(key)?'Your house took the saddle':'A rival house won'):(session.game===aisle||session.game===cork||session.game===tower||session.game===seal&&end!=='draw')&&session.winners?
         (session.winners.has(key)?'Victory':'Defeat'):end==='draw'?'Draw':end==='won'?
         (session.winners&&!session.winners.has(key)?'Round finished':'Victory'):
         end==='lost'?'Try again':'Round finished',...stats};
