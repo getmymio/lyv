@@ -105,27 +105,27 @@ function icon(key,x,y,b,c){
   return `<path d="${motifs[key]}" transform="translate(${x} ${y}) scale(${b/20})" fill-rule="evenodd" fill="${c}"/>`;
 }
 function status(s){
-  const {w,h,portrait:v}=s.viewport,k=v?1.38:1;
+  const {w,h,portrait:v}=s.viewport,k=v?1.35:1;
   const done=s.elapsed>=s.duration||!s.hope;
-  const ttl=done?(s.hope?'Thaw':'Winter lost'):s.started?(s.storm?'Blizzard ':'Day ')+s.night+' / 3':'Forest Village';
-  const time=done?s.rescued+' saved':s.started?Math.ceil(s.nextIn/1000)+'s to '+(s.storm?s.night===3?'thaw':'dawn':'storm'):'Survive 3 nights';
-  let out=plate(9,8,253*k,31*k)+writing(62*k,8+20*k,ttl,(s.started?12.7:11.8)*k)+writing(135*k,8+20*k,s.temperature+'°C',14*k,s.storm?'#9adcff':ice)+writing(207*k,8+20*k,time,12.1*k,gold);
-  const right=w-9-251*k;
-  out+=plate(right,8,251*k,31*k);
-  for(const [i,key] of ['heat','food','hope'].entries()){
-    const x=right+(9+i*81)*k,c=s[key]<28?'#ff816d':[gold,'#bfe794','#ffa7a6'][i];
-    out+=icon(key,x,8+7*k,16*k,c)+writing(x+43*k,8+18*k,s[key]+'%',12.6*k,c);
-    out+=`<path d="M${x+22*k} ${8+23*k}h${45*k}" stroke="#455867" stroke-width="${2.5*k}"/><path d="M${x+22*k} ${8+23*k}h${.45*s[key]*k}" stroke="${c}" stroke-width="${2.5*k}"/>`;
-  }
-  const y=v?62:8,l=w/2-94*k;
-  out+=plate(l,y,188*k,28*k);
+  const ttl=done?(s.hope?'Thaw':'Winter lost'):s.started?(s.storm?'Blizzard ':'Day ')+s.night+' / 3':'3 nights';
+  const time=done?s.rescued+' saved':s.started?Math.ceil(s.nextIn/1000)+'s to '+(s.storm?s.night===3?'thaw':'dawn':'storm'):'Until thaw';
+  // Keep the same left-to-right scan in portrait without a second row over the tower.
+  const left=(w-622*k)/2;
+  let out=`<g transform="translate(${left} 8) scale(${k})">`+plate(0,0,622,28)+
+    writing(50,18,ttl,12.7)+writing(123,18,s.temperature+'°C',13.5,s.storm?'#9adcff':ice)+writing(193,18,time,12.5,gold);
   for(const [i,key] of ['wood','coal','meat'].entries()){
-    out+=icon(key,l+(9+61*i)*k,y+6*k,16*k,[gold,ice,'#ffaaa1'][i])+writing(l+(41+61*i)*k,y+19*k,s[key],13*k);
+    const x=255+56*i;
+    out+=icon(key,x,6,16,[gold,ice,'#ffaaa1'][i])+writing(x+33,18,s[key],13);
   }
+  for(const [i,key] of ['heat','food','hope'].entries()){
+    const x=424+i*65,c=s[key]<28?'#ff816d':[gold,'#bfe794','#ffa7a6'][i];
+    out+=icon(key,x,6,16,c)+writing(x+38,18,s[key]+'%',12.6,c);
+  }
+  out+='</g>';
   if(done)return out;
   const commands=!s.started?['!fell','!hunt','!mine','!winter']:['!fell','!mine','!stoke','!hunt','!cook',
-    ...(s.project?['!build '+s.project]:[]),s.rescueReady?'!rescue':'!tend','!rest','!winter'];
-  const font=v?(s.project?19:21):14,pad=v?(s.project?19:24):22;
+    ...(s.project?['!build '+s.project]:[]),...(s.rescueReady?['!rescue']:[]),'!tend','!rest','!winter'];
+  const font=v?(s.project?18:20):14,pad=v?(s.project?14:17):22;
   const widths=commands.map(c=>c.length*font*.56+pad);
   const total=widths.reduce((a,b)=>a+b,0);
   let x=(w-total)/2;
@@ -137,7 +137,10 @@ function status(s){
     out+=writing(x+len/2,cy+font*.31,cmd,font,cmd==='!rescue'||s.alert?.includes(cmd)?gold:'#fcf9eb');
     x+=len;
   });
-  const warning=s.alert||(s.started?'':'Choose a job in chat · Jobs repeat every 6s');
+  // The relevant orders are already highlighted below the warning.
+  const alert=s.alert?.split(' · !')[0];
+  const warning=alert?(s.alert.includes('!rescue')&&s.rescueLeft>0?alert+' · '+Math.ceil(s.rescueLeft/1000)+'s':alert):
+    s.started?'':'Choose a job in chat · Jobs repeat every 6s';
   if(warning){
     const size=v?19:13,b=size*(warning.length*.55+2.9),y=cy-font*2.25;
     out+=plate((w-b)/2,y-size,b,size*1.86,s.rescueReady?'#ffa57b':ice)+writing(w/2,y+size*.26,warning,size,gold);
@@ -148,7 +151,7 @@ function badges(plan){
   const {portrait:v,units,focus,w,h}=plan,used=[];
   const bodies=units.map(({x,y,k})=>({x,y:y-.4*k,b:.72*k,d:k}));
   const surface={w,h,bodies,used,cap:v?101:48};
-  const parts=[];
+  const lines=[],parts=[];
   for(const [i,p] of units.entries()){
     const {n,x,y,k,motion:m}=p,active=n===focus;
     const f=(v?1.38:1)*(units.length>35?10.2:11.6);
@@ -160,11 +163,14 @@ function badges(plan){
     const dx=px-x,dy=py-bodies[i].y;
     const c=risk?'#96deff':active||m.held?gold:p.c;
     const progress=m.working?clamp(((plan.encounter.now-m.at)%6000)/6000,0,1):0;
-    const line=Math.abs(dx)>k*.48||Math.abs(dy)>k*1.35?`<path d="M${x} ${bodies[i].y}L${px} ${py}" stroke="#0a192a" stroke-width="1.35" opacity=".76"/>`:'';
+    if(Math.abs(dx)>k*.48||Math.abs(dy)>k*1.35){
+      const endX=clamp(x,px-b/2+3,px+b/2-3),endY=clamp(bodies[i].y,py-d/2+2,py+d/2-2);
+      lines.push(`<path d="M${x} ${bodies[i].y}L${endX} ${endY}" stroke="#0a192a" stroke-width="1.35" opacity=".76"/>`);
+    }
     const hold=m.held?`<path d="M${x-2} ${y-3}v6m4-6v6" stroke="#ffde87" stroke-width="2.5"/>`:'';
-    parts.push(`<g data-player="${n}">${line}${plateArt(box,px,py,c,active,active?'#432915':ink)}${progress?`<path d="M${px-b/2+4} ${py+d/2-1}h${(b-8)*progress}" stroke="${c}" stroke-width="1.7"/>`:''}${hold}${risk?writing(px+b/2+5,py+f*.34,'❄',1.2*f,c):''}</g>`);
+    parts.push(`<g data-player="${n}">${plateArt(box,px,py,c,active,active?'#432915':ink)}${progress?`<path d="M${px-b/2+4} ${py+d/2-1}h${(b-8)*progress}" stroke="${c}" stroke-width="1.7"/>`:''}${hold}${risk?writing(px+b/2+5,py+f*.34,'❄',1.2*f,c):''}</g>`);
   }
-  return parts.join('');
+  return lines.join('')+parts.join('');
 }
 export function winterLabels(plan){
   return `<g font-family="Segoe UI,system-ui,sans-serif" font-variant-numeric="tabular-nums">${badges(plan)}${status(plan.encounter)}</g>`;

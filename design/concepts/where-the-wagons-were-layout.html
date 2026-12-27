@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where the Wagons Were · Lyv! screen study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#183d34;background:#f6f1e6;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1720px;margin:auto;padding:24px 3vw}header,footer,nav,.controls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header{border-bottom:1px solid #9ea897;padding-bottom:14px}small,figcaption{font:700 12px/1.5 system-ui;letter-spacing:.09em;text-transform:uppercase}
+h1{font:italic 600 clamp(32px,4vw,60px)/1.06 Georgia,serif;letter-spacing:-.05em;margin:.15em 0}p{margin:0}a{color:#1a574c;font-weight:600}button{color:inherit;background:none;border:1px solid #8f9e90;padding:9px 16px;border-radius:30px;font:600 14px system-ui;cursor:pointer}
+button[aria-pressed=true]{background:#183d34;color:#fffaf1}button:focus-visible{outline:3px solid #bf561c;outline-offset:4px}
+.controls{margin:14px 0}figure{min-width:0;margin:0}figcaption{margin-bottom:5px}section{display:grid;grid-template-columns:256fr 81fr;gap:1.2vw}svg{width:100%;display:block;background:#aab484}svg text{font-family:system-ui,sans-serif;font-weight:700}
+footer{margin:20px 0;border-top:1px solid #a7af9f;padding-top:14px}footer p{max-width:76ch}
+@media(max-width:740px){section{grid-template-columns:1fr;gap:22px}figure:last-child{max-width:450px}nav{gap:6px}button{padding:10px}}
+</style>
+<main>
+<header><div><small>Lyv! &nbsp; / &nbsp; Concept study &nbsp; · &nbsp; Fogbound Ferry</small>
+<h1>Where the Wagons Were</h1>
+<p>Leave a bell on the pier. Carry the lamp into the orchard.</p></div>
+<nav><a href="where-the-wagons-were.md">Three pitches</a><a href="../market-research/where-the-wagons-were-2026-12-27.md">Research</a></nav></header>
+<div class="controls"><nav aria-label="Sample size"><button data-count="1">Solo</button><button data-count="20">20 players</button><button data-count="99">99 players</button></nav><p id="caption" aria-live="polite"></p></div>
+<section>
+<figure><figcaption>Landscape &nbsp; 1920 × 1080</figcaption><svg viewBox="0 0 1920 1080" aria-label="Wagon positions in a landscape stream" role="img"></svg></figure>
+<figure><figcaption>Portrait &nbsp; 1080 × 1920</figcaption><svg viewBox="0 0 1080 1920" aria-label="Wagon positions in a portrait stream" role="img"></svg></figure>
+</section>
+<footer><p><b>Read the scene.</b> Find the striped canopy. Its owner left a bell. The other bank needs a second bell for the dog to follow. The tool on each wagon is the one it can lend.</p>
+<p>Layout diagram only. Switch sizes to compare the same wagons in both frames. A live game would take orders entirely through chat.</p></footer>
+</main>
+<script>
+const handles=['oatmilkGG','lurkMode','s0dabyte','PixelToast','MangoPing','plum_tv','NightOwl','xKitKat','b0nkBonk','WKeyWitch','AFKsushi','xCatJam','Beans4Days','DinoNugg','gooseTV','ayoNora','MintPanda','tiltProof','novaCTRL','YipYapGG'];
+const dark='#193931',paper='#fff4cf',ink='#103531';
+function view(svg,n){
+ const {width:w,height:h}=svg.viewBox.baseVal,t=w<h,busy=n>20;
+ const focus=n===1?1:12;
+ const cols=n===1?1:t?(busy?9:4):(busy?11:5);
+ const rows=n===1?1:t?(busy?11:5):(busy?9:4);
+ const cw=(w-40)/cols,ch=(h-200)/rows;
+ const num=i=>String(i).padStart(2,'0');
+ const label=(x,y,s,sz,fill=ink)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" fill="'+fill+'" font-size="'+sz+'">'+s+'</text>';
+ const base='<rect width="100%" height="100%" fill="#b6c88c"/>';
+ let a=base+'<path d="M0 66H'+w+'v67H0z" fill="#6ea99f"/>';
+ for(let i=0;i<24;i++)a+='<path d="M'+(i*93)+' '+(85+i%3*12)+'q22 -6 49 0" fill="none" stroke="#b7dad0" stroke-width="4"/>';
+ for(let r=0;r<rows;r++){
+  const y=138+(r+.5)*ch;
+  a+='<path d="M0 '+y+'H'+w+'" stroke="#ead29b" stroke-width="'+Math.min(86,ch*.45)+'"/>';
+ }
+ for(let i=1;i<=n;i++){
+  const k=i-1,r=t?k%rows:Math.floor(k/cols),col=t?Math.floor(k/rows):k%cols;
+  const x=20+cw*(col+.5),y=138+ch*(r+.5);
+  const marked=i===focus;
+  const sc=Math.min(n===1?4.5:2.1,cw/119,ch/96);
+  const paint=['#ac5435','#386d72','#99546b','#5f6443','#346159'][i%5];
+  const own=marked?'lamp':i%2?'bell':'lamp';
+  const tag=busy?num(i):num(i)+' '+handles[k];
+  const labelW=busy?48:Math.min(cw/sc-4,tag.length*8.3+16);
+  const roof=marked?'#e6a138':paint;
+  a+='<g data-seat="'+i+'" transform="translate('+x+' '+y+') scale('+sc+')">';
+  if(marked)a+='<rect x="-57" y="-46" width="114" height="91" rx="19" fill="'+paper+'" stroke="'+dark+'" stroke-width="3"/>';
+  a+='<ellipse cx="-3" cy="15" rx="46" ry="9" fill="#43391c" opacity=".24"/>';
+  a+='<g fill="'+dark+'"><circle cx="-31" cy="13" r="8"/><circle cx="4" cy="13" r="8"/></g>';
+  a+='<rect x="-43" y="-19" width="59" height="30" rx="3" fill="#ffd895" stroke="'+dark+'" stroke-width="2"/>';
+  a+='<path d="M-47 -11Q-47 -39 -29 -39H3Q20 -39 20 -11Z" fill="'+roof+'" stroke="'+dark+'" stroke-width="2.5"/>';
+  if(marked)a+='<path d="M-38 -13L-28 -38M-21 -13L-11 -38M-4 -13L6 -36" stroke="'+paper+'" stroke-width="6"/>';
+  a+='<rect x="-34" y="-6" width="15" height="11" fill="'+ink+'"/><path d="M-14 10V-4Q-7 -12 0 -4V10" fill="'+paint+'"/>';
+  a+='<circle cx="34" cy="-29" r="15" fill="'+ink+'"/>';
+  a+=own==='bell'?'<path d="M26 -26Q28 -27 28 -31A6 6 0 0 1 40 -31Q40 -27 42 -26V-24H26Z" fill="'+paper+'"/><circle cx="34" cy="-22" r="2" fill="'+paper+'"/>':'<path d="M34 -41L43 -29L34 -17L25 -29Z" fill="#ffd272"/><rect x="31" y="-34" width="6" height="10" fill="#fffde4"/>';
+  a+='<path d="M24 15Q24 -4 34 -4Q44 -4 44 15Z" fill="'+paint+'" stroke="'+ink+'" stroke-width="2"/><circle cx="34" cy="-5" r="9" fill="#f7be85" stroke="'+ink+'" stroke-width="2"/><path d="M22 -7H46M28 -11H40" stroke="'+dark+'" stroke-width="5"/>';
+  a+='<rect x="'+(-labelW/2)+'" y="21" height="24" width="'+labelW+'" rx="7" fill="'+ink+'"/>'+label(0,39,tag,busy?21:13,paper)+'</g>';
+ }
+ const title='Pier 1   ·   '+(n===1?'1 guest':Math.ceil(n*2/3)+' guests')+' needed   ·   1:05 left';
+ a+='<rect width="'+w+'" height="66" fill="'+dark+'"/>'+label(w/2,44,title,t?33:31,paper);
+ const lead=n===1?'01  oatmilkGG    ·    Echo across the river':'12  xCatJam    ·    Needs another bell';
+ a+='<rect x="'+(w/2-264)+'" width="528" y="78" height="44" fill="'+paper+'" rx="22"/>'+label(w/2,108,lead,24);
+ const cmd='!join     !gift 1 bell     !gift 1 lamp     '+(n===1?'!echo':'!lend 12')+'     !me     !help';
+ a+='<rect y="'+(h-62)+'" width="'+w+'" height="62" fill="'+dark+'"/>'+label(w/2,h-20,cmd,t?30:32,paper);
+ svg.innerHTML=a;
+}
+function draw(n){
+ document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.count===n)));
+ document.querySelectorAll('svg').forEach(s=>view(s,n));
+ document.querySelector('#caption').textContent=n===1?'One wagon and a pulley.':n===20?'A neighbour with a bell can help wagon 12.':'Nine streets of eleven. Use !me to find a wagon.';
+}
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>draw(+b.dataset.count));
+draw(20);
+</script>
+</html>

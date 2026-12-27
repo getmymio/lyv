@@ -1,6 +1,12 @@
 // Deterministic mono foley shared by the live mixer and offline captures.
 // Pitch, glide, noise, decay, strikes, two resonant partials, noise filter cutoff.
 const voices={
+  wagons:  [327,-.075,.19,.19,2, 2.04,4.73,.39], // two wooden wheels over a dock plank
+  aisle:   [302,-.22,.38,.22,2, 2.47,4.68,.63], // wooden pallet hitting the bay
+  cork:    [472,.092,.23,.44,2, 2.72,5.23,.57], // glass and a cork popping free
+  seal:     [196,.008,.42,.56,3, 2.01,4.09,.56], // metal stamp and low bell
+  lastshop:[356,-.028,.29,.42,2, 2.61,5.18,.63], // smith's hammer, then the anvil ringing
+  tower:   [183,-.38,.57,.27,2, 2.83,4.26,.48], // relay click and a squelch of static
   farm:    [438,-.16,.40,.18,2, 2.76,5.41,.45], // wooden tools in soil
   village: [224,-.20,.35,.44,1, 3.03,4.16,.69], // furnace door
   rift:    [494,-.59,.23,.28,1, 1.51,3.02,.47], // arcane bolt
@@ -9,22 +15,66 @@ const voices={
   estate:  [608,-.24,.28,.14,3, 2.73,5.40,.45], // rolling dice
 };
 export const hasGameAudio=id=>Object.hasOwn(voices,id);
-export const songFile=(id,song=1)=>id+(song===1?'':'-'+song)+'.ogg';
+// The courts share The Coal Line with Forest Village. Keep one copy on disk.
+const sharedTracks={wagons:'farm-3.ogg',aisle:'farm-2.ogg',cork:'village.ogg',seal:'village-2.ogg'};
+export const songFile=(id,song=1)=>sharedTracks[id]??id+(song===1?'':'-'+song)+'.ogg';
 
 const patterns={
   start:[0,7,12], join:[7,12], reward:[7,12,16], danger:[0,-6], win:[0,7,12,16,19], loss:[3,0,-5,-12],
 };
 
+// The shutter rattles more slowly as the last slats settle. The two scanner
+// pulses stay short and higher than the softer two-tone service call.
+function shopCue(cue,random,rate){
+  const shutter=cue==='start',call=cue==='danger';
+  const gap=call ? .23 : .106, pulse=call ? .23 : .074;
+  const pcm=new Float32Array(Math.ceil(rate*(shutter ? .64 : gap+pulse)));
+  let filtered=0;
+  for(let i=0;i<pcm.length;i++){
+    const t=i/rate;
+    if(shutter){
+      filtered+=.37*(random()*2-1-filtered);
+      const slat=(t*(24-9*t))%1;
+      const impact=Math.exp(-slat*5);
+      pcm[i]=Math.sin(Math.PI*t/.64)*(.12*Math.sin(2*Math.PI*146*t)*impact+filtered*(.12+.28*impact));
+    }else{
+      const second=t>=gap;
+      const time=second?t-gap:t;
+      const frequency=call?(second?494:659):(second?1630:1470);
+      const phase=2*Math.PI*frequency*time;
+      const envelope=Math.min(1,time*440)*Math.max(0,1-time/pulse)**2;
+      pcm[i]=envelope*(.18*Math.sin(phase)+.038*Math.sin(phase*2));
+    }
+  }
+  return pcm;
+}
+
+// A close brass bell followed by a softer answer from the far bank.
+function ferryBell(random,rate){
+  const pcm=new Float32Array(Math.ceil(rate*.84));
+  for(const [delay,hz,level] of [[0,714,.15],[.22,719,.102]]){
+    const at=Math.floor(delay*rate),pitch=hz*(.99+random()*.02);
+    for(let i=at;i<pcm.length;i++){
+      const t=(i-at)/rate,a=t*pitch*Math.PI*2;
+      const ring=Math.sin(a)+.28*Math.sin(a*2.37)*Math.exp(-12*t)+.16*Math.sin(a*3.68)*Math.exp(-20*t);
+      pcm[i]+=level*ring*Math.min(1,t*320,(pcm.length-i-1)*40/rate)*Math.exp(-6.5*t);
+    }
+  }
+  return pcm;
+}
+
 export function gameSound(id,cue,variant=0,sampleRate=48000){
   if(!hasGameAudio(id)||(cue!=='move'&&!Object.hasOwn(patterns,cue)))return new Float32Array();
   const [pitch,glide,noise,decay,strikes,second,third,cut]=voices[id];
+  let seed=pitch+Math.imul(variant,789221);
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
+  if(id==='wagons'&&cue==='reward')return ferryBell(random,sampleRate);
+  if(id==='aisle'&&['start','reward','danger'].includes(cue))return shopCue(cue,random,sampleRate);
   const foley=cue==='move', dark=cue==='danger'||cue==='loss';
   const notes=foley?[0,-3,2].slice(0,strikes):patterns[cue];
   const gap=foley ? .062 : (dark||cue==='win' ? .144 : .087);
   const duration=foley ? decay : (cue==='win'||cue==='loss' ? .56 : .31);
   const pcm=new Float32Array(Math.ceil(sampleRate*(duration+gap*(notes.length-1))));
-  let seed=pitch+Math.imul(variant,789221);
-  const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
   const base=foley ? pitch*(.96+random()*.08) : Math.max(235,Math.min(pitch,555))*(dark ? .67 : 1);
   for(const [index,note] of notes.entries()){
     const at=Math.floor(index*gap*sampleRate);
@@ -43,6 +93,9 @@ export function gameSound(id,cue,variant=0,sampleRate=48000){
       if(foley){
         // Low scrape, furnace rush, electric shimmer and a short double impact.
         if(id==='farm')sample+=filtered*.42*Math.sin(Math.PI*u);
+        if(id==='cork')sample+=.42*Math.sin(phase*(.48+.23*u))*Math.exp(-u*5)+.29*transient*filtered;
+        if(id==='lastshop')sample+=.38*Math.sin(phase*3.72)*Math.exp(-u*2)+.78*transient*filtered;
+        if(id==='tower')sample+=filtered*.85*Math.sin(Math.PI*u)+.33*Math.sin(phase*6.3)*transient;
         if(id==='village')sample+=filtered*.65+Math.sin(phase*.5)*.32;
         if(id==='rift')sample+=Math.sin(phase*1.99+Math.sin(phase*.03)*3)*.32;
         if(id==='dungeon')sample+=Math.sin(phase*.67)*.32+filtered*Math.max(0,1-Math.abs(u-.2)*12);
@@ -67,6 +120,46 @@ export function gameCue(previous,current){
   if(current.players>previous.players)return 'join';
   const a=previous.scene??{}, b=current.scene??{};
   switch(current.id){
+    case 'wagons': {
+      const trip=b.wagons, event=trip?.lastEvent;
+      if(a.wagons&&trip&&trip.stop===a.wagons.stop&&trip.chairs>a.wagons.chairs)return 'reward';
+      if(event&&event.id!==a.wagons?.lastEvent?.id){
+        if(event.kind==='miss')return 'danger';
+        if(['rescue','lend','trail','supper','ripe','gather','build'].includes(event.kind))return 'reward';
+        return event.kind==='join'?'join':'move';
+      }
+      break;
+    }
+    case 'aisle': {
+      const event=b.aisle?.lastEvent;
+      if(event&&event.id!==a.aisle?.lastEvent?.id&&['join','move','reward','danger'].includes(event.kind))return event.kind;
+      if(b.aisle?.receipt?.sold>a.aisle?.receipt?.sold)return 'reward';
+      break;
+    }
+    case 'cork': {
+      const event=b.cork?.lastEvent;
+      if(event&&event.id!==a.cork?.lastEvent?.id){
+        if(['warning','fine','closed'].includes(event.kind))return 'danger';
+        if(['mend','regular','safe','sale','cert'].includes(event.kind))return 'reward';
+        return 'move';
+      }
+      break;
+    }
+    case 'seal':
+      if(sum(b.seal?.seals)>sum(a.seal?.seals))return 'reward';
+      if(b.seal?.units?.some(u=>u.status==='captive'&&!a.seal?.units?.some(old=>old.n===u.n&&old.status==='captive')))return 'danger';
+      if(sum(b.seal?.points)>sum(a.seal?.points))return 'reward';
+      break;
+    case 'lastshop':
+      if(b.shop?.phase==='clash'&&a.shop?.phase==='craft')return 'danger';
+      if(b.shop?.round>a.shop?.round||b.shop?.boss<a.shop?.boss)return 'reward';
+      if(b.shop?.stations?.some((s,i)=>s.stock>a.shop?.stations?.[i]?.stock))return 'move';
+      break;
+    case 'tower':
+      if(b.tower?.wave>a.tower?.wave||b.tower?.infected>a.tower?.infected)return 'danger';
+      if(Math.floor(b.tower?.power/25)>Math.floor(a.tower?.power/25))return 'reward';
+      if(current.turn>previous.turn||current.votes>previous.votes)return 'move';
+      return null;
     case 'rift':
       if(sum(b.cores)<sum(a.cores))return 'danger';
       if(sum(b.kills)>sum(a.kills))return 'reward';

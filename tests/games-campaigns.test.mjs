@@ -22,12 +22,12 @@ function setup(id,n,seed=32) {
   }
   return {read,tell,next,room,wait:ms=>{now+=ms;room.tick()}};
 }
-test('all launchers, scenes and game rules share the same 34 IDs',()=>{
-  assert.equal(Object.keys(games).length,34);
+test('all launchers, scenes and game rules share the same 40 IDs',()=>{
+  assert.equal(Object.keys(games).length,40);
   for(const list of [scenes,catalogue])assert.deepEqual(Object.keys(games).sort(),Object.keys(list).sort());
 });
 const waves=['aram','doom'];
-const liveOpener={rift:'!guard',climber:'!hop',farm:'!sow carrot',village:'!fell'};
+const liveOpener={rift:'!guard',climber:'!hop',farm:'!sow carrot',village:'!fell',tower:'!board',lastshop:'!ward',seal:'!escort',cork:'!brew hush',aisle:'!stock 4',wagons:'!gift 1 bell'};
 for(const id of Object.keys(games)){
   test(id+' accepts simultaneous orders and provides both layouts and personal reports',()=>{
     for(const count of [1,20,50,80]){
@@ -90,6 +90,8 @@ test('scrolling removes idle climbers and a rejoin cannot escape elimination',()
  let v=read();
  tell(0,'!spikes');wait(800);
  for(let t=0;t<9;t++){tell(0,'!hop');v=next();}
+ assert.equal(v.scene.cut,0);
+ wait(6800);v=read();
  assert.ok(v.scene.cut>0);
  assert.equal(v.scene.units.length,1);
  tell(1,'!game leave');tell(1,'!join');tell(1,'!hop');
@@ -100,8 +102,9 @@ test('a solo climber and dungeon party can complete their missions',()=>{
   for(let seed=1;seed<=20;seed++){
     let game=setup('climber',1,seed),v=game.read();
     game.tell(0,'!spikes');game.wait(800);
-    for(let t=0;t<32&&!v.end;t++){
-      game.tell(0,'!hop');v=game.next();
+    for(let t=0;t<50&&!v.end;t++){
+      game.tell(0,v.scene.storm.side?'!climb left':'!climb right');
+      game.wait(3200);v=game.read();
     }
     assert.equal(v.end,'won');
     game=setup('dungeon',1,seed);v=game.read();

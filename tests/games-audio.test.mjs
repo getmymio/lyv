@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {createGameRoom,games} from '../src/games/room.mjs';
 import {gameCue,gameSound} from '../public/games/game-sounds.js';
 import {createGameAudio} from '../public/games/game-audio.js';
-const titles=['farm','rift','climber','village','estate','dungeon'];
+const titles=['farm','rift','climber','village','estate','dungeon','tower','lastshop','seal','cork','aisle','wagons'];
 
 test('Each scene has a distinct reproducible sound and varied takes at the browser sample rate',()=>{
   const fingerprints=new Set();
@@ -48,7 +48,21 @@ test('Effects follow gameplay events once, ignoring SSE refresh, pause, settings
     assert.equal(gameCue(paused,start),null);
   }
   const change=(id,a,b)=>gameCue({id,phase:'open',scene:a},{id,phase:'open',scene:b});
+  for(const kind of ['join','move','reward','danger']){
+    const scene={aisle:{lastEvent:{id:4,kind}}};
+    assert.equal(change('aisle',{},scene),kind);
+    assert.equal(change('aisle',scene,structuredClone(scene)),null);
+  }
+  for(const [kind,cue] of [['warning','danger'],['mend','reward'],['closed','danger']]){
+    const s={cork:{lastEvent:{id:4,kind}}};
+    assert.equal(change('cork',{},s),cue);
+    assert.equal(change('cork',s,s),null);
+  }
   assert.equal(change('village',{storm:false},{storm:true}),'danger');
+  assert.equal(change('tower',{tower:{wave:1}},{tower:{wave:2}}),'danger');
+  assert.equal(change('seal',{seal:{seals:[1,1]}},{seal:{seals:[1,2]}}),'reward');
+  assert.equal(change('seal',{seal:{units:[]}},{seal:{units:[{status:'captive'}]}}),'danger');
+  assert.equal(change('tower',{tower:{power:49}},{tower:{power:51}}),'reward');
   assert.equal(change('farm',{output:3},{output:4}),'reward');
   assert.equal(change('rift',{kills:[1,0]},{kills:[1,1]}),'reward');
   assert.equal(change('climber',{cut:0},{cut:2}),'danger');
@@ -56,7 +70,17 @@ test('Effects follow gameplay events once, ignoring SSE refresh, pause, settings
   assert.equal(change('estate',{seats:[{delta:0}]},{seats:[{delta:10}]}),'reward');
 });
 
-test('Rehearsal chat generates join and action cues in the six selected games',()=>{
+test('a completed Aisle 99 sale produces a scanner double beep even without a new bulletin',()=>{
+  const scan=sold=>({id:'aisle',phase:'open',scene:{aisle:{receipt:{sold},lastEvent:{id:9,kind:'move'}}}});
+  assert.equal(gameCue(scan(0),scan(1)),'reward');
+  assert.equal(gameCue(scan(1),scan(1)),null);
+  const pcm=gameSound('aisle','reward',0,48000);
+  assert.ok(pcm.slice(0,3000).some(x=>Math.abs(x)>.05));
+  assert.ok(pcm.slice(3800,4800).every(x=>Math.abs(x)<.001),'leave silence between scans');
+  assert.ok(pcm.slice(5100).some(x=>Math.abs(x)>.05));
+});
+
+test('Rehearsal chat generates join and action cues in the published games',()=>{
   for(const id of titles){
     let now=1000;
     const room=createGameRoom({clock:()=>now,random:()=>.42});
@@ -168,6 +192,46 @@ function mixer(t){
   const flush=()=>new Promise(resolve=>setImmediate(resolve));
   return {sources,contexts,loads,render,flush,view};
 }
+
+test('wagon rescues ring an answering bell once, and a missed trail plays a warning',t=>{
+  const stage=(id,kind,chairs=0)=>({id:'wagons',phase:'open',scene:{wagons:{stop:1,chairs,lastEvent:{id,kind}}}});
+  const gift=stage(1,'gift'),echo=stage(2,'echo'),saved=stage(3,'rescue',1);
+  assert.equal(gameCue(gift,echo),'move');
+  assert.equal(gameCue(echo,saved),'reward');
+  assert.equal(gameCue(saved,structuredClone(saved)),null);
+  assert.equal(gameCue(saved,stage(4,'miss',1)),'danger');
+  assert.equal(gameCue(saved,stage(5,'trail',1)),'reward');
+  assert.equal(gameCue(saved,stage(6,'gift',2)),'reward','preserve a rescue batched with a new gift');
+  assert.equal(gameCue(stage(7,'water'),stage(8,'ripe')),'reward');
+  assert.equal(gameCue(stage(9,'beam'),stage(10,'signal')),'move','redirect the beam without a penalty sound');
+  assert.equal(gameCue(stage(11,'plant'),stage(12,'gather')),'reward');
+  assert.equal(gameCue(stage(12,'gather'),stage(13,'build')),'reward');
+  const {render,loads}=mixer(t);
+  render({...gift,mix:{music:50,effects:40,output:'portrait',track:true,song:1}});
+  assert.deepEqual(loads.map(l=>l.url),['/games/music/farm-3.ogg']);
+});
+
+test('Aisle 99 loads Harvest on the Hill once on the chosen output and suppresses scanner bursts',t=>{
+  const {render,loads,sources,contexts}=mixer(t);
+  const room=createGameRoom();
+  room.control({action:'start',id:'aisle',mix:{effects:70,music:80,output:'portrait'}});
+  const view=room.snapshot(true);
+  assert.equal(view.mix.track,true);
+  render(view);
+  assert.equal(contexts.length,1);
+  assert.equal(sources.length,1);
+  const act=(id,kind)=>render({...view,scene:{aisle:{lastEvent:{id,kind}}}});
+  contexts[0].currentTime=1;
+  act(1,'reward');
+  act(2,'reward');
+  assert.equal(sources.length,2);
+  contexts[0].currentTime=2;
+  act(2,'reward');
+  assert.equal(sources.length,2,'a refresh must not replay a scan');
+  act(3,'danger');
+  assert.equal(sources.length,3);
+  assert.deepEqual(loads.map(l=>l.url),['/games/music/farm-2.ogg']);
+});
 
 test('Changing songs discards slow decodes, crossfades once, and keeps pause and mute silent',async t=>{
   const {sources,contexts,loads,render,flush,view}=mixer(t);

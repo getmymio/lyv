@@ -9,8 +9,22 @@
   font:600 21px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;
 }
 .tour-scene .tg-farm {--tone:#cef28d}
+.tour-scene .tg-aisle {--tone:#ffe399}
+.tour-scene .tg-aisle .tg-world::before {background:#072920c9}
+.tour-scene .tg-scanned {opacity:clamp(0,1 + var(--index) - 6 * var(--result),1)}
+.tour-scene .tg-short-route {transform:translate(calc(125px + 310px * max(0,2 * var(--result) - 1)),144px)}
+.tour-scene .tg-long-route {
+  --progress:var(--result);
+  transform:translate(calc(125px + 310px * var(--progress)),calc(144px + 55px * min(1,6 * var(--progress),6 - 6 * var(--progress))));
+}
 .tour-scene .tg-climber {--tone:#ffce61}
 .tour-scene .tg-village {--tone:#9ee9ff}
+.tour-scene .tg-tower {--tone:#9ceecd}
+.tour-scene .tg-tower .tg-world::before {background:#06131fc2}
+.tour-scene .tg-lastshop {--tone:#ffd790}
+.tour-scene .tg-lastshop .tg-world::before {background:linear-gradient(0deg,#170e1adb,#1f152b66)}
+.tour-scene .tg-hammer {transform-origin:183px 162px;transform:rotate(calc(-25deg + var(--arc) * 62deg))}
+.tour-scene .tg-spent {opacity:calc(1 - var(--result));transform:translate(calc(-98px * var(--result)),calc(102px * var(--result)))}
 .tour-scene .tg-rift {--tone:#ff9f9d}
 .tour-scene .tg-estate {--tone:#ffe48a}
 .tour-scene .tg-world {position:relative;height:232px;overflow:hidden;isolation:isolate}
@@ -22,7 +36,10 @@
   position:absolute;z-index:-2;width:560px;height:315px;left:0;top:-40px;
   transform:scale(calc(1.01 + var(--t) * .06));
 }
-.tour-scene .tg-climber .tg-art {top:-42px;transform:none}
+.tour-scene .tg-climber .tg-art {top:-42px;object-fit:cover;transform:none}
+.tour-scene .tg-climber .tg-world::before {background:#05182b59}
+.tour-scene .tg-climber .tg-title {top:9px;left:10px;font-size:18px;padding:6px 10px}
+.tour-scene .tg-climber:has(.tg-escape) .tg-title {left:50%;translate:-50% 0}
 .tour-scene .tg-farm .tg-art {top:-12px;transform:scale(calc(1.22 + var(--t) * .08))}
 .tour-scene .tg-farm .tg-world::before {background:#14180777}
 .tour-scene .tg-fx {position:absolute;inset:0;width:100%;height:100%;color:var(--tone)}
@@ -44,8 +61,20 @@
 .tour-scene .tg-pulse {opacity:var(--arc);transform:scale(calc(.5 + var(--result)))}
 .tour-scene .tg-pop {opacity:var(--result);transform:scale(calc(.4 + .6 * var(--result) + .27 * var(--arc)))}
 .tour-scene .tg-sword {opacity:var(--result);transform:rotate(calc(var(--angle) * var(--result)))}
-.tour-scene .tg-jump {transform:translate(calc(var(--stride) * var(--result)),calc(var(--rise) * var(--result) * -1 - var(--arc) * 42px))}
-.tour-scene .tg-rival {transform:translate(calc(49px + var(--result) * 23px),calc(60px * var(--result) - var(--arc) * 18px))}
+.tour-scene .tg-ascent {
+  --first:clamp(0,(var(--t) - .30) * 8,1);
+  --second:clamp(0,(var(--t) - .50) * 8,1);
+  --third:clamp(0,(var(--t) - .70) * 8,1);
+  --hops:calc(var(--first) + var(--second) + var(--third));
+  --air:calc(var(--first) * (1 - var(--first)) + var(--second) * (1 - var(--second)) + var(--third) * (1 - var(--third)));
+  transform:translate(calc(95px * var(--air)),calc(-42px * var(--hops) - 97px * var(--air)));
+}
+.tour-scene .tg-climber:has(.tg-ascent) .tg-outcome {opacity:clamp(0,(var(--t) - .77) * 10,1)}
+.tour-scene .tg-escape {transform:translate(calc(-41px * var(--arc)),calc(-84px * var(--result) - 36px * var(--arc)))}
+.tour-scene .tg-avalanche {transform:translateY(calc(-65px + 445px * clamp(0,(var(--t) - .53) * 3.7,1)))}
+.tour-scene .tg-line {transform:translateY(calc(var(--prior-rise,0px) - 42px * clamp(0,(var(--t) - .54) * 3,1)))}
+.tour-scene .tg-climber:has(.tg-brace) .tg-line {--prior-rise:-42px}
+.tour-scene .tg-climber:has(.tg-escape) .tg-line {display:none}
 .tour-scene .tg-sprout {transform-origin:bottom;transform:scale(var(--result))}
 .tour-scene .tg-growing {--result:1}
 .tour-scene .tg-harvest {opacity:calc(1 - var(--impact));transform:translateY(calc(-37px * var(--result))) rotate(calc(15deg * var(--arc)))}

@@ -60,6 +60,10 @@
     code { color:var(--warn); font:.95em/1.45 var(--mono); overflow-wrap:anywhere; user-select:all }
     .commands code { display:inline-block; max-width:100%; margin:.12rem 0; padding:.1rem .28rem; background:var(--background); border-radius:.24rem }
     .back { display:inline-flex; align-items:center; min-height:44px }
+    @media (max-aspect-ratio:3/4) {
+      :is(#crooked-cork,#aisle-99,#where-the-wagons-were) + .game-lesson { aspect-ratio:9/16; max-width:44vh; margin-inline:auto }
+    }
+    .game-lesson { width:100%; aspect-ratio:16/9; background:#101522; display:block; border-radius:10px }
     .contents-link,.close-link { display:none }
     @media(max-width:69rem){
       table,tbody,tr,td { display:block }
@@ -98,16 +102,22 @@
   <a href="#private-player-stats">Player login</a>
   <a href="#individual-jobs">Player roles</a>
   <p>Game rules</p>
+  <a href="#where-the-wagons-were">Where the Wagons Were</a>
+  <a href="#aisle-99">Aisle 99</a>
+  <a href="#crooked-cork">The Crooked Cork</a>
+  <a href="#fourth-seal">The Fourth Seal</a>
   <a href="#endless-dungeon">Endless Dungeon</a>
   <a href="#hosting-a-tower-race">Rage Climber</a>
   <a href="#co-op-farm">Chatterfield Farm</a>
   <a href="#forest-village">Forest Village</a>
+  <a href="#dead-air-tower">Dead Air Tower</a>
+  <a href="#last-shop">Last Shop Before the Boss</a>
   <a href="#league-of-chatters">The League of Chatters</a>
   <a href="#streamopoly">Streamopoly</a>
 </nav>
 <main id="guide" tabindex="-1">
 <h1>Host a chat game</h1>
-<p>Start a rehearsal, try a command and check the stream preview before inviting chat. All six games work with one player. The layouts aim for 20 and support larger groups.</p>
+<p>Start a rehearsal, try a command and check the stream preview before inviting chat. Every game works with one player. The layouts aim for 20 and support larger groups.</p>
 <div class="start"><a href="/#games">Open Games</a><a href="#pick-a-game">Compare games</a><a href="#running-a-live-round">Set up OBS</a></div>
 <h2 id="try-a-round-on-this-computer">Try a round on this computer</h2>
 <ol>
@@ -122,8 +132,8 @@
 <table>
 <thead><tr><th>OBS source</th><th>Size</th><th>Live URL at the default port</th></tr></thead>
 <tbody>
-<tr><td>Copy 16:9 OBS</td><td>1920 × 1080</td><td><code>http://mymio.localhost:8780/display?widget=games&amp;source=live&amp;layout=landscape</code></td></tr>
-<tr><td>Copy 9:16 OBS</td><td>1080 × 1920</td><td><code>http://mymio.localhost:8780/display?widget=games&amp;source=live&amp;layout=portrait</code></td></tr>
+<tr><td>Copy 16:9 link</td><td>1920 × 1080</td><td><code>http://mymio.localhost:8780/display?widget=games&amp;source=live&amp;layout=landscape</code></td></tr>
+<tr><td>Copy 9:16 link</td><td>1080 × 1920</td><td><code>http://mymio.localhost:8780/display?widget=games&amp;source=live&amp;layout=portrait</code></td></tr>
 </tbody>
 </table>
 <p>Both views use the entire frame for play. The current objectives and timer sit in the top corners. Commands stay on the bottom edge. Portrait rearranges the map around the same players, moves and tower cutoff. Omitting <code>layout</code> lets the viewport choose. Rehearsal links omit <code>&amp;source=live</code> and use separate games and records.</p>
@@ -131,7 +141,7 @@
 <p><strong>A line to read on stream</strong> — “Type <code>!join</code> in chat, then try a move from the screen. Use <code>!game</code> for a tip or <code>!score</code> for points.”</p>
 <p><strong>Copy chat prompt</strong> copies the question and commands to your clipboard. <strong>Reply in Twitch chat</strong> is optional and off by default. With chat write access, <code>!game</code>, <code>!score</code>, <code>!league</code>, the dungeon’s <code>!scout</code> and the farm’s <code>!quest</code> can trigger a public reply, at most once every 20 seconds across the channel. These commands also show brief in-game information. Use <code>!game leave</code> to drop out and revoke your player access. The separate Fishing game handles <code>!leave</code> first when active.</p>
 <h2 id="game-audio">Game audio</h2>
-<p>Chatterfield Farm, Forest Village, The League of Chatters, Rage Climber, Endless Dungeon and Streamopoly have their own music and effects.</p>
+<p>Every game has sound effects and a soundtrack. Aisle 99 pairs scanner beeps and a service chime with Harvest on the Hill. Dead Air Tower uses a rain soundscape for the rooftop radio.</p>
 <ol>
   <li>Pick an available <strong>Music track</strong>. The selected song repeats until the round ends. Choose <strong>Test on desk</strong> for an eight-second sample on this PC. You can change the track while listening or during play.</li>
   <li>Adjust <strong>Music</strong> and <strong>Sound effects</strong> separately. Set either slider to 0 to mute that channel.</li>
@@ -173,19 +183,141 @@
 </ol>
 <p>Whispers require a phone-verified sending account and <code>user:manage:whispers</code>. Twitch limits the sender to 40 unique recipients per day and may silently drop a whisper. Pairing remains available without a whisper. See the <a href="https://dev.twitch.tv/docs/api/reference/whispers">Twitch whisper requirements</a>.</p>
 <h2 id="pick-a-game">Pick a game</h2>
-<p>Choose Chatterfield Farm for relaxed teamwork, Rage Climber for a race or The League of Chatters for a squad battle.</p>
+<p>Choose Chatterfield Farm for relaxed teamwork, Rage Climber for a survival climb, The League of Chatters for a squad battle or Dead Air Tower for survival horror.</p>
 <p>The table shows opening commands and timing. Live games show the cooldown per player. Other games show the normal turn length. In-play prompts show changing targets, prices, weather and festival rules. The two board games have three host-selectable maps apiece. Set the map before chat places the first order.</p>
 <table class="commands" aria-label="Commands by game">
 <thead><tr><th>Game and clock</th><th>Main chat orders</th><th>Personal actions</th><th>How to play</th></tr></thead>
 <tbody>
+<tr><td><a href="#where-the-wagons-were"><strong>Where the Wagons Were</strong></a> · Live · 0.8s</td><td><code>!join</code> <code>!gift 1 bell</code></td><td><code>!lend 1 12</code> <code>!echo 1</code> <code>!trail 1 mill</code></td><td>Use the current ticket number. Rescue guests at two of three stops to bring the caravan home.</td></tr>
+<tr><td><a href="#aisle-99"><strong>Aisle 99</strong></a> · Live · 0.8s</td><td><code>!join</code> <code>!till 2 express</code> <code>!stock 4 long</code></td><td><code>!me</code> <code>!cover</code> <code>!help</code></td><td>Run the supermarket together. Make a profit, sell at least 75% of ordered units and clear all notices.</td></tr>
+<tr><td><a href="#crooked-cork"><strong>The Crooked Cork</strong></a> · Live · 0.8s</td><td><code>!brew hush</code> <code>!brew hush back 41</code></td><td><code>!me</code> <code>!recall 43</code> <code>!mend 17 43</code></td><td>Finish with the most silver and a valid licence. Solo target 55.</td></tr>
+<tr><td><a href="#fourth-seal"><strong>The Fourth Seal</strong></a> · Live · 0.8s</td><td><code>!guard</code> <code>!escort</code> <code>!flank</code></td><td><code>!me</code> <code>!ransom 17</code> <code>!court</code></td><td>Earn service for Stag or Raven. Win four seals to claim the crown.</td></tr>
+<tr><td><a href="#last-shop"><strong>Last Shop Before the Boss</strong></a> · Live · 0.8s</td><td><code>!forge</code> <code>!ward</code> <code>!brew</code> <code>!rune</code></td><td><code>!me</code> <code>!rush</code> <code>!shop</code></td><td>Supply the raid for 42 seconds, then help the party fight for 24 seconds. Defeat the Cinder King within three rounds.</td></tr>
+<tr><td><a href="#dead-air-tower"><strong>Dead Air Tower</strong></a> · Live · 0.8s</td><td><code>!power</code> <code>!board</code> <code>!search</code> <code>!cover 17</code> <code>!heal 17</code></td><td><code>!me</code> <code>!radio</code><br>After infection<br><code>!claw 17</code> <code>!jam 3</code> <code>!howl</code></td><td>Send a distress call before blackout in four minutes. Everyone has a room. When you turn, hunt the survivors.</td></tr>
 <tr><td><a href="#endless-dungeon"><strong>Endless Dungeon</strong></a> · up to 26s</td><td><code>!strike in 2</code> <code>!skill</code> <code>!guard</code> <code>!dodge</code> <code>!search</code> <code>!flare</code> <code>!cast</code> <code>!heal 7</code> <code>!give 7</code> <code>!revive 7</code> <code>!forge blade</code></td><td><code>!scout</code> <code>!hero</code> <code>!class ranger</code> <code>!room 3</code> <code>!bold</code> <code>!safe</code> <code>!steady</code></td><td>Clear three rooms on each of six floors and slay the dragon by turn 60. Search a marked chest to charge <code>!flare</code>. <a href="#dungeon-floors">Choose a path on floor 2 and unlock <code>!break</code> on 3</a>. When down, use <code>!rally</code> or <code>!revenge</code>.</td></tr>
-<tr><td><strong>Rage Climber</strong> · Live · 0.8s</td><td><code>!hop</code> <code>!vault</code> <code>!dash</code> <code>!jump 70 85</code> <code>!turn</code> <code>!rest</code> <code>!push 7</code> <code>!brace</code></td><td><code>!rope</code> <code>!spikes</code></td><td>Reach ledge 28 first. Hop +1, vault +2 for 2 stamina or dash +3 for 4. Push a nearby rival for 2 stamina. Turn to dodge or brace to counter. Below the rising red line you’re out.</td></tr>
+<tr><td><a href="#hosting-a-tower-race"><strong>Rage Climber</strong></a> · Live · 0.8s</td><td><code>!climb right</code> <code>!hop</code> <code>!vault</code> <code>!dash</code> <code>!jump 70 85</code> <code>!turn</code> <code>!rest</code> <code>!push 7</code> <code>!brace</code></td><td><code>!route</code> <code>!rope</code> <code>!spikes</code></td><td>Climb above the rising red line. Switch ridges or brace before an avalanche. Reach ledge 28 within 15 seconds of the first escape to share the win.</td></tr>
 <tr><td><strong>Chatterfield Farm</strong> · Live · 0.8s</td><td><code>!sow grain</code> <code>!water</code> <code>!mulch</code> <code>!reap</code> <code>!work</code> <code>!sell</code></td><td><code>!talk baker</code> <code>!quest</code> <code>!go mill</code> <code>!deliver</code> <code>!skip</code> <code>!upgrade</code></td><td>Grow crops, work with animals and complete town requests. Ship enough goods together to earn the market charter.</td></tr>
 <tr id="forest-village"><td><strong>Forest Village</strong> · Live · 0.8s</td><td><code>!mine</code> → <code>!stoke</code><br><code>!hunt</code> → <code>!cook</code><br><code>!fell</code> <code>!tend</code> <code>!rest</code></td><td><code>!winter</code> <code>!rescue</code><br><code>!build walls</code><br><code>!build sled</code><br><code>!build beacon</code></td><td>Keep hope alive through three blizzards. Your survivor repeats a duty every six seconds until you change jobs or need warmth. Chat commands have a personal 0.8 s cooldown. Gather timber for upgrades, feed the furnace, cook and follow flares to bring people home. Pair on the player page to see your cold, duty, supplies and suggested next action.</td></tr>
 <tr><td><strong>The League of Chatters</strong> · Live · 0.8s</td><td><code>!push</code> <code>!cut</code> <code>!guard</code> <code>!siege</code> <code>!hunt</code> <code>!gank mid</code></td><td><code>!class ranger</code> <code>!skill</code> <code>!dash</code> <code>!ult</code> <code>!rally</code> <code>!league</code> <code>!honor #8</code></td><td>Fight in Top, Mid or Bot. Gain XP from kills, assists and jungle camps. Unlock a class skill at level 2, a dash at 3, an ultimate at 4 and a rally at 5. Break a tower before attacking the core. Honor another player after the fight.</td></tr>
 <tr id="streamopoly"><td><strong>Streamopoly</strong> · 14s</td><td><code>!roll</code> <code>!roll 2</code> <code>!buy 1</code> <code>!bid 1 5</code> <code>!build 1</code> <code>!sell 1</code> <code>!work 1</code></td><td><code>!market 1</code> <code>!portfolio</code></td><td>Highest net worth after 16 markets wins. Roll for full rewards or choose 1–3 steps for a smaller prize. Trading moves your piece one space. Use district numbers 1–6. Buy for 10c, bid 3, 5 or 7c for a discount, upgrade for 7c or sell while hot. All orders settle together. Supports 1–120 viewers, with a rival for one viewer. Choose a map before the first order. Use the player pass for private landing previews.</td></tr>
 </tbody>
 </table>
+<section aria-labelledby="where-the-wagons-were">
+<h2 id="where-the-wagons-were">Where the Wagons Were</h2>
+<video class="game-lesson" controls playsinline preload="none" poster="/games/cards/wagons.webp" aria-label="How to play Where the Wagons Were">
+  <source media="(max-aspect-ratio:3/4)" src="/games/where-the-wagons-were-vertical.mp4" type="video/mp4">
+  <source src="/games/where-the-wagons-were.mp4" type="video/mp4">
+  <track kind="captions" src="/games/where-the-wagons-were.vtt" srclang="en" label="English">
+  <a href="/games/where-the-wagons-were.mp4">Watch the wagon guide</a>
+</video>
+<p>A dog needs a bell on both banks of the river. Who in chat will ring the second one?</p>
+<ol>
+  <li><strong>Choose Cooperative</strong> for a first journey. Normal takes six minutes. Relaxed takes seven and a half. The first <code>!join</code> or valid gift starts the clock. Up to 99 people can play. Use <code>!me</code> to find your wagon or <code>!help</code> for current orders.</li>
+  <li><strong>Read the ticket.</strong> The first number in each order is the ticket on screen. Replace 1 in these examples whenever it changes, including after a restart. Each wagon can give one tool at each stop. At the ferry, <code>!gift 1 bell</code> leaves the bell at the pier and packs the lamp. <code>!gift 1 lamp</code> packs the bell instead.</li>
+  <li><strong>Cross the river.</strong> After giving your tool, send <code>!row 1</code> to ferry the dog or duck across in seven game seconds. Or help wagon 12 if they gave a bell and you kept yours. Send <code>!lend 1 12</code> to seat both guests and keep your tools. At every stop you can use the current ticket with <code>!lend 1</code> to find a match or <code>!echo 1</code> to arrange a solo rescue.</li>
+  <li><strong>Follow a clue.</strong> After a rescue, match the guest’s clue to a landmark. Try <code>!trail 1 mill</code> if it points to the mill. Explore different sites together to complete a dish. Bring all three dishes to supper to welcome the missing cook.</li>
+  <li><strong>Grow a tree in Silk Orchard.</strong> On ticket 2, <code>!gift 2 new</code> leaves the local kite and <code>!gift 2 pack</code> leaves your carried tool. Water the tree with <code>!water 2</code>. It grows in six game seconds. Send <code>!pick 2</code> to harvest fruit and bring your passenger home. You can queue the pick while the tree grows.</li>
+  <li><strong>Light the headland.</strong> After giving the telescope or your packed tool, check your guest’s sign with <code>!me</code>. Aim with <code>!beam 3 cave</code>, <code>!beam 3 post</code> or <code>!beam 3 star</code>. A correct beam guides the guest home in four game seconds. A miss reveals the right sign at no cost. Then follow the separate trail clue. Meet the chair target at two stops for a reunion or all three for a lantern procession.</li>
+</ol>
+<h3>Build a home for a visitor</h3>
+<p>After joining, you can gather while gifts are open at any stop, even before you choose a tool. Always include the current ticket. A gathering trip takes six game seconds. Finish one before starting the next.</p>
+<ul>
+  <li><strong>Duck pond.</strong> Collect a reed with <code>!fish 1</code> and a bloom with <code>!plant 1</code>, then send <code>!build 1 pond</code>.</li>
+  <li><strong>Pigeon nest.</strong> Pair a reed with a berry from <code>!forage 1</code>, then send <code>!build 1 nest</code>.</li>
+  <li><strong>Bee garden.</strong> Gather a berry and a bloom, then send <code>!build 1 garden</code>.</li>
+</ul>
+<p>Your pack holds one of each supply. Building spends the ingredients and earns a mark. Gather them again for the next project. You can bring one of each home along for the entire trip. Visitors live beside your wagon. They do not fill rescue chairs.</p>
+<p><strong>Lantern Hunt</strong> adds a side contest. Find the most trail sites to win a lantern. Tied winners share the prize. A wrong trail guess costs your attempt for that stop. Two misses end your hunt. You can still give gifts, rescue guests and win with the caravan.</p>
+<p>Use <code>!score</code> to check your progress or <code>!game leave</code> to park your wagon. Send <code>!join</code> during the same journey to return with your stamps and tools. Delayed orders from a previous ticket cannot spend your new tool.</p>
+<p><strong>Try a two-person rehearsal.</strong> Select one chatter and give the bell. Switch chatters, give the lamp, then use the suggested lend command. Open the <a href="#private-player-stats">player pass</a> after joining to check each wagon’s pack, stamps and current clue. Send all orders in chat.</p>
+</section>
+<section aria-labelledby="aisle-99">
+<h2 id="aisle-99">Aisle 99</h2>
+<video class="game-lesson" controls playsinline preload="none" poster="/games/cards/aisle.webp" aria-label="How to play Aisle 99">
+  <source media="(max-aspect-ratio:3/4)" src="/games/aisle-99-vertical.mp4" type="video/mp4">
+  <source src="/games/aisle-99.mp4" type="video/mp4">
+  <track kind="captions" src="/games/aisle-99.vtt" srclang="en" label="English">
+  <a href="/games/aisle-99.mp4">Watch the Aisle 99 guide</a>
+</video>
+<p>Five baskets at Till 2 block the milk delivery. Can chat clear the crossing before the driver gives up and goes the long way?</p>
+<ol>
+  <li><strong>Open Pennybridge.</strong> Choose <strong>Crew</strong> for a first shift. Normal lasts six minutes. Relaxed gives chat seven and a half minutes. Rehearse with one player or add 20, 50, 80 or 99 workers. The first worker starts the clock.</li>
+  <li><strong>Clock in.</strong> Type <code>!join</code> for a numbered apron and a job. A valid work order also clocks you in. Use <code>!me</code> to find your apron, <code>!help</code> for a tip or <code>!cover</code> to take a job that needs doing. Your <a href="#private-player-stats">player pass</a> shows your work and suggested orders. Copy an order and send it in chat.</li>
+  <li><strong>Choose a job before the milk leaves Dock B.</strong> Take <code>!till 2 express</code> to serve singles first. Scan three in six seconds and the two remaining baskets leave enough room for the milk. The driver can cross in seven more seconds. Playing solo? This opening order also puts you on delivery.</li>
+  <li><strong>Or book the detour.</strong> Send <code>!stock 4 long</code> before dispatch to reach dairy in 17 seconds. It saves six seconds if the driver would otherwise wait and miss the crossing. Watch for a protected trolley. Every fourth sale gives the oldest waiting trolley priority, even in express mode.</li>
+  <li><strong>Keep the shop open.</strong> Work through at least five cases, including the starter. At closing you need a worker still connected, a profit above zero, at least 75% of ordered units sold and no open notices. Use <code>!score</code> to check your own contribution.</li>
+</ol>
+<h3>Useful jobs</h3>
+<ul>
+  <li>Check a delivery with <code>!dock B check</code>, move chilled goods with <code>!lift B cold</code> or fill a shelf with <code>!stock 4</code>. Docks are A, B and C. The shelves are produce 1, bakery 3, dairy 4 and pantry 5.</li>
+  <li>Serve trolleys first with <code>!till 2 big</code>. Use <code>!deal 4</code> for a short dairy discount. A lower price leaves less profit.</li>
+  <li>For a missing basket, try <code>!count 4</code> or <code>!watch 4</code>. Check the basket number shown on the board, such as <code>!verify K7</code>. Follow a flagged delivery with <code>!trace B</code>.</li>
+  <li>Follow the notice on screen. Trace unsafe goods with <code>!trace B</code>, correct a price with <code>!label 4</code> or clear the exit with <code>!clear E</code>. Match the dock or shelf to the notice.</li>
+  <li>After three completed steps, choose one perk for the shift. Try <code>!perk wheels</code> for faster detours, <code>!perk scan</code> for quicker trolleys or <code>!perk eye</code> for a clue.</li>
+</ul>
+<p><strong>High Stakes</strong> adds optional rush tickets. Use the exact number on the offer, for example <code>!rush R41</code>. Only <code>!drop R41</code> abandons that ticket. Dropping two different accepted tickets ends your shift. Disconnecting or missing a deadline never counts as a drop.</p>
+<p>Clock in before requesting a private code or pairing. A returning worker can rejoin on the same account, even after the shop stops issuing new aprons.</p>
+<a class="back" href="#pick-a-game">Back to chat commands</a>
+</section>
+<section aria-labelledby="crooked-cork">
+<h2 id="crooked-cork">The Crooked Cork</h2>
+<video class="game-lesson" controls playsinline preload="none" poster="/games/cards/cork.webp" aria-label="How to play The Crooked Cork">
+  <source media="(max-aspect-ratio:3/4)" src="/games/crooked-cork-vertical.mp4" type="video/mp4">
+  <source src="/games/crooked-cork.mp4" type="video/mp4">
+  <track kind="captions" src="/games/crooked-cork.vtt" srclang="en" label="English">
+</video>
+<p>A courier needs to sneak past a guard. Sell him silence and he might still be silent when he has to ring the wedding bell.</p>
+<ol>
+  <li><strong>Open the tavern.</strong> In Games choose The Crooked Cork, a market and a pace. Start a rehearsal or connect Twitch in Live desk and start a live round. Choose 40 seconds per order for slower streams. The “Send within” countdown leaves the last five seconds for messages in transit. Orders still count until the bell. Invite chat to type <code>!join</code>. The first brewer starts the clock. Up to 99 can join through order eight. Use <code>!me</code> to light your stall.</li>
+  <li><strong>Sell a dose.</strong> Copy the bottom recipe and current ticket. At the first wedding <code>!brew hush</code> earns four silver, or six on a commission. A full dose like <code>!brew hush back 41</code> pays seven. The bold recipe pays nine. Read the guest’s three possible jobs before risking a lasting effect. From order six, bold orders combine two herbs.</li>
+  <li><strong>Watch for returns.</strong> Two orders later, a lingering effect can ruin the next job. On ticket 43 the maker can reserve a five-silver recall with <code>!recall 43</code>. Another brewer can offer <code>!mend 17 43</code> to help stall 17 and earn two silver. The maker pays that fee. If several brewers offer help, priority rotates by stall each bell. Only the chosen helper spends a pearl. A successful mend saves the recall slip. You have one pearl and two slips. Solo players may mend their own bottle.</li>
+  <li><strong>Correct an order.</strong> Each bell settles one sale and one remedy per player. Replace either before the bell, or withdraw with <code>!pass 43</code> for a sale and <code>!cancel 43</code> for a remedy. Leave 0.8 seconds between commands. Use the ticket on screen. Old ticket numbers expire and numbers change on replay.</li>
+  <li><strong>Keep your licence.</strong> A missed return costs two silver and a citation. Finish with a citation and lose three more silver. Two citations shutter a stall. After ten sales and the final returns, the richest licensed brewer still in the game with a sale wins. Ties favour fewer citations, then more repair fees, then a shared win. Solo players aim for 55 silver. The paired player page shows your receipts, commissions and supplies. Send all orders through chat.</li>
+</ol>
+<p>In <strong>Undermine</strong>, use a certified recipe from order six to prevent one warning for two silver. At the <strong>Piltover and Zaun</strong> market on order six, sell a filter upstairs for seven or help a regular downstairs for four and protection against your next warning. Copy the command and current ticket from the game.</p>
+</section>
+
+<section aria-labelledby="fourth-seal">
+<h2 id="fourth-seal">The Fourth Seal</h2>
+<video class="game-lesson" controls playsinline preload="none" poster="/games/cards/seal.webp" aria-label="How to play The Fourth Seal">
+  <source src="/games/fourth-seal.mp4" type="video/mp4">
+  <track kind="captions" src="/games/fourth-seal.vtt" srclang="en" label="English">
+</video>
+<p><strong>Which court will crown a captain?</strong> Host a campaign for 1–99 players. Choose Europe, Ironforge or Demacia before you start. One captain can face the rival court alone. The first <code>!join</code> starts the first battle.</p>
+<ol>
+  <li><strong>Find your regiment.</strong> Type <code>!me</code> to light your numbered banner. Your court stays fixed. Use <code>!court</code> to check the election. The bot can post reports when you enable <strong>Reply in Twitch chat</strong>.</li>
+  <li><strong>Choose an order.</strong> Send <code>!escort</code> to deliver grain, <code>!guard</code> to hold the gate or <code>!flank</code> to attack the camp. Start by escorting the convoy at Mainz. The crossing resolves after 25 seconds and the assault after 50. Switch to guard for the first assault. Orders repeat, so send the next one early.</li>
+  <li><strong>Watch the gaps.</strong> Useful service scores for your court. A rout wounds your captain. A second rout leaves you captive for 25 seconds. A third rout or an unpaid ransom ends your campaign. In solo play your first rescue uses your pardon automatically.</li>
+  <li><strong>Buy a favour.</strong> If captain 17 is captured, send <code>!ransom 17</code> promptly. A captain can spend one pardon per campaign. Offers can take five seconds to settle. The next service point the freed captain earns counts for the rescuer’s court, even if they are rivals.</li>
+  <li><strong>Win the election.</strong> Each city awards one seal after the assault. Ties go to the court with more rescues in that battle, then to the displayed favourite. The first court with four seals wins. Its best surviving captain takes the crown.</li>
+</ol>
+<p><strong>Ironforge</strong> lets you spend your pardon on <code>!lift</code> during a crossing. <strong>Demacia</strong> lets a wounded captain send <code>!magic</code> once to heal, giving the other court the tie-break advantage.</p>
+</section>
+<section aria-labelledby="last-shop">
+<h2 id="last-shop">Last Shop Before the Boss</h2>
+<p>Chat runs the last workshop outside the Cinder King’s gate. Type <code>!join</code> to open the shop. Each of 1–99 players gets a bench number. Send <code>!me</code> to highlight your shopkeeper for eight seconds. Use <code>!shop</code> for a raid report. Reports can appear publicly when you enable <strong>Reply in Twitch chat</strong>.</p>
+<ol>
+  <li><strong>Read the threat.</strong> Each round starts with 42 seconds to craft. Fill the priority order to cut the King’s resistance. Iron antlers need shields, Ashen curse needs runes and Crown of fire needs blades. Your order repeats every six seconds, so switch early to allow for stream delay.</li>
+  <li><strong>Equip the party.</strong> Use <code>!forge</code> for blades, <code>!ward</code> for shields, <code>!brew</code> for potions or <code>!rune</code> for armour-piercing runes. You can stock up to 120% of each target. Switch benches at capacity. In a solo game, rotate between jobs to fill shortages.</li>
+  <li><strong>Spend your sparks.</strong> Each regular work cycle gives one spark. At three, send <code>!rush</code> to double your next two actions. The boost follows you when you change jobs.</li>
+  <li><strong>Fight for 24 seconds.</strong> The party equips your goods automatically. Keep working during the clash. Use <code>!forge</code> to deal damage, <code>!ward</code> to block, <code>!brew</code> to heal or <code>!rune</code> to pierce armour.</li>
+</ol>
+<p>Defeat the King before the end of the third clash. The crew loses if the party falls or the King escapes. Your private player pass shows stocks, charge and a suggested order. Copy a command and paste it into Twitch chat to play.</p>
+<p><strong>Rehearsal tip.</strong> In an empty shop, choose a simulated chatter and select <strong>99</strong>. The full crew includes that chatter. Send <code>!me</code>, then try <code>!ward</code> and watch the shield supply rise.</p>
+</section>
+<section aria-labelledby="dead-air-tower">
+<h2 id="dead-air-tower">Dead Air Tower</h2>
+<p><strong>Send a distress call before the power cuts out.</strong> The first resident starts a four-minute countdown. All 1–99 rooms stay on screen. Rooms keep the same number on both layouts. Use <code>!me</code> to highlight yours for eight seconds and <code>!radio</code> to check the signal. With <strong>Reply in Twitch chat</strong> on, room and radio reports can appear in public chat.</p>
+<ol>
+  <li><strong>Power the radio.</strong> Type <code>!join</code> to claim a room and start cranking. Every six seconds, the radio gains charge based on the share of survivors using <code>!power</code>. Even the last survivor can send the call. At 100% the survivors win.</li>
+  <li><strong>Read the warning.</strong> A wave lasts 30 seconds. Send <code>!board</code> to protect your door or <code>!cover 17</code> to protect room 17. A full door absorbs two hits. Switch jobs early so the order arrives before the next work cycle. A quiet room can help a neighbour. Wave four brings a supply drop and a break from street attacks.</li>
+  <li><strong>Spend supplies.</strong> When an attack gets through, use <code>!heal</code> on yourself or <code>!heal 17</code> on a neighbour. Each repair or treatment costs one supply. <code>!search</code> finds two, up to four. These jobs repeat until you switch orders, finish the job or run out of supplies. You then return to the radio.</li>
+  <li><strong>Switch sides.</strong> At zero health your window turns red. Send <code>!claw 17</code> to target room 17, <code>!jam 3</code> to delay one door repair on channel 3 or <code>!howl</code> to hunt the weakest door under attack. Channels group nine rooms each. Channel 3 covers rooms 19–27.</li>
+  <li><strong>Plan ahead.</strong> Infected players can add one hit per room. A targeted survivor gets a wave of protection from further player hits. The attack locks 24 seconds before impact. Later orders count toward the following wave.</li>
+</ol>
+<p>The infected win if everyone turns or the blackout arrives before the call goes out. Solo players face the street horde and lose on infection. Open the player pass for your supplies, next attack and suggested chat order.</p>
+<p><strong>Rehearsal tip.</strong> Try <code>!join</code> as Cedar, then fill the tower. Select <strong>99</strong> for a full building. If the tower is empty, that size includes the selected chatter so you can still play.</p>
+</section>
 <section aria-labelledby="endless-dungeon">
 <h2 id="endless-dungeon">Endless Dungeon</h2>
 <p><strong>Clear any three rooms on each of six floors, then defeat the dragon by turn 60.</strong> Play solo or start with five heroes in each room for a party of 20. The first turn of each floor sets enemy HP based on who acts. The dragon scales separately on its first combat turn.</p>
@@ -237,10 +369,22 @@
 <li><strong>Meet the townsfolk.</strong> Try <code>!talk Pip</code> at the bakery or meet Mara at the market, Una at the inn, Bram at the forge or Sol at the chapel. Each has four requests. Gather the goods and visit the place in either order. A chore at that place counts as a visit. Use <code>!quest</code> to repeat your assignment, <code>!deliver</code> to turn it in or <code>!skip</code> to return it.</li>
 <li><strong>Trade and upgrade.</strong> <code>!sell</code> ships every spare item and holds back goods for your current request. Use <code>!upgrade</code> to buy a basket for 10 coins (+1 item per harvest), gloves for 20 (+1 coin per chore), then panniers for 30 (+1 item per chore).</li>
 </ul>
-<h2 id="hosting-a-tower-race">Hosting a tower race</h2>
-<p>In <strong>Rage Climber</strong>, type <code>!vault left</code> or <code>!hop right</code> to choose a ridge. A dash follows the wind. For <code>!jump 70 85</code>, angles 20–54 aim left and 55–89 aim right. Power 1–44 hops, 45–79 vaults and 80–100 dashes. An unaffordable jump becomes a rest. Hops restore 1 stamina and rests restore 4, up to 6. Camps refill stamina, crystals give 2 stamina and 3 points, and springs bounce you up one extra ledge.</p>
-<p>Use <code>!push</code> for the nearest rival or <code>!push #7</code> for a climber on your ridge at your level or one above. A shove costs 2 stamina and drops them 2 ledges, or 1 with a rope. A hit gives 1.6 seconds of protection. <code>!turn</code> hops to the other ridge and dodges for 0.8 seconds. <code>!brace</code> restores 2 stamina, blocks for up to 1.6 seconds and counters one attacker. Your next move ends the brace.</p>
-<p>Equip <code>!spikes</code> for ice or <code>!rope</code> for windy dashes. The red line follows the highest ledge reached. Exactly seven ledges below that peak is safe. Anyone lower is out, even after rejoining. First to ledge 28 wins.</p>
+<h2 id="hosting-a-tower-race">Rage Climber · Survive the ascent</h2>
+<p>Give chat time to <code>!join</code>. The first upward move starts the storm. The red line first rises after 14 seconds. The first avalanche hits at 22 seconds, then switches ridges every 18 seconds. Call out the threatened side early to allow for stream delay.</p>
+<ol>
+<li><strong>Get moving.</strong> Send <code>!climb right</code> or <code>!climb left</code> for one hop now and two more at four-second intervals. A new move replaces the remaining hops. Use <code>!route</code> to check your position and get a suggested move.</li>
+<li><strong>Stay above the red line.</strong> It rises even when chat is quiet. It speeds up higher on the mountain and when the leader reaches the top of the climbable area, seven ledges above the lowest safe ledge. Falling below the line eliminates you for this round, even if you rejoin.</li>
+<li><strong>Dodge the avalanche.</strong> If the right ridge is marked, send <code>!climb left</code> or <code>!turn</code> to cross. If you have room above the line, use <code>!brace</code> and hold still until the snow passes. The anchor protects you from the next avalanche. Your next move releases it.</li>
+<li><strong>Keep warm.</strong> Each avalanche hit adds 1 frost. At 3 frost you freeze out, even above the red line. Use <code>!rest</code> between avalanches to remove 1 frost and restore 4 stamina.</li>
+<li><strong>Escape together.</strong> The first climber to reach ledge 28 starts a 15-second rescue window. New players can no longer enter. Every climber who makes it to the top before time runs out shares the win.</li>
+</ol>
+<h3>Choose your jump and gear</h3>
+<ul>
+<li><code>!hop</code> climbs one ledge and restores 1 stamina. <code>!vault</code> climbs two for 2 stamina. <code>!dash</code> climbs three for 4 and follows the wind. Add <code>left</code> or <code>right</code> to aim. An unaffordable jump becomes a rest. <code>!rest</code> restores 4 stamina, up to 6.</li>
+<li>For <code>!jump 70 85</code>, angles 20–54 aim left and 55–89 aim right. Power 1–44 hops, 45–79 vaults and 80–100 dashes. Camps refill stamina, crystals give 2 stamina and 3 points, and springs bounce you up one extra ledge.</li>
+<li><code>!spikes</code> grip ice. <code>!rope</code> reduces a shove or avalanche drop from two ledges to one. If you slip on ice with the rope, you leave a foothold. Aim for that same icy ledge again to land safely.</li>
+<li><code>!push</code> targets the nearest rival. Use <code>!push #7</code> to target a climber on your ridge at your level or one above. A shove costs 2 stamina. A hit gives 1.6 seconds of protection. <code>!turn</code> hops across and dodges for 0.8 seconds. <code>!brace</code> restores 2 stamina, blocks shoves for up to 1.6 seconds and counters one attacker.</li>
+</ul>
 <h2 id="browser-rendering">Browser rendering</h2>
 <p>The browser uses local Three.js assets with WebGPU and a WebGL 2 fallback. Append <code>&amp;gpu=webgl2</code> to either display link to force WebGL 2. Use <code>&amp;gpu=off</code> for a simple vector view. This view keeps the players and labels, and simplifies the scenery and props. Motion pauses on hidden tabs and respects the browser's reduced motion setting.</p>
 <a class="back" href="#contents">Back to contents</a>

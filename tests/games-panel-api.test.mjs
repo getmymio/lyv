@@ -20,7 +20,7 @@ const codeFor=whisper=>{
 
 // The HTTPS address is only an Origin header. Every HTTP request goes to a
 // loopback listener on an ephemeral port and Twitch is replaced with a stub.
-async function fixture(t,{mode='live',canWhisper=true,failWhisper=false}={}) {
+async function fixture(t,{mode='live',canWhisper=true,failWhisper=false,gameId=game}={}) {
   const directory=await mkdtemp(join(tmpdir(),'lyv-player-tests-'));
   let now=Date.UTC(2026,11,18), emit, serial=0;
   const whispers=[],posts=[];
@@ -73,19 +73,19 @@ async function fixture(t,{mode='live',canWhisper=true,failWhisper=false}={}) {
   async function enable() {
     config=await panel({action:'address',address:publicOrigin});
     assert.equal(config.canWhisper,canWhisper);
-    assert.equal(config.url,publicOrigin+'/play/'+game);
+    assert.equal(config.url,publicOrigin+'/play/'+gameId);
     listener=config.listenerAddress;
     assert.match(listener,loopback);
     assert.notEqual(listener,desk);
   }
   if(mode==='live') await post('/api/live/commands',{action:'connect',provider:'twitch',fields:{}});
-  await control(start);
+  await control({...start,id:gameId});
   if(mode==='live') await enable();
   else {
     await say('!join',{name:'Cedar'});
     config=await panel({action:'inbox',name:'Cedar'});
     listener=new URL(config.url).origin;
-    assert.equal(config.url,listener+'/play/'+game);
+    assert.equal(config.url,listener+'/play/'+gameId);
   }
   assert.match(listener,loopback);
   assert.notEqual(listener,desk);
@@ -109,7 +109,7 @@ async function fixture(t,{mode='live',canWhisper=true,failWhisper=false}={}) {
     }
     return {body,cookie:keys};
   }
-  const login=(code,expected=200)=>play('login',{code,game},'',expected);
+  const login=(code,expected=200)=>play('login',{code,game:gameId},'',expected);
   return {get,control,panel,config,say,visit,play,login,advance,whispers,posts,enable};
 }
 
@@ -124,6 +124,36 @@ function assertProfile(profile,name) {
     assert.equal(Object.hasOwn(profile,key),false,key);
   }
 }
+
+test('a wagon journal suggests actions without playing, then expires when parked',async t=>{
+  const {visit,config,say,play,login,get}=await fixture(t,{mode:'rehearsal',gameId:'wagons'});
+  assert.equal((await visit('/play/wagons')).status,200);
+  const {body,cookie}=await login(config.code);
+  assert.equal(body.number,1);
+  const cmd=body.personal.find(row=>row.label==='Next step').value;
+  assert.ok(cmd.startsWith('!gift 1 ')&&body.choices.some(c=>c.cmd===cmd));
+  assert.deepEqual((await play('status',{cmd},cookie)).body,body);
+  assert.equal((await get('/api/games?mode=rehearsal')).turn,0);
+  await say('!game leave',{name:'Cedar'});
+  await play('status',{},cookie,401);
+});
+
+test('an Aisle 99 pass suggests work without issuing orders and loses access on leaving',async t=>{
+  const {visit,config,say,play,login,get}=await fixture(t,{mode:'rehearsal',gameId:'aisle'});
+  assert.equal((await visit('/play/aisle')).status,200);
+  await play('status',{},'',401);
+  const {body,cookie}=await login(config.code);
+  assert.equal(body.id,'aisle');
+  assert.equal(body.number,1);
+  assert.equal(body.label,'Cedar');
+  const cmd=body.personal.find(row=>row.label==='Next order')?.value;
+  assert.ok(cmd&&body.choices.some(c=>c.cmd===cmd));
+  const {body:refreshed}=await play('status',{cmd},cookie);
+  assert.deepEqual(refreshed,body);
+  assert.equal((await get('/api/games?mode=rehearsal')).turn,0);
+  await say('!game leave',{name:'Cedar'});
+  await play('status',{},cookie,401);
+});
 
 test('the loopback player listener serves only player pages and keeps workspace controls private', async t=>{
   const {visit,panel,play}=await fixture(t);

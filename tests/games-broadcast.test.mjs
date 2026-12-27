@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGameRoom,games} from '../src/games/room.mjs';
+import {createGameRoom,games,publishedGames} from '../src/games/room.mjs';
 import {createGameRoom as classicRoom} from './classic-games.mjs';
-import {broadcastScene} from '../public/games/stage.js';
+import {broadcastCommands,broadcastScene} from '../public/games/stage.js';
 import {design,flat,names} from '../public/games/atlas.js';
 import {scenes} from '../public/games/production.js';
 
@@ -15,6 +15,54 @@ function start(id,options={},create=createGameRoom){
   return {room,read,act,chat:(name,text)=>room.receive({at:time,name,text,provider:'local'}),
     advance:()=>{time+=1500;room.tick();}};
 }
+
+test('the shared live prompt keeps useful moves and leaves games with their own HUD alone',()=>{
+  const moves={
+    farm:['!join','!sow grain','!water','!reap','!work','!coop','!talk Pip','!quest','!deliver','!sell'],
+    climber:['!join','!hop','!vault','!dash','!turn','!brace','!rest','!push','!rope','!spikes','!route'],
+    dungeon:['!join','!scout','!strike','!skill','!guard','!search','!heal','!dodge','!class']
+  };
+  for(const id of publishedGames){
+    const {read,act}=start(id);
+    act('crowd');
+    const v=read(),prompt=broadcastCommands(v);
+    if(moves[id])for(const cmd of moves[id])assert.ok(prompt.includes(cmd),id+' '+cmd);
+    else assert.equal(prompt,'',id);
+    for(const phase of ['paused','ended'])assert.equal(broadcastCommands({...v,phase}),'',id);
+  }
+  const climb=start('climber').read();
+  assert.doesNotMatch(broadcastCommands(climb),/!climb/,'the start sign already gives this command');
+  const storm={riseIn:8,avalancheIn:3,side:1,escapeIn:10};
+  const notice=broadcastCommands({...climb,scene:{...climb.scene,storm,units:[{frost:2}]}});
+  assert.match(notice,/!climb left/);
+  assert.match(notice,/!rest .*frost/);
+  assert.doesNotMatch(notice,/!join/);
+  const dungeon=start('dungeon').read();
+  dungeon.scene.rooms[0].intent.hit=5;
+  assert.match(broadcastCommands(dungeon),/!dodge in 1/);
+  dungeon.scene.units=[{n:2,hp:0,slot:1}];
+  assert.match(broadcastCommands(dungeon),/!revive 2 in 2/);
+});
+
+test('Forest Village keeps one urgent instruction and all 80 villagers in view in both layouts',()=>{
+  const {room,read}=start('village');
+  room.control({action:'crowd',turn:0,size:80});
+  const v=read();
+  Object.assign(v.scene,{started:true,alert:'Flare · 4 stranded · !rescue',rescueReady:true});
+  for(const tall of [false,true]){
+    const plan=design(scenes.village,broadcastScene(v,tall));
+    const markup=names(plan);
+    assert.equal(plan.units.length,80);
+    assert.ok(plan.units.every(m=>m.x>=m.k&&m.x<=plan.w-m.k&&m.y>m.k&&m.y<plan.h-m.k));
+    assert.equal((markup.match(/data-player=/g)||[]).length,80);
+    assert.match(markup,/Flare · 4 stranded/);
+    assert.equal((markup.match(/!rescue/g)||[]).length,1);
+    for(const cmd of ['!fell','!mine','!stoke','!hunt','!cook','!rescue','!tend','!rest','!winter'])
+      assert.ok(markup.includes(cmd),cmd);
+    assert.equal((markup.match(/data-username=/g)||[]).length,80);
+    assert.doesNotMatch(markup,/Forest Village/);
+  }
+});
 
 test('only rehearsal can fill seats, without sending whispers or replacing a local player',()=>{
   const live=start('aram',{live:true});
@@ -61,7 +109,7 @@ test('default rehearsal crowd can use side actions and then submit independent o
   }
 });
 
-test('all 34 rooms fill and act, with stable seat numbers and both broadcast aspect ratios',()=>{
+test('all rooms fill and act, with stable seat numbers and both broadcast aspect ratios',()=>{
   for(const id of Object.keys(games)){
     const {act,read,advance}=start(id);
     act('crowd');
@@ -83,6 +131,37 @@ test('all 34 rooms fill and act, with stable seat numbers and both broadcast asp
       const seats=new Set(plan.units.map(unit=>unit.n));
       assert.equal(seats.size,['aram','doom'].includes(id)?15:50,id);
     }
+  }
+});
+
+test('both wagon layouts keep all 99 homes and the same ferry ticket',()=>{
+  const {room,read}=start('wagons');
+  room.control({action:'crowd',turn:0,size:99});
+  const v=read();
+  assert.equal(v.scene.wagons.seats.length,99);
+  for(const portrait of [false,true]){
+    const scene=broadcastScene(v,portrait);
+    assert.equal(scene.wagons.ticket,v.scene.wagons.ticket);
+    const plan=design(scenes.wagons,scene);
+    assert.deepEqual(plan.units.map(u=>u.n).sort((a,b)=>a-b),Array.from({length:99},(_,i)=>i+1));
+    assert.doesNotMatch(flat(plan),/undefined|NaN|Infinity|practiceSeats|authorId/);
+  }
+});
+
+test('both Aisle 99 layouts keep the same 99 workers, clock and crossing during a rehearsal',()=>{
+  const {room,read,advance}=start('aisle');
+  room.control({action:'crowd',turn:0,size:99});
+  advance();
+  const v=read();
+  assert.equal(v.scene.aisle.workers.length,99);
+  const seats=Array.from({length:99},(_,i)=>i+1);
+  for(const portrait of [false,true]){
+    const scene=broadcastScene(v,portrait);
+    assert.deepEqual(scene.aisle.gate,v.scene.aisle.gate);
+    assert.equal(scene.aisle.remainingMs,v.scene.aisle.remainingMs);
+    const plan=design(scenes.aisle,scene);
+    assert.deepEqual(plan.units.map(u=>u.n).sort((a,b)=>a-b),seats);
+    assert.doesNotMatch(flat(plan),/undefined|NaN|Infinity|practiceSeats|authorId/);
   }
 });
 

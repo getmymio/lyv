@@ -8,7 +8,7 @@ Lyv! runs in your browser on your own computer. Follow your show notes, manage c
 2. Right-click the ZIP, choose **Extract All**, and pick a folder you can write to. Keep the extracted files together.
 3. Open the **Lyv** folder and double-click **Open Lyv!.cmd**. The [dashboard](http://127.0.0.1:8780/) opens on this computer.
 
-The portable ZIP includes Node.js, Python, the quiz engine, question bank, six games and local graphics. You can rehearse offline without an administrator account, Docker, Git, Yap, OBS or streaming credentials. Keep the included `.runtime` folder.
+The portable ZIP includes Node.js, Python, the quiz engine, question bank, chat games and local graphics. You can rehearse offline without an administrator account, Docker, Git, Yap, OBS or streaming credentials. Keep the included `.runtime` folder.
 
 Launchpad, Guest Room, Trivioza and chat games are included. Open [Included tools](http://127.0.0.1:8780/start.html) to try them in Rehearsal. To manage your apps, double-click **Open Mymio.cmd**. If Windows blocks a script from a trusted official ZIP, open the ZIP's **Properties**, select **Unblock** if shown, then extract the ZIP again.
 
@@ -41,7 +41,21 @@ See [the Mymio split and migration guide](docs/mymio-split.md) for the feature c
 
 ## Games
 
-Open [Games](http://127.0.0.1:8780/#games) for Endless Dungeon, Rage Climber, Chatterfield Farm, Forest Village, The League of Chatters and Streamopoly. The local Three.js outputs share a round across landscape and portrait. **Private player stats** supports simulated delivery in rehearsal and optional Twitch whisper codes or pairing via `!link` for live games. Share only the dedicated player listener, which defaults to port 8784. See the [host guide and chat commands](http://127.0.0.1:8780/games-help.html).
+Open [Games](http://127.0.0.1:8780/#games) for Endless Dungeon, Rage Climber, Chatterfield Farm, Forest Village, The League of Chatters, Streamopoly, Dead Air Tower, Last Shop Before the Boss, The Fourth Seal, The Crooked Cork, Aisle 99 and Where the Wagons Were. The local browser outputs share a round across landscape and portrait. **Private player stats** supports simulated delivery in rehearsal and optional Twitch whisper codes or pairing via `!link` for live games. Share only the dedicated player listener, which defaults to port 8784. See the [host guide and chat commands](http://127.0.0.1:8780/games-help.html).
+
+**[Where the Wagons Were](https://getmymio.github.io/lyv/games/wagons/)** takes 1–99 travellers to a ferry, an orchard and a lighthouse. Type `!join`, then try `!gift 1 bell` and `!row 1` on ticket 1. Fish for a reed, plant a bloom and build a pond to attract a duck. Fill enough chairs at two stops to bring the guests home. Try the [offline preview](design/concepts/where-the-wagons-were.html) by opening the HTML file in a local copy of the repository.
+
+**[Aisle 99](https://getmymio.github.io/lyv/games/aisle/)** puts 1–99 workers on the same supermarket shift. Use `!join` to clock in. Try `!till 2 express` to clear the milk delivery route or `!stock 4 long` to send the driver around the queue. Finish with a profit, at least 75% of ordered units sold and no outstanding notices.
+
+**[The Crooked Cork](http://127.0.0.1:8780/games-help.html#crooked-cork)** brings 1–99 potion sellers to a Prague wedding, Undermine or the markets of Piltover and Zaun. Choose a market and a 30 or 40 second service in Games. Type `!join`, locate your stall with `!me` and follow each ticket. A cheap cure can become an expensive complaint two orders later. Spend a recall slip or mend a rival’s bottle. The richest licensed brewer wins. Aim for 55 silver solo. The local guide includes a captioned gameplay video.
+
+**[The Fourth Seal](http://127.0.0.1:8780/games-help.html#fourth-seal)** runs a real-time election for 1–99 captains in Europe, Ironforge or Demacia. Type `!join` and `!me` to find your regiment. Start with `!escort`, switch to `!guard` for the assault and use `!flank` when the camp is exposed. A timely `!ransom 17` saves a captive and earns their next point for your court. Win four seals to claim the throne.
+
+In **[Rage Climber](docs/rage-climber.md)**, 1–99 climbers race the rising red line. Send `!join` and `!climb left` or `!climb right` for three hops. Use `!route` to find a safe move, switch ridges or hold `!brace` through an avalanche. The first climber to reach ledge 28 opens a 15-second rescue window. Everyone who makes it shares the win.
+
+**[Last Shop Before the Boss](http://127.0.0.1:8780/games-help.html#last-shop)** supports 1–99 shopkeepers. Send `!join`, then `!me` to find your bench. Use `!forge`, `!ward`, `!brew` or `!rune` to equip the party and help it fight the Cinder King. Save three sparks for `!rush` to double your next two actions. Each of the three rounds gives you 42 seconds to craft and 24 seconds to fight.
+
+In **Dead Air Tower**, 1–99 neighbours have four minutes to send a distress call. Type `!join` for a numbered flat. Keep the transmitter running with `!power`, brace your door with `!board` or spend supplies helping a neighbour with `!cover 17`. Watch the marked doors and wave countdown. If you turn, use `!claw 17`, `!jam 2` or `!howl` to hunt the survivors. The mixer’s music slider controls the rain ambience.
 
 For the separate fishing lake, open **Fishing** and start a round. Use `!fish` to cast, `!chair` to sit and `!bucket` to check your score. **Copy OBS link** gives you the lake as a separate browser source.
 

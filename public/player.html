@@ -78,6 +78,36 @@
         <a href="#actions">Chat commands</a>
         <a href="#records">My stats</a>
       </nav>
+      <section id="climb" class="panel" aria-labelledby="climb-position" hidden>
+        <div class="climb-line">
+          <h2 id="climb-position"></h2>
+          <strong id="climb-window"></strong>
+        </div>
+        <dl id="climb-levels" aria-label="Climber status"></dl>
+        <p id="climb-slide"></p>
+        <p id="climb-line"></p>
+        <p id="climb-report" role="status" aria-atomic="true"></p>
+      </section>
+      <section id="shop" class="panel" aria-labelledby="shop-bench" hidden>
+        <div class="shop-line">
+          <h2 id="shop-bench"></h2>
+          <p id="shop-phase"></p>
+        </div>
+        <dl id="shop-levels" aria-label="Raid health and personal charge"></dl>
+        <p id="shop-report" role="status" aria-atomic="true"></p>
+      </section>
+      <section id="tower" aria-label="Radio watch" hidden>
+        <div class="tower-line">
+          <h2 id="tower-room"></h2>
+          <p id="tower-wave"></p>
+        </div>
+        <dl id="tower-levels" aria-label="Room and radio"></dl>
+        <div class="tower-line">
+          <p>Order <strong id="tower-order"></strong></p>
+          <p id="tower-incoming"></p>
+        </div>
+        <p id="tower-report" role="status" aria-atomic="true"></p>
+      </section>
       <section id="league" aria-label="Your fighter" hidden>
         <div class="duelist">
           <h2 id="league-role"></h2>
@@ -172,6 +202,10 @@
             <input id="ally-number" type="search" inputmode="numeric" maxlength="8" autocomplete="off" aria-controls="choices" placeholder="All">
           </label>
           <div id="choices"></div>
+          <details id="climb-rivals" hidden>
+            <summary>Push a specific climber</summary>
+            <div id="climb-targets"></div>
+          </details>
           <details>
             <summary>How to play</summary>
             <p id="hint"></p>

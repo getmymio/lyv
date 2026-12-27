@@ -54,6 +54,7 @@ test('a rejoin below the red line records exactly one fall, even after repeat jo
   say(1,'!join');say(2,'!join');say(2,'!leave');
   say(1,'!spikes');
   for(let i=0;i<8;i++){pass();say(1,'!hop')}
+  pass(8400); // The first rise is 14 seconds after the first hop.
   say(2,'!join');
   assert.equal(view().scene.units.length,1);
   assert.equal(view().stats.at(-1),'Out 1');
@@ -89,8 +90,8 @@ test('both cameras show the winning jump and crown the first climber by seat',()
   say(2,'!join');say(1,'!spikes');
   let moves=0;
   do{
-    pass();say(1,'!hop');moves++;
-    assert.ok(moves<=28);
+    pass();say(1,view().scene.storm.side?'!hop left':'!hop right');moves++;
+    assert.ok(moves<=190);
   }while(!view().end);
   const v=view();
   assert.deepEqual(v.scene.finish,{n:2,elapsedMs:(moves-1)*800});

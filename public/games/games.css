@@ -115,6 +115,10 @@
 .gm-models.gm-flight .gm-planes canvas[data-depth="2"],
 .gm-models.gm-flight .gm-planes canvas[data-depth="3"] { filter:blur(.23cqw); }
 .gm-models.gm-flight .gm-planes canvas[data-depth="4"] { filter:blur(.12cqw); }
+.gm-screen:is([data-game=tower],[data-game=lastshop],[data-game=seal],[data-game=cork],[data-game=aisle],[data-game=wagons]) :is(.gm-head,.gm-options,.gm-notice) { display:none; }
+.gm-screen:is([data-game=tower],[data-game=lastshop],[data-game=seal],[data-game=cork],[data-game=aisle],[data-game=wagons]) .gm-picture::after { display:none; }
+.gm-screen:is([data-game=tower],[data-game=lastshop],[data-game=seal],[data-game=cork],[data-game=aisle],[data-game=wagons]) .gm-picture { filter:none; }
+.gm-tower,.gm-lastshop,.gm-seal-canvas,.gm-cork-canvas,.gm-aisle-canvas,.gm-wagons-canvas { display:block; width:100%; height:100%; }
 .gm-screen[data-game=nonogram] { --tone:#82f6cd !important; }
 .gm-screen[data-style="6"] { font-family:Consolas,"Courier New",monospace; }
 .gm-screen[data-style="6"] .gm-picture::after { background-image:none; box-shadow:none; }
@@ -191,6 +195,24 @@
 }
 @keyframes gm-work { 0%,45%,100% { transform:translateY(0); } 52% { transform:translateY(-2px); } 60% { transform:translateY(0); } }
 /* The finish fits within the command strip, below the last safe ledge. */
+.gm-screen.gm-ascent .gm-head { display:none; }
+/* A shared backing keeps short commands readable without separate cards. */
+.gm-screen:is([data-game="dungeon"],[data-game="farm"],.gm-ascent) .gm-options {
+  width:fit-content; max-width:97cqw; margin:auto; gap:.28em .95em;
+  padding:.31em .7em; border-radius:.4em; background:var(--glass);
+}
+.gm-screen:is([data-game="dungeon"],[data-game="farm"],.gm-ascent) .gm-pick {
+  padding:0; background:none; box-shadow:none; font-size:1.06em;
+}
+.gm-ascent .gm-route { color:#aaffca; }
+.gm-ascent .gm-anchor { color:#97deff; }
+.gm-ascent .gm-thaw { color:#bdf4ff; }
+.gm-ascent[data-phase="open"] .gm-notice { top:7%; bottom:auto; }
+.gm-vertical .gm-screen.gm-ascent .gm-options { max-width:76cqw; }
+@media(prefers-reduced-motion:no-preference) {
+  .gm-ascent[data-phase="open"] .gm-storm-alert { animation:gm-storm-pulse 1.25s ease-in-out infinite alternate; }
+}
+@keyframes gm-storm-pulse { from { opacity:.56; } to { opacity:1; } }
 .gm-screen[data-game="climber"][data-phase="ended"] .gm-notice {
   bottom:.45cqw; padding:.2em .9em; font-size:1.36cqw;
   background:linear-gradient(115deg,#463116,#221c23);
@@ -207,10 +229,9 @@
 .gm-vertical .gm-screen[data-game="village"]:is([data-phase="paused"],[data-phase="ended"]) .gm-notice{font-size:2.7cqw}
 .gm-screen[data-game="farm"] :is(.gm-head,.gm-options,.gm-notice){--glass:#102c26eb;}
 .gm-screen[data-game="farm"] .gm-alt{color:#ffdf83}
-.gm-screen[data-game="farm"] .gm-head span:nth-child(2){color:#ffe3a4}
+.gm-screen[data-game="farm"] .gm-head span:first-child{color:#ffe3a4}
 .gm-screen[data-game="farm"] .gm-farm [data-farm-place]{pointer-events:all;cursor:pointer}
 .gm-screen[data-game="farm"] .gm-farm g[data-farm-place]:hover{filter:brightness(1.15)}
-.gm-vertical .gm-screen[data-game="farm"] .gm-options{max-width:95cqw;margin:auto}
 .gm-screen.gm-league :is(.gm-head,.gm-options){display:none}
 .gm-screen.gm-league .gm-notice{top:7%;bottom:auto;max-width:72%;font-size:1.14cqw;background:#07172af2;color:#fff6dc;border:1px solid #e0c183}
 .gm-vertical .gm-screen.gm-league .gm-notice{top:5%;font-size:1.87cqw}

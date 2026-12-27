@@ -203,6 +203,17 @@ function placeTag(w,used,width,height){
       tryAt(x,w.y+step);
     }
   }
+  // When a whole crowd heads to one shop, even the side lanes can fill.
+  // Expand around the traveller until a gap opens between the other tags.
+  const step=d+4;
+  for(let ring=1;!Number.isFinite(best)&&ring*step<Math.max(width,height);ring++){
+    for(let i=-ring;i<ring;i++){
+      for(const sign of [-1,1]){
+        tryAt(x+sign*ring*step,y+sign*i*step);
+        tryAt(x-sign*i*step,y+sign*ring*step);
+      }
+    }
+  }
   if(!Number.isFinite(best)){
     plate.x=clamp(x,edge,width-edge);plate.y=clamp(y,cap,height-cap);
   }
@@ -218,9 +229,10 @@ function paintTag(w){
   const x=plate.x-dx,y=plate.y-dy;
   dom.name.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)})`);
   dom.rest.setAttribute('visibility',w.route?'hidden':'visible');
-  const top=goal.y-goal.k*24;
-  const leader=w.route&&Math.hypot(x-goal.x,y-top)>plate.d*1.6;
-  dom.link.setAttribute('d',leader?`M${goal.x} ${top}L${x} ${y}`:'');
+  // Leaders are painted under the HUD, outside the translated player group.
+  const top=w.y-goal.k*24;
+  const leader=w.route&&Math.hypot(plate.x-w.x,plate.y-top)>plate.d*1.6;
+  dom.link.setAttribute('d',leader?`M${w.x} ${top}L${plate.x} ${plate.y}`:'');
   dom.settled=!w.route;
 }
 
@@ -255,8 +267,9 @@ export function createFarmWalks(){
     mount(labels){
       for(const w of roster.values()){
         const group=labels.querySelector(`[data-player="${w.goal.n}"]`);
+        const line=labels.querySelector(`[data-farm-line="${w.goal.n}"]`);
         w.dom=group&&{group,name:group.querySelector('[data-nameplate]'),
-          link:group.querySelector('[data-walk-link]'),rest:group.querySelector('[data-at-rest]')};
+          link:line.querySelector('[data-walk-link]'),rest:line.querySelector('[data-at-rest]')};
       }
       this.advance(0);
     },

@@ -1,12 +1,21 @@
 import {createLiveClock,actionMs} from './live-time.mjs';
+import {climbBulletin} from './climb-survival.mjs';
 import {league} from './league.mjs';
 import {createResults,honor,advanceResults} from './league-results.mjs';
 import {leagueBulletin} from './league-radio.mjs';
 import {winterBulletin} from './winter-radio.mjs';
+import {tower,towerBulletin} from './tower.mjs';
+import {lastshop,shopBulletin} from './last-shop.mjs';
+import {seal,sealBulletin} from './seal.mjs';
+import {cardFor as corkCard,rules as corkRules} from './cork-rules.mjs';
+import {cork,corkBulletin} from './cork.mjs';
+import {aisle,aisleBulletin} from './aisle.mjs';
+import {wagons,wagonsBulletin} from './wagons.mjs';
 import {randomUUID} from 'node:crypto';
 import {existsSync, readFileSync, mkdirSync, writeFileSync, renameSync, unlinkSync} from 'node:fs';
 import {hasGameAudio,songFile} from '../../public/games/game-sounds.js';
 import {gameTracks} from '../../public/games/game-tracks.js';
+import {practiceNames} from '../../public/games/practice.js';
 import {dirname} from 'node:path';
 import {activeSettlements as settlements} from './settlements.mjs';
 import {games as conflicts} from './conflicts.mjs';
@@ -15,14 +24,15 @@ import {games as legends} from './legends.mjs';
 import {streamopoly} from './streamopoly.mjs';
 import {games as boards} from './boards.mjs';
 import {games as mysteries} from './mysteries.mjs';
-export const games={...settlements,...conflicts,rift:league,...journeys,...legends,...boards,estate:streamopoly,...mysteries};
-export const publishedGames=Object.freeze(['dungeon','climber','farm','village','rift','estate']);
+export const games={...settlements,...conflicts,rift:league,...journeys,...legends,...boards,estate:streamopoly,...mysteries,tower,lastshop,seal,cork,aisle,wagons};
+export const publishedGames=Object.freeze(['dungeon','climber','farm','village','rift','estate','tower','lastshop','seal','cork','aisle','wagons']);
 import {playerStats,playerChoices} from './player-stats.mjs';
 
 const requireThat = (test,message,status=409) => {
   if (!test) throw Object.assign(new Error(message),{status});
 };
 const fold = text => text.trim().toLowerCase().replace(/\s+/g,' ');
+const publicNumber=(s,p)=>s.game.publicNumber?.(s.state,p)??Number(p.key);
 const blank = () => ({legacy:{},plays:0,wins:0,best:0});
 const defaultMix={music:45,effects:65,output:'landscape'};
 function cleanMix(value){
@@ -116,12 +126,26 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     book.save(id,{...book.get(id),mix});
   }
   let revision=0, session=null, lastReply=-Infinity, botWarning='';
+  let nextCorkTicket=41;
+  let nextAisleTicket=41;
+  let nextWagonTicket=1;
+  const corkMarkets=['europe','undermine','zaun'];
   function previewGames() {
     return Object.fromEntries([...available].map(id=>{
       const game=registry[id];
       const ctx={realtime:!!game.realtime,random:()=>0.42,legacy:structuredClone(book.get(id).legacy),now:0,turn:0,leading:null,animating:false};
+      const extra={};
+      if(game===wagons)ctx.ticketBase=nextWagonTicket;
+      if(game===cork){
+        ctx.ticketBase=nextCorkTicket;
+        extra.windows={normal:corkRules.WINDOW_MS,relaxed:corkRules.RELAXED_MS};
+        extra.markets=Object.fromEntries(corkMarkets.map(campaign=>{
+          const {guest,request,jobs}=corkCard(1,campaign);
+          return [campaign,{campaign,guest,request,jobs}];
+        }));
+      }
       const {scene,choices,prompt,hint,seconds,stats,actions=[]}=game.view(game.create(ctx),ctx);
-      return [id,{realtime:!!game.realtime,scene,choices,prompt,hint,seconds,stats,actions,individual:!!game.individual,...audio(id)}];
+      return [id,{...extra,realtime:!!game.realtime,scene,choices,prompt,hint,seconds,stats,actions,individual:!!game.individual,...audio(id)}];
     }));
   }
   const active=()=>session && ['open','paused'].includes(session.phase);
@@ -160,11 +184,26 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       [anonymous,visible,bot].every(v=>typeof v==='boolean') && (!bot||live),'Select a game and valid round settings.',422);
     const now=clock();
     const game=registry[id];
+    if(game===aisle&&options.stakes!==undefined)
+      requireThat(['crew','high'].includes(options.stakes),'Select Crew or High Stakes.',422);
+    if(game===wagons&&options.stakes!==undefined)
+      requireThat(['crew','high'].includes(options.stakes),'Select Cooperative or Lantern Hunt.',422);
+    const campaign=game===seal||game===cork?(options.campaign??'europe'):undefined;
+    if(game===seal)requireThat(['europe','ironforge','demacia'].includes(campaign),'Choose an available campaign.',422);
+    if(game===cork)requireThat(corkMarkets.includes(campaign),'Choose an available campaign.',422);
     if(options.mix!==undefined)setMix(id,options.mix);
     const timer=game.realtime?createLiveClock(clock):null;
-    const state=game.create({realtime:!!timer,random,legacy:structuredClone(book.get(id).legacy),now:timer?0:now,turn:0,leading:null,animating:false});
+    const round=randomUUID();
+    const speed=(game===cork||game===aisle||game===wagons)&&pace==='manual'?'normal':pace;
+    const ticketBase=game===cork?nextCorkTicket:game===aisle?nextAisleTicket:game===wagons?nextWagonTicket:undefined;
+    const state=game.create({campaign,round,pace:speed,ticketBase,
+      ...(game===aisle||game===wagons?{stakes:options.stakes??'crew'}:{}),
+      realtime:!!timer,random,legacy:structuredClone(book.get(id).legacy),now:timer?0:now,turn:0,leading:null,animating:false});
+    if(game===cork)nextCorkTicket+=12;
+    if(game===aisle)nextAisleTicket+=3;
+    if(game===wagons)nextWagonTicket+=3;
     botWarning='';
-    session={game,id,state,timer,phase:'open',round:randomUUID(),turn:0,started:now,opened:now,anonymous,visible,bot,pace,
+    session={game,id,state,timer,phase:'open',round,turn:0,started:now,opened:now,anonymous,visible,bot,pace:speed,
       events:[],history:[],returning:new Map(),players:new Map(),votes:new Map(),seen:new Set(),serial:0,score:0,note:'',end:null,
       paused:null,deadline:0,unlock:0,preference:null,help:null,waiting:new Map(),lastMover:null};
     view();
@@ -241,11 +280,20 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
   }
   // An instant action is a completed transaction. Never populate the ballot,
   // set a global animation lock or move the acceptance window for other seats.
+  function projectScores(s){
+    if(!s.game.scoreView)return;
+    const {best,byKey}=s.game.scoreView(s.state);
+    s.score=best;
+    for(const p of s.players.values())p.score=byKey.get(p.key)??0;
+  }
   function publish(s,result,player){
-    const points=Math.max(0,Math.trunc(result.points??0));
-    s.score+=points;
-    if(player&&!result.awards)player.score+=points;
-    award(s,result);
+    if(s.game.scoreView)projectScores(s);
+    else{
+      const points=Math.max(0,Math.trunc(result.points??0));
+      s.score+=points;
+      if(player&&!result.awards)player.score+=points;
+      award(s,result);
+    }
     if(result.note){
       s.note=result.note;
       remember(s,s.note);
@@ -264,7 +312,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     if(personal)player.support=(player.support||0)+1;
     else player.moves++;
     s.turn++;
-    s.focus=Number(player.key);
+    s.focus=publicNumber(s,player);
     if(!s.help?.requestedBy||s.help.requestedBy===player.key)s.help=null;
     publish(s,result,player);
   }
@@ -279,11 +327,14 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
   function rehearse(s,objects=false,sizeHint=20) {
     const submit=(name,text)=>receive({name,text,provider:'rehearsal-crowd',at:clock()});
     if(!s.extras) {
-      const target=[20,50,80].includes(sizeHint)||(sizeHint===120&&s.game===streamopoly)?sizeHint:20;
+      const target=[20,50,80].includes(sizeHint)||(sizeHint===120&&s.game===streamopoly)||
+        (sizeHint===99&&s.game.capacity===99)?sizeHint:20;
       requireThat(s.players.size<target,'The room already has a full rehearsal crowd.');
       const size=Math.min(target,s.game.capacity??target)-s.players.size;
-      const names=['Pine','Sage','Ember','Finch','Hazel','Birch','Echo','Ivy','Rain','Luna'];
-      s.extras=Array.from({length:size},(_,i)=>names[i%10]+(1+Math.floor(i/10)));
+      const names=s.game.capacity===99?
+        ['m0thbyte','lurkMode','ggBeans','CritKit','AFKpenguin','ByteBandit','voidjam','nightOwl','soupTV','respawnPls']:
+        ['Pine','Sage','Ember','Finch','Hazel','Birch','Echo','Ivy','Rain','Luna'];
+      s.extras=Array.from({length:size},(_,i)=>names[i%names.length]+(1+Math.floor(i/names.length)));
       s.cursor=0;
       for(const name of s.extras) submit(name,'!join');
       return;
@@ -423,11 +474,12 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     }
   }
   function help(msg,player,text,reply) {
-    if(player && (text==='!score'||reply)) session.focus=Number(player.key);
+    if(player && (text==='!score'||reply) && !(session.game===cork&&text==='!me')) session.focus=publicNumber(session,player);
+    if(player&&(session.game===aisle||session.game===wagons)&&text==='!me')session.state.locate=(session.state.locate??0)+1;
     const s=session, v=view();
     const tip=reply??(text==='!score' ? (player ? '#'+player.key+' '+(player.named?player.label:'Player '+player.key)+' · '+player.score+' pts' : 'Team · '+s.score+' pts') :
       v.help??v.prompt+' '+[...v.choices,...(v.actions||[])].map(c=>c.cmd).join(' / ')+' · '+v.hint);
-    s.help={text:text==='!game'?v.hint.split('. ')[0]:tip,until:clock()+6000,requestedBy:reply?player?.key:null};
+    s.help={command:text,text:text==='!game'?v.hint.split('. ')[0]:tip,until:clock()+6000,requestedBy:reply?player?.key:null};
     log(tip);
     if (s.bot && msg.provider==='twitch' && post && clock()-lastReply>=20000) {
       sendTip(s,tip);
@@ -481,6 +533,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
         onLeave?.(player.key);
         s.waiting.delete(identity);
         s.players.delete(identity);
+        projectScores(s);
         s.votes.delete(identity);
         recheckOrders(s);
         if (!s.votes.size) s.deadline=0;
@@ -496,6 +549,14 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     }
     const linking=text.startsWith('!link ');
     const access=linking||text==='!join'||text==='!password';
+    if(s.game===wagons&&!player&&access&&(text!=='!join'||s.phase!=='open'||msg.at<s.opened)){
+      log('Type !join before pairing your wagon.');
+      return true;
+    }
+    if(s.game===aisle&&!player&&access&&(text!=='!join'||s.phase!=='open'||msg.at<s.opened)){
+      log('Type !join during an open shift before pairing.');
+      return true;
+    }
     if (!access && (s.phase!=='open' || msg.at<s.opened || (s.unlock && !s.game.queueMoves))) return true;
     // League check-ins are deliberate chat input. Never count private panel
     // polls, pass requests or queued messages from a pause as player activity.
@@ -510,9 +571,18 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     if (!access && s.unlock && player?.key===s.lastMover) return true;
     if (!access && (s.timer?s.timer.remaining(identity,s.state.now)>0:player&&live&&now-player.at<1100)) return true;
     if (!player) {
+      if(!returning&&s.game.closed?.(s.state)){
+        if(s.game===wagons){log('No new wagons now. Rejoin a parked wagon with !join.');return true;}
+        if(s.game===aisle){log('No new aprons this shift.');return true;}
+        log(s.game===cork?'No new stalls this night.':s.game===seal?'The final battle has begun. Join the next election.':'The summit is open for existing climbers only.');
+        return true;
+      }
       if (s.players.size>=(s.game.capacity??500)) { log('All player places are taken.'); return true; }
       const seat=s.serial+1;
-      player={key:String(seat),label:seatLabel(s,seat,msg.name),score:0,moves:0,at:-Infinity,joined:msg.at};
+      const labelNumber=s.game===cork?(returning?.state.n??s.state.ledger.stalls.size+1):
+        s.game===wagons?(returning?.state.n??s.state.seats.size+1):
+        s.game===aisle?(returning?.state.n??s.state.workers.size+1):seat;
+      player={key:String(seat),label:seatLabel(s,labelNumber,msg.name),score:0,moves:0,at:-Infinity,joined:msg.at};
     }
     const v=view();
     const personal=s.game.personalVerbs?.includes(text.split(' ')[0].slice(1));
@@ -536,6 +606,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     if(deploying){
       player.named=true;
       s.game.join?.(s.state,player,{...context(player),returning:returning?.state});
+      projectScores(s);
       s.returning.delete(identity);
       recheckOrders(s);
     }
@@ -544,10 +615,17 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     if(s.timer&&s.bot&&post&&source==='twitch'&&!s.bulletin){
       if(s.game===league)s.bulletin=leagueBulletin;
       if(s.id==='village')s.bulletin=winterBulletin;
+      if(s.game===tower)s.bulletin=towerBulletin;
+      if(s.game===lastshop)s.bulletin=shopBulletin;
+      if(s.game===seal)s.bulletin=sealBulletin;
+      if(s.game===cork)s.bulletin=corkBulletin;
+      if(s.game===aisle)s.bulletin=aisleBulletin;
+      if(s.game===wagons)s.bulletin=wagonsBulletin;
+      if(s.game===legends.climber)s.bulletin=climbBulletin;
       if(s.bulletin)s.reports=new Set();
     }
     if (access) {
-      if(text==='!join') s.focus=Number(player.key);
+      if(text==='!join') s.focus=publicNumber(s,player);
       revision++;return true;
     }
     if(deploying&&!personal){
@@ -604,11 +682,13 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       v.choices=[];v.actions=[];
     }
     const {scene,stats,prompt,choices,hint,seconds,actions=[]}=v;
+    if(scene.aisle)scene.aisle.showHelp=s.help?.command==='!help'||s.help?.command==='!game';
+    if(scene.wagons)scene.wagons.showHelp=s.help?.command==='!help'||s.help?.command==='!game';
     const ctx=context();
     const ready=new Set([...s.votes.keys()].map(key=>s.players.get(key)));
     const crew=[...s.players.values()].sort((a,b)=>b.at-a.at).map(p=>{
       const member=s.game.member?.(s.state,p,{...ctx,player:p});
-      return {number:Number(p.key),label:p.named?p.label:'Player '+p.key,score:p.score,ready:s.game.individual&&ready.has(p),
+      return {number:publicNumber(s,p),label:p.named?p.label:'Player '+p.key,score:p.score,ready:s.game.individual&&ready.has(p),
         team:member?.team,lane:member?.lane,unit:member?.unit,
         ...(id==='rift'&&member?{hp:member.hp,maxHp:member.maxHp,recovering:member.recovering,inactive:member.inactive}:{}),
         role:member?.role??(s.id==='battler'?'Recruiter':'Explorer'),
@@ -623,6 +703,18 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       help:s.help?.text??'',queued:s.waiting.size};
     if(output && s.game.individual) return {...common,leading:null,counts:[]};
     if (output) return common;
+    // Match by seat, never by display name. Anonymous rehearsals must still
+    // offer the viewer's actual orders. Keep this mapping off live and OBS.
+    if(!live && s.game.capacity===99){
+      common.practiceSeats={};
+      for(const name of practiceNames){
+        const player=s.players.get(JSON.stringify(['local','',name.toLowerCase()]));
+        if(player){
+          const commands=playerChoices(s,player,v).map(choice=>choice.cmd);
+          common.practiceSeats[name]={number:publicNumber(s,player),commands};
+        }
+      }
+    }
     const {wins,plays,best}=book.get(id);
     return {...common,simulated:s.extras?.length||0,jobs:!!s.game.interactions?.length,hostChoices:v.hostChoices??[],round:s.round,anonymous,bot:s.bot,events:s.events,wins,plays,best,
       warning:botWarning||book.warning(),leaders:[...s.players.values()].sort((a,b)=>b.score-a.score)
@@ -662,11 +754,12 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
         {label:left?'MVP leader':'MVP',value:rows.find(r=>r.n===mvp)?.label??'—'});
     }
     const watching=session.game.canMove?.(session.state,player)===false;
-    return {id,phase,turn,players,number:Number(key),label:player.label,score:player.score,
+    return {id,phase,turn,players,number:publicNumber(session,player),label:player.label,score:player.score,
       ...(session.timer?{cooldownMs:actionMs}:{}),
-      prompt:watching?'Spectating · Join again next round.':prompt,hint,
+      prompt:id==='climber'&&role?.role==='Escaped'?'Safe at the summit.':watching?'Spectating · Join again next round.':prompt,hint,
       choices:playerChoices(session,player,v),
-      note:phase!=='ended'?'':end==='draw'?'Draw':end==='won'?
+      note:phase!=='ended'?'':(session.game===aisle||session.game===cork||session.game===tower||session.game===seal&&end!=='draw')&&session.winners?
+        (session.winners.has(key)?'Victory':'Defeat'):end==='draw'?'Draw':end==='won'?
         (session.winners&&!session.winners.has(key)?'Round finished':'Victory'):
         end==='lost'?'Try again':'Round finished',...stats};
   }

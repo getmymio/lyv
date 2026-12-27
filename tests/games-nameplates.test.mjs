@@ -38,7 +38,7 @@ test('every 20-person broadcast pairs visible names with the correct seat in bot
 });
 
 test('hidden names stay hidden on actors and reserves including SVG fallback',()=>{
-  for(const id of ['rift','aram','doom','dungeon','climber','farm']){
+  for(const id of ['rift','aram','doom','dungeon','climber','farm','tower','lastshop','seal','cork','aisle','wagons']){
     const plan=design(scenes[id],broadcastScene(lobby(id,20,true)));
     const markup=flat(plan);
     assert.equal((markup.match(/data-nameplate=/g)||[]).length,20,id);
@@ -57,6 +57,21 @@ test('plates preserve full readable labels, escape markup and fit international 
   const escaped=plateArt(fitName(identity(2,{label:'"><svg onload="x">&'}),12,200),0,0,'#fff');
   assert.doesNotMatch(escaped,/<svg|onload="x"/);
   assert.match(escaped,/&lt;svg/);
+});
+
+test('99 long player names stay above the Farm and Dungeon command rows',()=>{
+  for(const id of ['farm','dungeon']){
+    const v=lobby(id,99);
+    for(const p of v.crew)p.label='MountainRiverCaptain'+p.number;
+    for(const tall of [false,true]){
+      const plan=design(scenes[id],broadcastScene(v,tall)),markup=names(plan);
+      const labels=[...markup.matchAll(/data-nameplate="\d+" transform="translate\([\d.]+ ([\d.]+)\)"[^>]+font-size="([\d.]+)"/g)];
+      assert.equal(labels.length,99,id);
+      assert.equal((markup.match(/data-username=/g)||[]).length,99,id);
+      const bottom=plan.h-(tall?(id==='dungeon'?73:44):32);
+      for(const [,y,font] of labels)assert.ok(Number(y)+Math.ceil(font*1.44)/2<=bottom,id+' label overlaps commands');
+    }
+  }
 });
 
 test('crowded climbing nameplates have an individual tap target that follows each climber',()=>{

@@ -4,7 +4,13 @@ import {scenes as journeys} from './journeys.js';
 import {scenes as legends} from './legends.js';
 import {scenes as boards} from './boards.js';
 import {scenes as mysteries} from './mysteries.js';
-export const scenes={...settlements,...conflicts,...journeys,...legends,...boards,...mysteries};
+import {planTower} from './tower-layout.js';
+import {planShop} from './last-shop-layout.js';
+import {planCork} from './cork-layout.js';
+import {planSeal} from './seal-layout.js';
+import {planAisle} from './aisle-layout.js';
+import {planWagons} from './wagons-layout.js';
+export const scenes={...settlements,...conflicts,...journeys,...legends,...boards,...mysteries,tower:planTower,lastshop:planShop,seal:planSeal,cork:planCork,aisle:planAisle,wagons:planWagons};
 import {design,flat,names} from './atlas.js';
 import {createFarmWalks} from './farm-walk.js';
 export function createScene(root) {
@@ -32,6 +38,7 @@ export function createScene(root) {
    }
  }
  function fallback(){
+   if(dead)return;
    stopped=true;
    root.dataset.gpu='browser';
    root.classList.remove('gm-solid');
@@ -77,7 +84,7 @@ export function createScene(root) {
  document.addEventListener('visibilitychange',motion);
  return {
    update(v,changed){
-     const finishJump=v.id==='climber'&&v.scene.finish&&v.scene.replay;
+     const finishJump=v.id==='climber'&&(v.scene.storm?.ended||v.scene.finish)&&v.scene.replay;
      const finishFarm=v.id==='farm'&&v.phase==='ended'&&v.end==='won';
      if(finishFarm&&!changed)return;
      pause=v.phase==='paused'||(v.phase==='ended'&&!finishFarm&&!finishJump&&!(['dungeon','rift','climber'].includes(v.id)&&v.animating));
@@ -108,6 +115,8 @@ export function createScene(root) {
      reduce.removeEventListener('change',motion);
      document.removeEventListener('visibilitychange',motion);
      driver?.destroy();
+     root.classList.remove('gm-solid');
+     delete root.dataset.gpu;
      root.replaceChildren();
    }
  };

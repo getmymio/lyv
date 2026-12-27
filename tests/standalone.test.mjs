@@ -31,6 +31,26 @@ test('setup check works outside the repo without a developer PATH or a sibling i
   assert.equal(JSON.parse((await run(process.execPath,[doctor,'--python'],{cwd,env})).stdout),null);
 });
 
+test('portable setup reports missing music, artwork, tutorials and captions before going live',async t=>{
+  const cwd=await sandbox(t);
+  // Simulate an incomplete extraction without deleting the actual game assets.
+  const preload=`
+    import fs from 'node:fs/promises';
+    import {syncBuiltinESMExports} from 'node:module';
+    const stat=fs.stat;
+    fs.stat=(path,...args)=>String(path).endsWith(process.env.MISSING_ASSET)?Promise.resolve(null):stat(path,...args);
+    syncBuiltinESMExports();
+  `;
+  for(const name of ['tower.ogg','last-shop-hall.webp','last-shop-spire.webp','climber-3.ogg',
+    'where-the-wagons-were.mp4','where-the-wagons-were-vertical.mp4','where-the-wagons-were.vtt']){
+    const env={...process.env,LYV_DATA:join(cwd,'workspace.json'),MISSING_ASSET:name};
+    const args=['--import','data:text/javascript,'+encodeURIComponent(preload),doctor];
+    if(name.endsWith('.ogg'))await run(process.execPath,args,{cwd,env});
+    await assert.rejects(run(process.execPath,[...args,'--require-media'],{cwd,env}),
+      error=>error.code===1&&error.stderr.includes(name));
+  }
+});
+
 test('a clean standalone installation opens help even without MyMio Home',async t=>{
   const file=join(await sandbox(t),'data folder','workspace.json');
   const app=createLyvServer({file,providers:{},homeLookup:async()=>null});
@@ -46,6 +66,46 @@ test('a clean standalone installation opens help even without MyMio Home',async 
   const room=await (await fetch(url+'/api/state?mode=rehearsal')).json();
   assert.ok(room.show.plans.length);
   assert.equal(room.mode,'rehearsal');
+  const guide=await (await fetch(url+'/games-help.html')).text();
+  assert.match(guide,/href="#aisle-99"/);
+  for(const file of ['aisle-99.mp4','aisle-99-vertical.mp4']){
+    assert.ok(guide.includes('src="/games/'+file+'"'));
+    const lesson=await fetch(url+'/games/'+file,{headers:{Range:'bytes=4-7'}});
+    assert.equal(lesson.status,206);
+    assert.equal(await lesson.text(),'ftyp');
+  }
+  assert.ok(guide.includes('src="/games/aisle-99.vtt"'));
+  const aisleText=await fetch(url+'/games/aisle-99.vtt');
+  assert.match(aisleText.headers.get('content-type'),/^text\/vtt/);
+  assert.match(await aisleText.text(),/^WEBVTT[\s\S]*!join/);
+  assert.match(guide,/src="\/games\/fourth-seal\.mp4"/);
+  assert.match(guide,/src="\/games\/fourth-seal\.vtt"/);
+  assert.ok(guide.includes('src="/games/crooked-cork-vertical.mp4"'));
+  assert.ok(guide.includes('src="/games/crooked-cork.mp4"'));
+  assert.ok(guide.includes('src="/games/crooked-cork.vtt"'));
+  const corkText=await fetch(url+'/games/crooked-cork.vtt');
+  assert.match(await corkText.text(),/!mend 17 43/);
+  const clip=await fetch(url+'/games/crooked-cork.mp4',{headers:{Range:'bytes=4-7'}});
+  assert.equal(clip.status,206);
+  assert.equal(await clip.text(),'ftyp');
+  const captions=await fetch(url+'/games/fourth-seal.vtt');
+  assert.match(captions.headers.get('content-type'),/^text\/vtt/);
+  assert.match(await captions.text(),/^WEBVTT[\s\S]*!join[\s\S]*!ransom 17/);
+  const seek=range=>fetch(url+'/games/fourth-seal.mp4',{headers:{Range:'bytes='+range}});
+  const head=await seek('0-15');
+  assert.equal(head.status,206);
+  assert.equal(head.headers.get('content-type'),'video/mp4');
+  assert.equal(head.headers.get('accept-ranges'),'bytes');
+  assert.match(head.headers.get('content-range'),/^bytes 0-15\/\d+$/);
+  const size=Number(head.headers.get('content-range').split('/')[1]);
+  assert.equal(Buffer.from(await head.arrayBuffer()).toString('ascii',4,8),'ftyp');
+  const tail=await seek('-16');
+  assert.equal(tail.status,206);
+  assert.equal(tail.headers.get('content-range'),'bytes '+(size-16)+'-'+(size-1)+'/'+size);
+  assert.equal((await tail.arrayBuffer()).byteLength,16);
+  const invalid=await seek(size+'-');
+  assert.equal(invalid.status,416);
+  assert.equal(invalid.headers.get('content-range'),'bytes */'+size);
 });
 
 test('portable startup command and launchers ship with the source tree',async()=>{

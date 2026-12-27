@@ -1,10 +1,12 @@
+import {heroFrames,slabs} from '../games/climb-frames.js';
+
 // Each short example is a fixed, private chat exchange. The illustrated game
 // cards are the same local assets as the host's game library. No game instance
 // or chat connection is needed to scrub through a scene.
-function step(game,label,copy,title,order,result,art){
+function step(game,label,copy,title,order,result,art,background=`cards/${game}`){
   return {label,copy,scene:`<div class="tour-game tg-${game}">
     <div class="tg-world">
-      <img class="tg-art" alt="" src="/games/cards/${game}.webp">
+      <img class="tg-art" alt="" src="/games/${background}.webp">
       <svg class="tg-fx" viewBox="0 0 560 232" fill="none" aria-hidden="true">${art}</svg>
       <span class="tg-title">${title}</span>
     </div>
@@ -33,17 +35,40 @@ const guard=`<g transform="translate(405 139)"><g class="tg-pop">
   <path d="M0-31L7-10L23-5L7 0L0 28L-7 0L-23-5L-7-10Z" fill="#fff2b8"/>
 </g></g>`;
 
-const climber=`<path d="M0-9L-34-19L-28-11L-39-5L-5 2" fill="#ff6447"/>
-  <circle r="21" fill="#151a31" stroke="currentColor" stroke-width="4"/>
-  <path d="M-13-2Q-9-23 9-11L17-3Z" fill="currentColor"/>
-  <path d="M-4 4H6" stroke="#fff7d9" stroke-width="6" stroke-dasharray="3 4"/>`;
-function jump(level){
-  const push=level===3;
-  return `<g transform="translate(${[0,375,408,412][level]} ${[0,213,182,122][level]})">
-    <g class="tg-jump" style="--rise:${[0,31,60,0][level]}px;--stride:${[0,33,4,0][level]}px">${climber}</g>
-    ${push?`<g class="tg-rival"><circle r="21" fill="#762a39" stroke="#ffb79a" stroke-width="3"/>
-      <text x="0" y="7" text-anchor="middle" fill="#fff8ea" font-size="20" font-weight="700">#7</text></g>`:''}
-  </g>${burst(push?461:408,push?122:level===1?182:122)}`;
+// Crop the same two sprite sheets as the public climb. All three examples
+// share a ridge and the same player, including when scrubbing backwards.
+function climbSprite(sheet,[l,t,r,b],x,y,w,h){
+  return `<svg x="${x-w/2}" y="${y}" width="${w}" height="${h}" viewBox="${l} ${t} ${r-l} ${b-t}" preserveAspectRatio="none" overflow="hidden">
+    <image href="/games/climb-${sheet}.webp" width="1254" height="1254"/></svg>`;
+}
+function ridge(scene){
+  const rescue=scene==='escape',storm=scene==='brace';
+  const floors=[0,1,2,3].map(i=>{
+    const y=201-i*42,level=(rescue?25:0)+i;
+    const [frame,top]=slabs[level===28?'summit':level===0?'camp':'stone'];
+    return climbSprite('stone',frame,124,y-21*top,163,21)+climbSprite('stone',frame,423,y-21*top,163,21)+
+      `<circle cx="280" cy="${y}" r="15" fill="#102038" stroke="#c1daed"/>
+      <text x="280" y="${y+6}" fill="#fff7e0" text-anchor="middle" font-size="17">${level}</text>`;
+  }).join('');
+  const hero=climbSprite('guardians',heroFrames[0],423,-41,40,41);
+  const ledge=rescue?159:storm?75:201;
+  const snow=`<g class="tg-avalanche">
+    <path d="M307 -115H560V-7L535 4 477-9 434 7 396-4 353 5 307-12Z" fill="#bbeaff" opacity=".76"/>
+    ${Array.from({length:23},(_,i)=>`<circle cx="${318+i*97%237}" cy="${i*17%71-27}" r="${i%5+2}" fill="#fff"/>`).join('')}
+  </g>`;
+  return `<path d="M280 0V232" stroke="#fcdfbd" stroke-width="2" stroke-dasharray="3 4"/>
+    ${floors}
+    ${rescue?climbSprite('guardians',heroFrames[1],135,34,36,41):''}
+    <g transform="translate(0 ${ledge})">
+      <g class="tg-${scene}">${hero}
+        ${storm?`<g class="tg-pop"><circle cx="423" cy="-21" r="30" fill="#9ee9ff30" stroke="#affaff" stroke-width="3"/>
+          <path d="M441-24L466 4M461 4H473" stroke="#ffda6c" stroke-width="4"/></g>`:''}
+      </g>
+    </g>
+    ${storm?snow:''}
+    <g class="tg-line"><rect y="222" width="560" height="100" fill="#4c122cc7"/>
+      <path d="M0 222H560" stroke="#fe5244" stroke-width="6"/>
+      <path d="M0 222H560" stroke="#ffdbb7" stroke-width="2"/></g>`;
 }
 
 const bed=`<ellipse cx="280" cy="157" rx="123" ry="41" fill="#402414" stroke="#ecbd77" stroke-width="5"/>
@@ -90,7 +115,170 @@ const harbor=build=>`<ellipse cx="184" cy="77" rx="55" ry="45" stroke="#ffffd7" 
   <path d="${build?'M-13 0L0-13L13 0M-13 17L0 4L13 17':'M-13 1L-3 12L16-10'}" stroke="#613621" stroke-width="7"/>
   </g></g>`;
 
+// Keep both neighbours in view as one of them changes sides.
+function towerRooms(stage){
+  const apartment=(x,room,light,inside)=>`<g transform="translate(${x} 80)">
+    <rect width="144" height="121" fill="#101b28" stroke="#57758a" stroke-width="3"/>
+    <rect x="8" y="8" width="128" height="105" fill="${light}" opacity=".94"/>
+    <path fill="#112434" opacity=".22" d="M8 8h128v12H8zm0 80h128v25H8zM8 20v68h7V20z"/>
+    <path fill="#112434" d="M14 113V47h41v66Zm98 0V88h24v25ZM66 8h58v11H66z"/>
+    <path fill="#ffe2b0" d="M69 12h52v4H69zM47 76h5v5h-5z"/>
+    <path fill="#5b5962" d="M18 51h33v16H18zm96 41h20v4h-20zm0 8h20v4h-20z"/>
+    <path fill="#23324a" d="M21 54h27v10H21z"/>
+    <rect x="14" y="14" width="41" height="28" fill="#112434"/>
+    <text x="35" y="36" text-anchor="middle" fill="#fff6d7">${room}</text>
+    ${inside}
+  </g>`;
+  const resident=(coat,turned=false)=>`<g shape-rendering="crispEdges">
+    <path fill="#141a2d" d="M70 42h4v-6h24v5h7v18h-4v6h6v23h-5v19h6v6H89V94h-5v19H64v-6h8V89h-6V66h8v-7h-4Z"/>
+    <path fill="${turned?'#95ab85':'#f19a63'}" d="M75 46h22v16H80v-5h-5zM66 82h7v7h-7z"/>
+    <path fill="#433045" d="M71 48h4v5h4v-7h16v-4h-5v-3H78v3h-7z"/>
+    <path fill="#141a2d" d="M88 55h10v3H88zM92 47h4v5h-4z"/>
+    <path fill="${coat}" d="M76 64h22v6h4v17H77v-5h-9V69h8z"/>
+    <path fill="#10152a" opacity=".42" d="M71 69h5v12h-5zm7 9h22v8H78zm9-13h4v20h-4z"/>
+    <path fill="#b6dbce" d="M78 64h15v3H78zm-8 7h6v4h-6z"/>
+    <path fill="#3e4c6a" d="M76 91h5v13h-5zm17 0h6v13h-6z"/>
+    ${turned?'<path fill="#ff6651" d="M91 47h7v5h-7zm3 12h4v8h-4Z"/>':''}
+  </g>`;
+  const plank=`<g transform="rotate(-14 34 82)"><path d="M11 82H59" stroke="#ffbb61" stroke-width="12"/>
+    <path d="M14 82h4m33 0h4" stroke="#542d38" stroke-width="4"/></g>`;
+  const claws=`<path class="tg-pop" d="M12 104 29 54l2 23Zm15 4 17-54 2 23Zm16 0 16-47 1 24Z" fill="#ff6054" stroke="#fff1ab" stroke-width="1.6"/>`;
+  const glow=stage===2?'#f97568':'#9deed2';
+  const player=`<g transform="translate(179 0) scale(-1 1)">${resident(stage===2?'#a63645':'#da6044',stage===2)}</g>`;
+  return apartment(130,17,'#ffca87',resident('#269999')+(stage===1?`<g class="tg-pop">${plank}</g>`:stage===2?plank+claws:''))+
+    apartment(286,18,glow,stage===0?`<g class="tg-pop">${player}</g>`:player)+
+    `<path d="M355 80 373 29l18 51M361 64l24-1-16-17h8" stroke="#122030" stroke-width="8"/>
+      <path d="M355 80 373 29l18 51M361 64l24-1-16-17h8" stroke="${glow}" stroke-width="3"/>
+      <circle cx="373" cy="29" r="6" fill="#ff725f"/>`+(stage===0?pulse(373,29,32):'');
+}
+
+// The same smith takes a shield order and spends three sparks at the bell.
+function smithy(beat){
+  const anvil=`<path d="M181 153h137v16l-34 10-6 19 14 10v6h-80v-6l16-10-4-19q-35-2-43-26Z" stroke="#f7c679" stroke-width="3" fill="#243344"/>
+    <path d="M186 156h128v6H191Zm54 18h19v23h-12Z" fill="#9abdc6"/>`;
+  const smith=`<g transform="translate(147 150)"><g class="${beat?'':'tg-pop'}">
+    <path fill="#182132" stroke="#eda755" stroke-width="3" d="M-29 36-22 9Q-43-9-24-40Q1-65 26-35L33-9 18 9 37 41 23 43 27 55H8L2 41-4 55H-24L-21 42Z"/>
+    <path fill="#ac4842" d="M-29 39-18 11 18 6 28 36 7 29-7 41Z"/>
+    <path fill="#5f98a6" d="M-28-18Q-20-58 10-42L22-30Q-11-35-9-9Z"/>
+    <path stroke="#fff6cd" stroke-width="6" d="M4-17V-7M21-17V-7"/>
+    <path stroke="#efa570" stroke-width="8" d="M14 14 40 11"/>
+  </g></g>`;
+  const hammer=`<g class="tg-hammer">
+    <path stroke="#de9450" stroke-width="9" d="M179 167l39-65"/>
+    <path d="M196 75l59 33-18 26-57-33Z" stroke="#ffd48f" stroke-width="3" fill="#67738b"/>
+    <path fill="#d1e0dc" d="M196 78l53 31-7 4-49-29Z"/>
+  </g>`;
+  const charges=[0,1,2].map(i=>`<path transform="translate(${322+29*i} 43)" d="M0-13 9 0 0 13-9 0Z" fill="#ffae47" stroke="#fff8d9" stroke-width="2"/>`).join('');
+  return anvil+smith+(beat?hammer+guard+burst(251,148):pulse(147,150,66))+
+    (beat===2?`<g class="tg-spent">${charges}</g><g transform="translate(79 0)">${guard}</g>`:'');
+}
+
+function sealScene(beat){
+  const banner=(x,number,colour)=>`<g transform="translate(${x} 67)">
+    <path d="M-37 0H37V76L0 99L-37 76Z" fill="${colour}" stroke="#ffdb99" stroke-width="4"/>
+    <text y="56" fill="#fff2ce" text-anchor="middle" font-family="Georgia" font-weight="bold" font-size="34">${number}</text>
+  </g>`;
+  return banner(148,17,'#983326')+banner(412,18,'#194475')+
+    (beat===0?pulse(412,112,66):beat===1?swords:
+    `<path d="M189 98 Q280 184 374 98l-24 3m24-3-7 22" fill="none" stroke="#ffd586" stroke-width="7"/>
+    <g class="tg-pop"><circle cx="280" cy="138" r="34" fill="#883322" stroke="#ffdc95" stroke-width="5"/>
+    <text x="280" y="148" font-size="32" font-weight="bold" text-anchor="middle" fill="#fff3c8">+1</text></g>`);
+}
+
+function wagonScene(beat){
+  const wagon=(x,n,paint)=>`<g transform="translate(${x} 97)" stroke="#372731" stroke-width="4" stroke-linejoin="round">
+    <path d="M-62 32V-6Q-62-51-20-51H20Q62-51 62-6V32Z" fill="${paint}"/>
+    <path d="M-54-13Q-51-40-25-40H25Q51-40 54-13" stroke="#ffecb9" stroke-width="8"/>
+    <path d="M-68 24H68V43H-68Z" fill="#c57734"/>
+    <path d="M-55 47a14 14 0 1 0 28 0a14 14 0 1 0-28 0M27 47a14 14 0 1 0 28 0a14 14 0 1 0-28 0" fill="#ffcd71"/>
+    <rect x="-38" y="-13" rx="6" width="76" height="43" fill="#fff7ce"/>
+    <text x="0" y="18" fill="#402731" stroke="none" text-anchor="middle" font-weight="bold" font-size="29">#${n}</text></g>`;
+  const bell=x=>`<g transform="translate(${x} 113)"><g class="tg-pop" fill="#ffc85c" stroke="#452b23" stroke-width="4">
+    <circle cy="20" r="8"/><path d="M-15 3Q-15-17 0-17Q15-17 15 3L23 17H-23Z"/>
+    <path d="M-28 5Q-38-9-27-20M28 5Q38-9 27-20" stroke="#fff4c8" stroke-linecap="round"/></g></g>`;
+  return wagon(100,'07','#398571')+wagon(460,12,'#cd633c')+
+    (beat===0?pulse(100,103,76):bell(341)+(beat===2?bell(219)+
+      '<path d="M159 171Q280 203 401 171" stroke="#ffe593" stroke-width="6" stroke-dasharray="12 7"/>':''));
+}
+
+function aisleScene(beat){
+  if(!beat)return `<g class="tg-pop">
+    <path d="M247 86V61a33 33 0 0 1 66 0v25" stroke="#ffce70" stroke-width="10"/>
+    <path d="M243 74H317Q317 111 341 117V201H219V117Q243 111 243 74Z" fill="#11614e" stroke="#fff4cc" stroke-width="4"/>
+    <rect x="235" y="126" width="90" height="51" rx="7" fill="#ffe399"/>
+    <text x="280" y="164" text-anchor="middle" font-size="35" font-weight="800" fill="#153e34">#04</text>
+  </g>`;
+  const stop=(x,label)=>`<g transform="translate(${x} 144)">
+    <rect x="-28" y="-29" width="56" height="58" rx="7" stroke="#fff3cd" stroke-width="3" fill="#135541"/>
+    <text y="11" text-anchor="middle" fill="#fff3cd" font-size="32" font-weight="bold">${label}</text>
+  </g>`;
+  const baskets=Array.from({length:5},(_,i)=>`<g transform="translate(${190+i*45} 98)">
+    <g ${beat===1&&i<3?`class="tg-scanned" style="--index:${i}"`:''}>
+      <path d="M-11 0L-3-11M11 0L3-11M-17 0H17L12 19H-12Z" fill="#f4ac3e" stroke="#fff4d7" stroke-width="3"/>
+    </g>
+  </g>`).join('');
+  return `<g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M108 144H452" stroke="#ffefca" stroke-width="5" stroke-dasharray="9 12"/>
+    <path d="${beat===1?'M108 144H452':'M125 144L177 199H383L435 144'}" stroke="#99ffd3" stroke-width="6"/>
+    ${stop(74,'B')+stop(486,'4')+baskets}
+    <path ${beat===1?'class="tg-scanned" style="--index:2"':''} d="M263 127 297 161M297 127 263 161" stroke="#fa5845" stroke-width="11"/>
+    <g class="${beat===1?'tg-short-route':'tg-long-route'}">
+      <path d="M-16-12L-9-22H10L16-12V20H-16Z" fill="#fff6dd" stroke="#264235" stroke-width="3"/>
+      <path d="M-16-12H16M7-12V19M7-12L10-22" stroke="#44809a" stroke-width="3"/>
+      <circle cx="-5" cy="4" r="7" fill="#44809a"/>
+    </g>
+  </g>`;
+}
+
 export const gameGuides={
+  wagons:{title:'Where the Wagons Were',steps:[
+    step('wagons','Find your wagon','Type !join. You’re wagon 07. A dog waits on the far bank and wagon 12 will ring the first bell.',
+      'Fogbound Ferry · Ticket 1','!join','Wagon 07',wagonScene(0)),
+    step('wagons','Keep a bell','Give your lamp so you can answer the bell. Always use the ticket number on the board.',
+      'Wagon 12 gave a bell','!gift 1 lamp','Bell packed',wagonScene(1)),
+    step('wagons','Answer the call','Lend to wagon 12. Both guests cross and you keep the bell. Solo? Row with !row 1 or rig !echo 1.',
+      'Two guests for supper','!lend 1 12','Both aboard',wagonScene(2))
+  ]},
+  aisle:{title:'Aisle 99',steps:[
+    step('aisle','Clock in','Type !join to take a job. Use !me to find your apron. Five baskets at Till 2 block the milk from Dock B.',
+      'Pennybridge','!join','Apron #04',aisleScene(0)),
+    step('aisle','Take the till','Try !till 2 express before the milk leaves. Scan three single items in six seconds and the gate opens.',
+      'Till 2 · Five baskets','!till 2 express','Gate open',aisleScene(1)),
+    step('aisle','Or drive the cage','Instead, book !stock 4 long before departure. Deliver milk to aisle 4 in 17 seconds, even if the gate stays shut.',
+      'Dock B · Dairy 4','!stock 4 long','17s detour',aisleScene(2))
+  ]},
+  cork:{title:'The Crooked Cork',steps:[
+    step('cork','Claim a stall','Type !join to open a stall. Use !me to light it up. The richest brewer with a licence wins.',
+      'Wedding feast','!join','Stall 17',pulse(280,114,56)),
+    step('cork','Sell a dose','Start with !brew hush for a short dose. A back room sale pays seven but the effect can last until the next job.',
+      'Ticket 41','!brew hush back 41','7 silver',pulse(395,145,46)),
+    step('cork','Rescue a rival','Two services later the bell falls silent. The maker can pay five with !recall 43. Earn two by mending it for them.',
+      'Ticket 43','!mend 17 43','Stall 17 saved',pulse(180,128,54))
+  ]},
+  seal:{title:'The Fourth Seal',steps:[
+    step('seal','Enlist','Type !join and use !me to find your banner. Stag and Raven compete for four seals.',
+      'Two courts','!join','Raven #18',sealScene(0)),
+    step('seal','Serve','Escort grain at the first crossing. Change to !guard for the assault. Use !flank when the camp is exposed.',
+      'Mainz · Crossing','!escort','Move the grain',sealScene(1)),
+    step('seal','Ransom','A second rout means capture. Spend your one pardon to free a rival. Their next point goes to your court.',
+      'Captain 17 captured','!ransom 17','Raven collects',sealScene(2))
+  ]},
+  lastshop:{title:'Last Shop Before the Boss',steps:[
+    step('lastshop','Join','Type !join to equip the party. Send !me to find your shopkeeper. The Cinder King attacks after 42 seconds.',
+      'Open the shop','!join','On duty',smithy(0)),
+    step('lastshop','Craft','The party needs shields. Send !ward early. You make another batch every six seconds until you change jobs.',
+      'Shields needed','!ward','Making shields',smithy(1)),
+    step('lastshop','Boost','At three sparks, !rush doubles your next two actions. Keep !ward to block in battle or switch to !forge to attack.',
+      'Three sparks','!rush','Two actions ×2',smithy(2))
+  ]},
+  tower:{title:'Dead Air Tower',steps:[
+    step('tower','Join','Send !join to power the rooftop radio. Get the call out before the four-minute blackout.',
+      'Radio on','!join','Room 18',towerRooms(0)),
+    step('tower','Cover','Room 17 is under attack. Send !cover 17 to spend a supply on their door. Switch back with !power.',
+      'Help next door','!cover 17','Door +1',towerRooms(1)),
+    step('tower','Turn','At zero health you join the infected. Send !claw 17 to attack that same door in a future wave.',
+      'You turned','!claw 17','Attack queued',towerRooms(2))
+  ]},
   dungeon:{title:'Endless Dungeon',steps:[
     step('dungeon','Pick a class','Send !join, then !class warden before your first order resolves. Your guard now blocks 5 damage.',
       'Warden','!class warden','Guard 3 → 5',`<g transform="translate(-125 -17)">${guard+burst(405,139)}</g>`),
@@ -100,12 +288,12 @@ export const gameGuides={
       'Warden · Shield bash','!skill','+4 power',swords+burst(405,139))
   ]},
   climber:{title:'Rage Climber',steps:[
-    step('climber','Hop','Send !hop right to climb one ledge on the right ridge. Hops restore 1 stamina. Race to ledge 28.',
-      'Right ridge','!hop right','Ledge 1',jump(1)),
-    step('climber','Vault','Spend 2 stamina to jump two ledges with !vault right. Stay above the rising red line.',
-      'Right ridge','!vault right','Ledge 3',jump(2)),
-    step('climber','Shove','If #7 is beside you, !push #7 costs 2 stamina. They drop two ledges, or one with a rope.',
-      'Rival wearing spikes','!push #7','#7 drops 2',jump(3))
+    step('climber','Climb','Send !climb right to hop now, then twice more at four-second intervals. Stay above the rising red line.',
+      'Right ridge','!climb right','Three hops',ridge('ascent'),'climb-valley'),
+    step('climber','Brace','Send !brace and hold still to block the avalanche. At 3 frost you freeze out. Use !rest between hits to clear 1 frost.',
+      'Avalanche · Right','!brace','Held the ledge',ridge('brace'),'climb-valley'),
+    step('climber','Escape','The first escape opens a 15-second rescue window. From ledge 26, spend 2 stamina on !vault to reach 28 and share the win.',
+      'Rescue · 15s','!vault','Both escaped',ridge('escape'),'climb-heights')
   ]},
   farm:{title:'Chatterfield Farm',steps:[
     step('farm','Plant grain','Send !sow grain to plant your field. Grain takes 16 seconds to ripen without water.',

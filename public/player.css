@@ -17,6 +17,55 @@
   --sky:#25514e;
 }
 :root[data-game="dungeon"] { --accent:#ffd18a; --sky:#68413b }
+[data-game="wagons"] main {
+  --surface:#192f33;
+  --surface-raised:#214045;
+  --line:#415b5c;
+  --muted:#c8d9d4;
+}
+[data-game="wagons"] .banner {
+  background:radial-gradient(ellipse at 76% 80%,#ca763b75,transparent 52%),linear-gradient(110deg,#133f3c,#175259);
+  border-bottom:3px solid var(--accent);
+}
+[data-game="wagons"] h1 { font:700 clamp(1.42rem,5.6vw,2.17rem)/1.1 Georgia,serif; text-wrap:balance }
+[data-game="wagons"] .stats>div { padding:.45rem 0 }
+[data-game="wagons"] .commands #choices { grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.55rem }
+[data-game="wagons"] .choice { padding:.65rem .75rem; min-height:44px }
+[data-game="wagons"] :is(.choice code,#prompt) { overflow-wrap:anywhere; white-space:normal }
+[data-game="wagons"] .choice.recommended { grid-column:1/-1; border-color:var(--accent); background:#374236 }
+[data-game="wagons"] .choice.recommended :is(b,code) { color:var(--accent) }
+@media (max-width:48rem) {
+  [data-game="wagons"] .layout { display:flex; flex-direction:column-reverse; align-items:stretch }
+}
+[data-game="aisle"] main {
+  --surface:#132724;
+  --surface-raised:#1a3530;
+  --line:#37544e;
+  --muted:#bfd0ca;
+}
+[data-game="aisle"] .banner {
+  background:linear-gradient(120deg,#122b25,#0e5946);
+  border-bottom:4px solid var(--accent);
+}
+[data-game="aisle"] .banner-content { width:60% }
+[data-game="aisle"] .stats>div { padding:.46rem 0 }
+[data-game="aisle"] .commands #choices { grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.55rem }
+[data-game="aisle"] .choice { padding:.65rem .75rem }
+[data-game="aisle"] .choice code { overflow-wrap:anywhere; white-space:normal }
+[data-game="aisle"] .choice.recommended { grid-column:1/-1; border-color:var(--accent); background:#254739 }
+[data-game="aisle"] .choice.recommended :is(b,code) { color:var(--accent) }
+[data-game="aisle"] .choice.recommended b { font-size:.85rem; font-weight:600 }
+:root[data-game="cork"] { --accent:#ffcc82; --sky:#704039 }
+[data-game="cork"] .banner { background:radial-gradient(ellipse at 80% 65%,#12605677,transparent 45%),linear-gradient(135deg,#52251f,#311822 60%,#261621) }
+[data-game="cork"] .stats>div { padding:.44rem 0 }
+[data-game="cork"] .choice { padding:.62rem .75rem }
+[data-game="cork"] .commands #choices { grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr)); gap:.46rem }
+[data-game="cork"] .choice code { overflow-wrap:anywhere; white-space:normal }
+[data-game="cork"] #prompt { line-height:1.55; white-space:normal }
+@media (max-width:48rem) {
+  [data-game="cork"] .layout { display:flex; flex-direction:column-reverse; align-items:stretch }
+  [data-game="cork"] .commands { padding:.8rem }
+}
 :root[data-game="tavern"] { --accent:#ffcc84; --sky:#644238 }
 :root[data-game="trails"] { --accent:#c7f28f; --sky:#3f6047 }
 :root[data-game="aquarium"] { --accent:#7ee8fe; --sky:#1e5278 }
@@ -507,6 +556,112 @@ main.port .banner { min-height:7rem; padding:1rem 1.18rem }
   .port .choice code { font-size:.94rem }
 }
 
+/* Last Shop. Keep both health meters and the player's rush charge together. */
+[data-game="lastshop"] body { background:#18151d }
+[data-game="lastshop"] main {
+  --background:#18151d;
+  --surface:#25202a;
+  --surface-raised:#352c36;
+  --line:#564351;
+  --muted:#d7c2b8;
+  font-variant-numeric:tabular-nums;
+}
+[data-game="lastshop"] main .banner {
+  min-height:7.4rem;
+  padding:.78rem 1rem;
+  background:linear-gradient(105deg,#251d29 25%,#3a2431 68%,#6f3227);
+}
+:root[data-game="lastshop"] #art { right:0; width:min(47%,12rem); bottom:0 }
+[data-game="lastshop"] #art svg { animation:none }
+[data-game="lastshop"] .banner-content { width:65%; text-shadow:0 1px 4px #18101e }
+[data-game="lastshop"] h1 { font-size:clamp(1.28rem,5.2vw,2rem) }
+[data-game="lastshop"] #user { margin-top:.25rem; font-size:.94rem }
+.lastshop .totals { display:none }
+.lastshop .panel { padding:.8rem 1rem }
+.shop-line { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:.25rem .75rem }
+.shop-line h2 { font-size:1.15rem }
+#shop-phase { color:var(--accent); font-size:.96rem; font-weight:650; margin:0 }
+#shop-levels { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.7rem; margin-top:.55rem }
+#shop-levels dt { font-size:.88rem }
+#shop-levels dd { font-weight:700; font-size:clamp(.94rem,4.5vw,1.24rem); overflow-wrap:anywhere }
+#shop-levels meter { display:block; width:100%; height:.4rem; margin-top:.15rem; border:0; appearance:none; background:var(--background) }
+#shop-levels div:first-child { --accent:#95e9c4 }
+#shop-levels div:nth-child(2) { --accent:#ff9380 }
+#shop-levels meter::-webkit-meter-bar { border:0; background:var(--background); border-radius:0 }
+#shop-levels meter::-webkit-meter-optimum-value { background:var(--accent); border-radius:0 }
+#shop-levels meter::-moz-meter-bar { background:var(--accent) }
+#shop-report { margin-top:.6rem; font-size:.93rem }
+.lastshop .stats>div { padding:.4rem 0 }
+.lastshop #choices { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; margin-top:.65rem }
+.lastshop #prompt,.lastshop #copy-help { margin-top:.32rem }
+.lastshop .choice { align-items:flex-start; gap:.25rem; padding:.55rem .65rem }
+.lastshop .choice small { line-height:1.35; color:#e5d5ce }
+.lastshop .choice svg { margin-top:.2rem; width:1rem }
+.lastshop .choice.recommended:not(.copied) { border-color:var(--accent); background:#4a3229 }
+.lastshop .choice.recommended b { font-size:.8rem; color:var(--accent) }
+@media(max-width:22rem) {
+  .lastshop .panel { padding:.65rem }
+  .lastshop .choice svg { display:none }
+}
+
+/* Dead Air Tower. Surface the room and the next attack above the orders. */
+[data-game="tower"] main {
+  --radius:.48rem;
+  --background:#0b141d;
+  --surface:#121e29;
+  --surface-raised:#1a3040;
+  --line:#334958;
+  --muted:#bbcad2;
+  font-variant-numeric:tabular-nums;
+}
+[data-game="tower"] body { background:#0b141d }
+[data-game="tower"] main.infected { --accent:#ffafa4; --surface-raised:#38252f; --line:#61434b }
+[data-game="tower"] header { margin-bottom:.4rem }
+[data-game="tower"] main .banner { padding:.85rem 1rem; min-height:7.4rem; background:#0f2231 }
+:root[data-game="tower"] #art {
+  height:100%; right:0; width:min(100%,25rem);
+  mask-image:linear-gradient(90deg,transparent 0%,#0003 45%,#000 70%);
+}
+[data-game="tower"] #art svg { height:100%; animation:none }
+[data-game="tower"] .banner-content { width:71%; text-shadow:0 2px 4px #061017 }
+[data-game="tower"] h1 { font-size:clamp(1.3rem,5.4vw,2rem) }
+[data-game="tower"] #user { margin-top:.25rem; font-size:.91rem }
+.tower .totals { display:none }
+#tower { margin-top:.7rem; padding:.85rem 1rem; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius) }
+.tower-line { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:.2rem .75rem; font-size:.94rem; color:var(--muted) }
+.tower-line h2,.tower-line strong { color:var(--accent) }
+.tower-line h2 { font-size:1.08rem; letter-spacing:0 }
+#tower-wave { color:var(--warn); font-weight:650 }
+#tower-incoming[data-risk] { color:var(--error); font-weight:650 }
+#tower-report { margin-top:.28rem; font-size:.94rem }
+#tower-levels {
+  display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:.65rem;
+  margin-block:.6rem; padding-block:.65rem; border-block:1px solid var(--line);
+}
+#tower-levels dt { font-size:.85rem; overflow-wrap:anywhere }
+#tower-levels dd { font-weight:720; font-size:1.26rem }
+#tower-levels div:last-child dd { color:var(--accent) }
+#tower-levels meter { display:block; width:100%; height:.3rem; border:0; appearance:none; background:var(--background) }
+#tower-levels meter::-webkit-meter-bar { border:0; background:var(--background); border-radius:0 }
+#tower-levels meter::-webkit-meter-optimum-value { background:var(--accent); border-radius:0 }
+#tower-levels meter::-moz-meter-bar { background:var(--accent) }
+.tower .stats>div { padding:.38rem 0; font-size:.94rem }
+.tower #choices { grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr)); gap:.5rem; margin-top:.65rem }
+.tower #prompt { margin-top:.42rem }
+.tower #copy-help { margin-top:.32rem }
+.tower .choice { align-items:flex-start; gap:.25rem; padding:.6rem .67rem }
+.tower .choice small { line-height:1.34 }
+.tower .choice svg { margin-top:.18rem; width:1rem }
+.tower .choice.recommended { grid-column:1/-1; border-color:var(--accent); background:var(--surface-raised) }
+.tower .choice.recommended b { font-size:.78rem; color:var(--accent) }
+@media(max-width:22rem) {
+  #tower,.tower .panel { padding:.72rem }
+  #tower-levels { gap:.25rem }
+  #tower-levels dt { font-size:.81rem }
+  .tower .choice { padding:.5rem; gap:.2rem }
+  .tower .choice svg { display:none }
+}
+
 /* The pass stays neutral around each game's own art and status colors. */
 main :is(#gate,.panel,.banner,#league,#winter,#adventurer,#port-wallet) { border-radius:var(--radius) }
 main :is(#phase,.choice.recommended b) { text-transform:none; letter-spacing:normal }
@@ -541,4 +696,70 @@ main .choice.copied svg { color:var(--brand) }
   #gate input { letter-spacing:normal }
   #gate button { overflow-wrap:anywhere }
   #logout { padding-inline:.6rem }
+}
+
+/* Show both hazards above the first climb command. */
+[data-game="climber"] main {
+  --surface:#152334;
+  --surface-raised:#203349;
+  --line:#364e69;
+  --accent:#9fe8ff;
+  --muted:#b8cde1;
+  font-variant-numeric:tabular-nums;
+}
+[data-game="climber"] body { background:#0b1521 }
+.climber header { margin-bottom:.4rem }
+main.climber .banner { min-height:6.2rem; padding:.75rem 1rem; background:linear-gradient(114deg,#142a42 25%,#3c4a78 74%,#795c73) }
+.climber h1 { font-size:clamp(1.3rem,5.4vw,2rem) }
+.climber #user { margin-top:.2rem; font-size:.94rem }
+main.climber #art { width:min(35%,7.8rem) }
+.climber #art svg { animation:none }
+.climber .totals { display:none }
+.climber .panel { padding:.8rem 1rem; margin-top:.65rem }
+.climb-line { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:.18rem .5rem }
+#climb-position { font-size:1.12rem }
+#climb-window { color:var(--warn); font-size:.96rem }
+#climb-levels { display:grid; grid-template-columns:1fr 1fr 1.25fr; gap:.4rem; padding:.5rem 0; margin:.45rem 0; border-block:1px solid var(--line) }
+#climb-levels dt { font-size:.86rem }
+#climb-levels dd { font-weight:650 }
+#climb [data-risk] { color:var(--error); font-weight:700 }
+#climb-report { color:var(--muted); font-size:.91rem; margin-top:.22rem }
+.climber .stats>div { padding:.4rem 0 }
+.climber #prompt { margin-top:.32rem; font-weight:650; color:var(--accent) }
+.climber #copy-help { margin-top:.15rem; color:var(--muted) }
+main.climber :is(#choices,#climb-targets) {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));
+  gap:.5rem; margin-top:.55rem;
+}
+.climber .choice { gap:.25rem; padding:.55rem .65rem }
+.climber .choice svg { width:1rem }
+.climber .choice small { line-height:1.3 }
+.climber .choice.recommended { grid-column:1/-1; border-color:var(--accent); background:#164359 }
+.climber .choice.recommended>span { grid-template-columns:1fr auto; align-items:center }
+.climber .choice.recommended code { grid-column:1; grid-row:1 }
+.climber .choice.recommended small { display:none }
+.climber .choice.recommended b { color:var(--accent); font-size:.81rem }
+:is([data-game="seal"],[data-game="cork"]) .choice.recommended { border-color:var(--accent); background:#3b3024; grid-column:1/-1 }
+:is([data-game="seal"],[data-game="cork"]) .choice.recommended :is(b,code) { color:var(--accent) }
+.climber .choice.copied { border-color:var(--brand); background:#133b35 }
+#climb-targets { max-height:16rem; overflow-y:auto; padding:.35rem }
+@media(max-width:23rem){
+  main.climber .banner,.climber .panel { padding:.65rem }
+  .climber .choice:not(.recommended) svg { display:none }
+  .climber .choice { padding:.5rem }
+  #climb-levels { grid-template-columns:1fr 1fr 1.4fr }
+}
+@media(max-height:43rem){
+  .climber #toast { top:max(.5rem,env(safe-area-inset-top)); bottom:auto }
+}
+@media(min-width:46rem) and (max-height:35rem){
+  .climber #dashboard { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:1rem }
+  .climber .layout { display:contents }
+  .climber .commands { grid-column:2; grid-row:1/3 }
+  .climber #records { grid-column:1; grid-row:2 }
+  .climber .banner { min-height:5rem; padding-block:.45rem }
+  .climber #art { display:none }
+  .climber .banner-content { display:flex; align-items:center; justify-content:space-between; gap:1rem; width:100% }
+  .climber #phase,.climber #user { margin:0 }
 }

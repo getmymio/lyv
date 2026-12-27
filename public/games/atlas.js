@@ -52,7 +52,10 @@ export function names(plan){
  if(plan.encounter?.league)return leagueLabels(plan);
  if(plan.encounter?.id==='village')return winterLabels(plan);
  if(plan.encounter?.id==='climber')return climbLabels(plan);
- const {w,h,portrait,tags,units,focus}=plan,cap=portrait?58:37;
+ const {w,h,portrait,tags,units,focus}=plan;
+ const dungeon=units[0]?.kit.startsWith('dungeon:');
+ // Dungeon has a second row of orders in the vertical layout.
+ const cap=portrait?(dungeon?78:58):37;
  const farm=plan.encounter?.id==='farm';
  const used=farm?[...plan.encounter.barriers]:[];
  const cl=(x,min,max)=>Math.min(max,Math.max(min,x));
@@ -61,7 +64,8 @@ export function names(plan){
    x=cl(x,b/2+4,w-b/2-4);y=cl(y,cap+d/2,h-cap-d/2);
    used.push({x,y,b,d});return plate(x,y,msg,c,size,width);
  });
- const size=units.length>32?(portrait?14:11):portrait?16:12.5;
+ const crowd=(farm||dungeon)&&units.length>120;
+ const size=crowd?(portrait?11:9):units.length>32?(portrait?14:11):portrait?16:12.5;
  const sprites=units.map(u=>({...u,soldier:u.kit.startsWith('rift:')}));
  if(plan.encounter?.id==='rift')for(const {x,y,k,meta,c} of plan.marks){
    if(meta?.seat==null)continue;
@@ -106,15 +110,15 @@ export function names(plan){
      `<path d="M${ax} ${ay}L${ex} ${ey}" fill="none" stroke="${c}" stroke-opacity=".88" stroke-width="1.5"/><circle cx="${ax}" cy="${ay}" r="2.3" fill="${c}"/>`:'';
    if(farm&&units[i].walk){
      units[i].walk.plate={x:px,y:py,b,d,baseX:px,baseY:py};
-     line=`<g data-at-rest="">${line}</g><path data-walk-link="" stroke="${c}" stroke-width="1.5" fill="none"/>`;
+     line=`<g data-farm-line="${n}"><g data-at-rest="">${line}</g><path data-walk-link="" stroke="${c}" stroke-width="1.5" fill="none"/></g>`;
    }
-   const follows=farm||soldier&&!reserve;
+   const follows=soldier&&!reserve;
    if(!follows)lines.push(line);
    const dot=p?.ready&&!plan.encounter?.battle?`<circle cx="${px+b/2-2}" cy="${py-d/2+1}" r="4" fill="#85ffc5" stroke="#092320" stroke-width="1.5"/>`:'';
    const number=plateArt(box,px,py,c,active)+dot;
-   items.push(`<g data-${reserve?'support':'player'}="${n}">${soldier?'<g data-badge="">'+(follows?line:'')+number+'</g>':farm?line+number+farmReceipt(sprites[i],plan.encounter.now):number}${soldier&&motion?vitals(x,base,k,motion):''}</g>`);
+   items.push(`<g data-${reserve?'support':'player'}="${n}">${soldier?'<g data-badge="">'+(follows?line:'')+number+'</g>':farm?number+farmReceipt(sprites[i],plan.encounter.now):number}${soldier&&motion?vitals(x,base,k,motion):''}</g>`);
  }
- return (farm?farmHud(plan):'')+lines.join('')+items.join('');
+ return lines.join('')+(farm?farmHud(plan):'')+items.join('');
 }
 export const textureFile=name=>name.endsWith('.webp')?name:name+'.png';
 export function flat(plan,thumbnail=false){

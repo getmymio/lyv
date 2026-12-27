@@ -31,7 +31,7 @@ function arrange(view,units,ledges,start){
   }
   ledges.forEach((pair,i)=>{
     const level=i+start;
-    if(level>view.summit)return;
+    if(level>view.summit||view.storm&&level>view.storm.max)return;
     for(const side of [0,1]){
       const key=level*2+side;
       const row=groups.get(key)||[],count=row.length;
@@ -41,22 +41,30 @@ function arrange(view,units,ledges,start){
       const {x,y,width}=pad;
       // Shorter ranks leave room for every name at the shared starting camp.
       const room=width*.91;
-      const maxCols=Math.max(1,Math.floor(room/(view.portrait?26:24)));
+      const maxCols=Math.max(1,Math.floor(room/(view.storm&&count>=36?19:view.portrait?26:24)));
       const rows=Math.ceil(count/maxCols)||1,cols=Math.ceil(count/rows)||1;
       // A badge needs its own space above the next row of heads.
-      const plate=view.portrait?46:18;
+      const packed=view.storm&&rows>1;
+      const plate=packed?Math.min(view.portrait?25:16,view.step*.5/rows):view.portrait?46:18;
       const size=Math.min(view.portrait?84:43,room/(cols*1.34),
-        rows===1?view.step*.73:Math.max(10,(view.step*.88-(rows-1)*plate)/rows));
+        rows===1?view.step*.73:Math.max(packed?5:10,(view.step*(packed?.78:.88)-(rows-1)*plate)/rows));
       const spacing=rows>1?room/cols:Math.min(room/cols,size*2.31);
       const pitch=size+plate;
-      row.sort((a,b)=>a.n-b.n).forEach((u,j)=>{
+      row.sort((a,b)=>a.n-b.n);
+      if(packed&&level===view.summit){
+        // Reserve the back rank for the crown so another badge cannot cover it.
+        const first=row.findIndex(u=>u.n===view.finish?.n);
+        if(first!==-1)row.push(...row.splice(first,1));
+      }
+      row.forEach((u,j)=>{
         const rank=Math.floor(j/cols);
         const length=Math.min(cols,count-rank*cols);
         const px=x+(j%cols-(length-1)/2)*spacing;
         const below=groups.has(key-2),above=groups.has(key+2);
-        const stagger=view.portrait||rank===0&&!below?'below':
+        const stagger=packed?null:view.portrait||rank===0&&!below?'below':
           rank===rows-1&&!above?'above':null;
-        actors.set(u.n,{...u,x:px,y:y-rank*pitch,k:size,rank,cols,rows,column:j%cols,length,spacing,stagger});
+        const inset=packed&&!view.portrait?pad.height*.22:0;
+        actors.set(u.n,{...u,x:px,y:y+inset-rank*pitch,k:size,rank,cols,rows,column:j%cols,length,spacing,stagger});
       });
     }
   });
@@ -66,9 +74,11 @@ function arrange(view,units,ledges,start){
 export function climber(a,s){
   const {w,h,portrait}=s.viewport;
   const replay=(s.realtime||s.present)&&s.replay?.turn===s.turn?s.replay:null;
-  const cut=s.cut,high=s.high,foot=h-(portrait?161:86);
-  const step=(foot-(portrait?122:65))/(portrait?10:8);
-  const view={w,h,portrait,foot,step,cut,high,leader:Math.max(-1,...s.units.map(u=>u.level)),finish:s.finish,summit:s.summit,realtime:s.realtime,now:s.now};
+  const storm=s.realtime?s.storm:null;
+  const cut=s.cut,high=s.high,foot=h-(portrait?161:86)-(storm?(portrait?21:6):0);
+  const step=storm?(foot-(portrait?205:118))/7:(foot-(portrait?122:65))/(portrait?10:8);
+  const view={w,h,portrait,foot,step,cut,high,leader:Math.max(-1,...s.units.map(u=>u.level)),
+    storm,active:s.units.filter(m=>!m.safe).length,finish:s.finish,summit:s.summit,realtime:s.realtime,now:s.now};
   const {pads,actors}=arrange(view,s.units,s.ledges,cut);
   const old=replay?arrange(view,replay.before,replay.ledges,replay.cut):null;
   const events=new Map(replay?.events.map(e=>[e.n,e]));
@@ -103,7 +113,8 @@ export function cameraBeat(view,time){
 const pulse=(t,a,b,c)=>smooth(t,a,b)*(1-smooth(t,b,c));
 export function actorBeat({m,from,e,aim,hit},view,camera,time){
   const moving=e&&time<2.35,turn=e?.action==='turn',shove=e?.action==='push';
-  const struck=e?.hitBy!=null;
+  const falling=view.storm&&m.out;
+  const struck=e?.hitBy!=null||e?.result==='avalanche'||falling;
   const climb=e&&!(view.realtime&&e.result==='dodged')&&['hop','vault','dash','turn'].includes(e.move||e.action)&&!struck&&e.result!=='exhausted';
   const launch=turn?.05:.29,land=turn?.9:1.19;
   const t=clamp((time-launch)/(land-launch),0,1);
@@ -127,6 +138,12 @@ export function actorBeat({m,from,e,aim,hit},view,camera,time){
     const recoil=pulse(time,.58,.82,1.44);
     x-=facing*recoil*Math.min(k*1.38,view.w*.055);
     y-=recoil*k*.66;
+  }
+  if(falling){
+    // A frozen or stranded player can be several ledges above the line.
+    // Hold the impact long enough to read the cause, then drop past it.
+    const drop=smooth(time,.94,2.18);
+    y=mix(y,Math.max(y,view.bottom+k),drop*drop);
   }
   if(fly)y-=fly*view.step*(turn?.8:e.move==='dash'?.95:.69);
   y-=spring*view.step*.55;
@@ -179,16 +196,18 @@ function badge(unit,view,focus){
   const size=Math.min(nominal,(width-3)/(2.25+.58*String(n).length));
   const box=fitName(id,size,width);
   const {b:w,d:h}=box;
-  const offset=stagger&&m.column%2?(stagger==='above'?-m.k-h-3:h+4):0;
   const champion=view.finish?.n===n;
+  const offset=stagger&&m.column%2?(stagger==='above'?-m.k-h-3:h+4):0;
   const selected=n===focus||aimedAt||champion;
   const tint=aimedAt?'#ff7658':selected?'#ffda78':unit.c;
   const bg=aimedAt?'#82251a':n===focus||champion?'#74471c':'#09172b';
   const stamina=(energy)=>Array.from({length:6},(_,i)=>
     `<rect x="${-w/2+i*w/6}" y="${h-1}" width="${w/6-.65}" height="${size*.19}" rx=".35" fill="${i>=energy?'#3d4954':energy>=2?'#8befaf':'#ff9371'}"/>`).join('');
-  const guard=m.braced||m.dodging||m.protected?`<g transform="translate(${w/2} -1) scale(${size/14})" stroke="#091c32" stroke-width="1.5">
-    ${m.braced?'<path d="M0-8L6-6V-1Q6 3 0 6Q-6 3-6-1V-6Z" fill="#82fff3"/>':m.dodging?
+  const guard=m.safe||m.anchored||m.braced||m.dodging||m.protected||m.steps?`<g transform="translate(${w/2-2} -1) scale(${size/14})" stroke="#091c32" stroke-width="1.5">
+    ${m.safe?'<circle r="8" fill="#93ffbe"/><path d="M-4 0L-1 3 4-3" fill="none" stroke-width="2.4"/>':
+      m.anchored||m.braced?'<path d="M0-8L6-6V-1Q6 3 0 6Q-6 3-6-1V-6Z" fill="#82fff3"/>':m.dodging?
       '<path d="M-6-7L0-1-6 5H1L7-1 1-7Z" fill="#aaff8b"/>':
+      m.steps&&!m.protected?`<path d="M-6 1L0-5 6 1V6L0 0-6 6Z${m.steps>1?'M-6-6L0-12 6-6V-1L0-7-6-1Z':''}" fill="#aaffca"/>`:
       '<path d="M-4-2V-5A4 4 0 0 1 4-5V-2M-6-3H6V6H-6Z" fill="#bbe2ff"/>'}
     </g>`:'';
   const medal=champion?`<g data-champion="" transform="translate(0 ${-m.k-6}) scale(${view.portrait?1.7:1})">
@@ -196,17 +215,21 @@ function badge(unit,view,focus){
     <path d="M-9-3H9" stroke="#fff0b4" stroke-width="2"/>
     <circle cy="-7" r="2.3" fill="#c14a21"/>
   </g>`:'';
-  const result=e?.result==='shoved'?e.drop?'−'+e.drop:'HIT':e?.action==='turn'&&e.result==='dodged'?'DODGE':
+  const frost=m.frost&&!m.safe?`<g data-frost="${m.frost}" transform="translate(${-w/2+3} -3) scale(${Math.min(1.4,size/11)})"
+      fill="#a5efff" stroke="#09305f" stroke-width="1.5">
+      <path d="M0-6L4 0 0 5-4 0Z${m.frost>1?'M8-6L12 0 8 5 4 0Z':''}"/>
+    </g>`:'';
+  const result=e?.result==='frozen'?'FROZEN':e?.result==='anchored'?'HELD':e?.result==='avalanche'?e.drop?'−'+e.drop:'':e?.result==='shoved'?e.drop?'−'+e.drop:'HIT':e?.action==='turn'&&e.result==='dodged'?'DODGE':
       e?.action==='brace'&&e.counter!=null?'BLOCK':e?.action==='push'&&e.pushResult==='countered'?(e.drop?'−1':'BLOCKED'):'';
-  const tone=result==='BLOCK'?'#82f4ff':result==='DODGE'?'#bfff91':'#ffca8c';
+  const tone=result==='BLOCK'||result==='HELD'||result==='FROZEN'?'#82f4ff':result==='DODGE'?'#bfff91':'#ffca8c';
   return `<g data-player="${n}" data-climb-size="${m.k}" data-climb-x="${m.x}" data-climb-y="${m.y}" transform="translate(${m.x} ${m.y})" visibility="${m.out?'hidden':'visible'}">
     ${medal}
-    <title>#${n} · ${m.energy} stamina · ${m.gear?'Spikes':'Rope'}</title>
+    <title>#${n} · ${m.energy} stamina · ${m.gear?'Spikes':'Rope'}${m.frost&&!m.safe?' · '+m.frost+'/3 frost':''}</title>
     <rect data-body="" x="${-m.k*.56}" y="${-m.k}" width="${m.k*1.12}" height="${m.k}" fill="transparent"/>
     ${offset>0?`<rect data-link="" x="-4" width="8" height="${offset}" fill="transparent"/><path d="M0 0V${offset}" stroke="#101d30" stroke-width="3"/><path d="M0 0V${offset}" stroke="${tint}" stroke-width="1.4"/>`:''}
     <g transform="translate(0 ${offset-1})">
       ${plateArt(box,0,h/2,tint,selected&&!aimedAt,bg,true)}
-      <g data-vital="">${stamina(m.energy)}${guard}</g>
+      <g data-vital="">${stamina(m.energy)}${guard}${frost}</g>
       ${e&&(unit.motion.from.energy!==m.energy||m.protected)?`<g data-prior="" visibility="hidden">${stamina(unit.motion.from.energy)}</g>`:''}
     </g>
     ${result?`<text data-contact="" y="${-m.k-2}" font-size="${size*1.16}" paint-order="stroke" stroke="#140f23" stroke-width="3" fill="${tone}">${result}</text>`:''}
@@ -234,6 +257,66 @@ function forecast(v,units,focus){
     </g>
   </g>`;
 }
+// Both the WebGL and low-power paths use the same ridge warnings. Positions
+// stay aligned with the mountain even while the camera follows a rising floor.
+function stormGuide(v){
+  const {w,portrait,storm,bottom,wind,high,summit,active}=v;
+  const {side,avalancheIn,escapeIn,safe,ended}=storm;
+  const warned=!ended&&avalancheIn!=null&&(escapeIn==null||avalancheIn<=escapeIn);
+  const fleeing=!ended&&escapeIn!=null;
+  const urgent=warned&&avalancheIn<=6;
+  const ridge=(right)=>{
+    const risk=warned&&side===right;
+    const dir=right?'right':'left';
+    const col=risk?'#ffad8d':warned?'#a2ffd2':'#e6f4ff';
+    const text=risk?`Avalanche  ${avalancheIn}s`:warned?`Climb ${dir}`:dir.toUpperCase()+' RIDGE';
+    const x=right?w-(portrait?156:186):portrait?156:186;
+    const arrow=risk?1:-1;
+    return `<g transform="translate(${x} ${portrait?38:26}) scale(${portrait?1.35:1})">
+      <path d="M-103-17H103L94 17H-94Z" fill="${risk?'#4b1722':warned?'#0a322e':'#0b1c30'}" fill-opacity=".96" stroke="${col}"/>
+      <path d="M-90-7L-82-1-74-7 M-90 1L-82 7-74 1" transform="scale(1 ${arrow})" fill="none" stroke="${col}" stroke-width="3"/>
+      <text y="5.6" x="9" font-size="16" fill="${col}">${text}</text>
+    </g>`;
+  };
+  const ice=warned?`<g transform="translate(${side?w:0} 0) scale(${side?-1:1} 1)" class="${urgent?'gm-storm-alert':''}">
+    <path d="M0 0H${w*.488}V${bottom}H0Z" fill="#ff613e" opacity="${urgent?.115:.05}"/>
+    <path d="M3 0V${bottom}" stroke="#ff7048" stroke-width="6"/>
+    ${Array.from({length:7},(_,i)=>`<path transform="translate(19 ${v.foot-i*v.step-8}) scale(${portrait?1.55:1})" d="M-7-5L0 1 7-5V0L0 7-7 0Z" stroke="#531723" stroke-width="2" fill="#ffad8d"/>`).join('')}
+  </g>`:'';
+  const middle=ended?(safe?`${safe} escaped`:'Storm closed'):fleeing?
+    `Escape  ${escapeIn}s   ·   ${safe} safe`:storm.riseIn==null?`Reach ledge ${summit}   ·   ${active} ready`:
+      `${high}/${summit}   ·   ${active} climbing   ·   Wind ${['←','–','→'][wind+1]}`;
+  const gold=ended||fleeing;
+  return `<g data-storm="" pointer-events="none">
+    ${ice}
+    ${!ended?ridge(0)+ridge(1):''}
+    <g transform="translate(${w/2} ${portrait?38:26}) scale(${portrait?1.14:1})">
+      <path d="M-127-17H127L135 0 127 17H-127L-135 0Z" fill="#0b1c30" fill-opacity=".96" stroke="${gold?'#ffe298':'#a7cce3'}"/>
+      <text y="5.6" font-size="${gold?17:15}" fill="${gold?'#ffe298':'#fff'}">${middle}</text>
+    </g>
+  </g>`;
+}
+function riseGuide(v){
+  const {storm,w,h,bottom,portrait}=v;
+  const {riseIn,nextCut,ended}=storm;
+  if(ended)return '';
+  const climbing=!ended&&riseIn!=null;
+  const line=!climbing?'Type !climb to start':storm.escapeIn!=null&&storm.escapeIn<riseIn?
+    `Reach ledge ${v.summit}   ·   ${storm.escapeIn}s`:`Reach ledge ${nextCut}   ·   ${riseIn}s`;
+  const urgent=climbing&&riseIn<=3;
+  return `<g pointer-events="none">
+    <rect y="${bottom}" width="${w}" height="${h-bottom}" fill="#120f20" opacity=".84"/>
+    <g class="${urgent?'gm-storm-alert':''}">
+      ${climbing?`<path d="M0 ${v.foot}H${w}V${bottom}H0Z" fill="#ff4c27" opacity="${urgent?.24:.1}"/>`:''}
+      <path d="M0 ${bottom}H${w}" stroke="#ed3c29" stroke-width="6" opacity=".72"/>
+      <path d="M0 ${bottom}H${w}" stroke="#ffbd9c" stroke-width="2"/>
+    </g>
+    <g transform="translate(${w/2} ${bottom}) scale(${portrait?1.46:1})">
+      <path d="M-111 0L-100-14H100L111 0 100 14H-100Z" fill="${urgent?'#8c291c':'#431828'}" stroke="#ff9478" stroke-width="1.5"/>
+      <text data-rise="" fill="#fff5d4" font-size="15" y="5">${line}</text>
+    </g>
+  </g>`;
+}
 export function climbLabels(plan){
   const {encounter:v,units,w,h,focus}=plan;
   const y=v.bottom,s=v.portrait?1.35:1,lethal=v.cut>0;
@@ -242,13 +325,14 @@ export function climbLabels(plan){
   return `<g text-anchor="middle" font-family="Segoe UI,sans-serif" font-weight="800">
     <path d="M${w/2} 0V${y}" stroke="#132439" stroke-width="4" opacity=".55"/>
     <path d="M${w/2} 0V${y}" stroke="#f9dab0" stroke-dasharray="2 4" stroke-width="1.5" opacity=".85"/>
-    ${forecast(v,units,focus)}${rungs}${badges}
-    <rect y="${y}" width="${w}" height="${h-y}" fill="#130e20" opacity=".72"/>
+    ${v.storm?stormGuide(v):''}
+    ${forecast(v,units,focus)}${rungs}
+    ${v.storm?riseGuide(v):`<rect y="${y}" width="${w}" height="${h-y}" fill="#130e20" opacity=".72"/>
     <path d="M0 ${y}H${w}" stroke="#ed3c29" stroke-width="6" opacity=".54"/>
     <path d="M0 ${y}H${w}" stroke="#ffa489" stroke-width="1.7"/>
     <g transform="translate(${w/2} ${y}) scale(${s})">
       <path d="M-56 0L-47-10H47L56 0 47 10H-47Z" fill="#431828" stroke="#ff9478"/>
       <text data-barrier="" fill="#ffbea1" font-size="11" letter-spacing="1.1" y="4">${lethal?'OUT &lt; '+v.cut:'FALL LINE'}</text>
-    </g>
+    </g>`}${badges}
   </g>`;
 }

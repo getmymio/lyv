@@ -1,6 +1,6 @@
 import {randomUUID, timingSafeEqual} from 'node:crypto';
 import {createReadStream,existsSync,mkdirSync,renameSync,rmSync,writeFileSync} from 'node:fs';
-import {readFile} from 'node:fs/promises';
+import {readFile,stat} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {networkInterfaces} from 'node:os';
 import {dirname, extname, join, resolve} from 'node:path';
@@ -28,7 +28,7 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const publicRoot = join(root, 'public');
 const maxBody = 512 * 1024;
 const mime = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.ogg':'audio/ogg',
+  '.ogg':'audio/ogg', '.mp4':'video/mp4', '.vtt':'text/vtt; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml', '.webp':'image/webp', '.png': 'image/png', '.ico': 'image/x-icon'};
 
@@ -90,7 +90,33 @@ async function body(request, limit) {
   throw new WorkspaceError(400, 'The workspace change could not be read.');
 }
 
-async function asset(response, pathname, extraHeaders = {}) {
+// Browser players seek while the rest of the operator desk stays responsive.
+async function lessonVideo(response,path,range,headers){
+  const {size}=await stat(path);
+  const base={...headers,'Accept-Ranges':'bytes','Content-Type':'video/mp4'};
+  const part=range&&/^bytes=(\d*)-(\d*)$/.exec(range);
+  let start=0,end=size-1;
+  if(part&&(part[1]||part[2])){
+    if(!part[1])start=Math.max(0,size-Number(part[2]));
+    else {
+      start=Number(part[1]);
+      if(part[2])end=Math.min(end,Number(part[2]));
+    }
+    if(start>end){
+      response.writeHead(416,{...base,'Content-Range':'bytes */'+size});
+      response.end();
+      return;
+    }
+    base['Content-Range']=`bytes ${start}-${end}/${size}`;
+  }
+  response.writeHead(base['Content-Range']?206:200,{...base,'Content-Length':end-start+1});
+  const media=createReadStream(path,{start,end});
+  response.once('close',()=>media.destroy());
+  media.on('error',()=>response.destroy());
+  media.pipe(response);
+}
+
+async function asset(response, pathname, extraHeaders = {},range) {
   let file = pathname === '/' ? 'index.html' : pathname === '/display' ? 'display.html' : pathname.slice(1);
   try {
     file = decodeURIComponent(file);
@@ -102,6 +128,7 @@ async function asset(response, pathname, extraHeaders = {}) {
     throw new WorkspaceError(404, 'This page could not be found.');
   }
   try {
+    if(type==='video/mp4')return await lessonVideo(response,join(publicRoot,file),range,{...secureHeaders,...extraHeaders});
     const data = await readFile(join(publicRoot, file));
     response.writeHead(200, {...secureHeaders, ...extraHeaders, 'Content-Type': type});
     response.end(data);
@@ -648,7 +675,7 @@ export function createLyvServer({file = join(root, '.local', 'workspace.json'), 
         'Content-Security-Policy': `${secureHeaders['Content-Security-Policy']}; media-src 'self' blob:`,
         'Permissions-Policy': 'camera=(), microphone=(self), geolocation=()',
       } : {};
-      await asset(response, pathname, operatorHeaders);
+      await asset(response, pathname, operatorHeaders,request.headers.range);
     } catch (error) {
       errorResponse(response,error);
     }

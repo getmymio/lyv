@@ -105,13 +105,13 @@ test('shoves, brace, dodge and protection use the clock even with a busy chat',(
   pass(800);assert.ok(!unit(2).dodging);
 });
 
-test('the climb has no global move limit and the first summit ends it immediately',()=>{
+test('the climb has no global move limit and the last active climber can escape',()=>{
   const {say,pass,view}=start('climber');
   for(let i=1;i<=50;i++)say(i,'!rest');
   assert.equal(view().turn,50);
   assert.equal(view().phase,'open');
   pass(800);say(1,'!spikes');
-  for(let i=0;i<28&&!view().end;i++){pass(800);say(1,'!hop');}
+  for(let i=0;i<190&&!view().end;i++){pass(800);say(1,'!hop');}
   assert.equal(view().end,'won');assert.equal(view().scene.high,28);
   assert.equal(view().scene.units.length,1);
 });

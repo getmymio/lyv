@@ -128,8 +128,11 @@ export function createClimbWorld(renderer,[valley,heights,heroes,rock],disk,labe
     for(const id of oldPlayers){actors.get(id).dispose();actors.delete(id)}
     for(const pad of v.platforms)if(!pad.side)pad.tag=labels.querySelector(`[data-rung="${pad.level}"]`);
     draw();canvas.hidden=false;
-    if(!frame&&!frozen&&!v.finish)frame=requestAnimationFrame(loop);
+    if(!frame&&!frozen&&(!finished()||clock-start<1.4))frame=requestAnimationFrame(loop);
   }
+  // The first summit opens an escape window. Other players still jump,
+  // including on the very last frame of that window.
+  function finished(){return v?.storm?v.storm.ended:!!v?.finish}
   function sky(camera){
     const light=ascentLight(camera.peak);
     for(const [i,mesh] of skies.entries()){
@@ -163,6 +166,17 @@ export function createClimbWorld(renderer,[valley,heights,heroes,rock],disk,labe
     mesh.position.set(x,v.h-y-height*(1-top),0);
     const cap=tileTint[p.type],r=v.portrait?1.34:1;
     fx(shadows,x,y+height*.66,-3,width*1.07,0x020710,0,height*1.25);
+    if(v.storm&&!v.storm.ended&&p.level<v.summit){
+      const {side,avalancheIn,riseIn,nextCut,escapeIn}=v.storm;
+      const hit=avalancheIn!=null&&(escapeIn==null||avalancheIn<=escapeIn)&&avalancheIn<=9;
+      const danger=riseIn!=null&&riseIn<=4&&p.level<nextCut;
+      if(hit||danger){
+        const tint=danger?0xff6235:p.side===side?0xff9a6a:0x80ffc3;
+        const glow=danger?height*(.86+.15*Math.sin(clock*4)):height*.5;
+        fx(flares,x,y+height*.36,18,width,tint,0,glow);
+        for(const end of [-1,1])fx(bars,x+end*width*.39,y,21,width*.12,tint,0,2.2*r);
+      }
+    }
     // Lanterns hang below the two timber cleats. A suspended crystal
     // and the paired spring arrows identify the risky jump targets.
     if(p.type==='camp'){
@@ -235,10 +249,15 @@ export function createClimbWorld(renderer,[valley,heights,heroes,rock],disk,labe
       fx(circles,x,y-1,30,k*.49,c,0,k*.106);
       fx(sparks,x,y-k-8,131,k*.101,c,clock);
     }
-    if(shield||m.braced||m.dodging||m.protected&&t>=1.34){
-      const c=m.dodging?0xa3ff97:shield||m.braced?0x85fff7:0xaedfff;
+    if(shield||m.braced||m.anchored||m.dodging||m.protected&&t>=1.34){
+      const c=m.dodging?0xa3ff97:shield||m.braced||m.anchored?0x85fff7:0xaedfff;
       fx(circles,x,y-k*.47,35,k*(.56+.08*shield),c);
       fx(flares,x,y-k*.43,32,k*1.63,0x358ff2);
+    }
+    const iced=e?.result==='frozen';
+    if((e?.result==='avalanche'||iced)&&t>=.4&&t<1.12){
+      burst(x,y-k*.4,k,0xb2edff,(t-.4)/.72,iced?24:12);
+      if(iced)fx(circles,x,y-k*.46,135,k*.72,0x7ae5ff);
     }
     if(e?.action==='push'&&aim&&t>=.23&&t<.97){
       const failed=e.pushResult!=='pushed';
@@ -256,7 +275,7 @@ export function createClimbWorld(renderer,[valley,heights,heroes,rock],disk,labe
       }
     }
     if(fly>.15||tumble>.12){
-      const c=tumble?0xff7441:u.c;
+      const c=iced?0x89daff:tumble?0xff7441:u.c;
       for(let j=1;j<=5;j++){
         const before=actorBeat(u.motion,v,camera,t-.024*j);
         fx(flares,before.x,before.y-k*.33,28,k*(.57-.08*j),c);
@@ -280,6 +299,7 @@ export function createClimbWorld(renderer,[valley,heights,heroes,rock],disk,labe
     for(let i=0;i<60;i++){
       const f=(clock*.73+i*.087)%1;
       const x=v.w*((i*.61803+f*.02)%1);
+      if(v.storm?.ended)break;
       if(v.cut)fx(sparks,x,v.bottom-f*f*23,138,1.8*(1-f),0xff7732,i+f);
       fx(flares,x,v.bottom,136,43,0xe92513,0,18+4*Math.cos(clock+i));
     }
@@ -294,10 +314,10 @@ export function createClimbWorld(renderer,[valley,heights,heroes,rock],disk,labe
     if(time-last>=16){
       // Live moves are corrected by new snapshots. After victory the last
       // snapshot is final, so catch up fully after a slow or skipped frame.
-      clock+=Math.min(v?.finish?1500:100,time-last)/1000;last=time;
+      clock+=Math.min(finished()?1500:100,time-last)/1000;last=time;
       try{draw()}catch(err){console.warn('Climb rendering interrupted',err);lost();return}
     }
-    if(v?.finish&&clock-start>=1.4){frame=0;return}
+    if(finished()&&clock-start>=1.4){frame=0;return}
     frame=requestAnimationFrame(loop);
   }
   canvas.className='gm-world';canvas.hidden=true;canvas.setAttribute('aria-hidden','true');

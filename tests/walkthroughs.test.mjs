@@ -19,6 +19,45 @@ test('every host destination and published game has an inert worked example',()=
   }
 });
 
+test('the wagon walkthrough links an opposite gift to a numbered rescue and gives the solo route',()=>{
+  const guide=gameGuides.wagons;
+  assert.equal(guide?.title,'Where the Wagons Were');
+  assert.deepEqual(guide.steps.map(({scene})=>scene.match(/data-type>(![^<]+)</)?.[1]),['!join','!gift 1 lamp','!lend 1 12']);
+  assert.match(guide.steps[2].copy,/!echo 1/);
+  assert.match(guide.steps[2].copy,/!row 1/);
+  assert.ok(guide.steps.every(({scene})=>scene.includes('/games/cards/wagons.webp')));
+  assert.ok(deskGuides.games.steps[0].scene.includes('/games/cards/wagons.webp'));
+});
+
+test('the Aisle 99 walkthrough offers two alternative jobs for the first milk delivery',()=>{
+  const guide=gameGuides.aisle;
+  assert.equal(guide?.title,'Aisle 99');
+  assert.deepEqual(guide.steps.map(({scene})=>scene.match(/data-type>(![^<]+)</)?.[1]),['!join','!till 2 express','!stock 4 long']);
+  assert.match(guide.steps[2].copy,/\b(or|instead)\b/i);
+  assert.ok(guide.steps.every(({scene})=>scene.includes('/games/cards/aisle.webp')));
+  assert.ok(deskGuides.games.steps[0].scene.includes('/games/cards/aisle.webp'));
+});
+
+test('the tavern walkthrough shows the matching ticket and maker number',()=>{
+  const guide=gameGuides.cork;
+  assert.deepEqual(guide.steps.map(({scene})=>scene.match(/data-type>(![^<]+)</)?.[1]),['!join','!brew hush back 41','!mend 17 43']);
+  assert.match(guide.steps[2].copy,/!recall 43/);
+});
+
+test('the election guide explains earning a rival’s point with an actual numbered command',()=>{
+  const guide=gameGuides.seal;
+  assert.equal(guide.title,'The Fourth Seal');
+  assert.deepEqual(guide.steps.map(({scene})=>scene.match(/data-type>(![^<]+)</)?.[1]),['!join','!escort','!ransom 17']);
+  assert.match(guide.steps[2].copy,/next point/);
+});
+
+test('the shop rehearsal demonstrates real bench orders without mutating a running round',()=>{
+  const shop=gameGuides.lastshop;
+  assert.equal(shop?.title,'Last Shop Before the Boss');
+  assert.deepEqual(shop.steps.map(({scene})=>scene.match(/data-type>(![a-z]+)</)?.[1]),['!join','!ward','!rush']);
+  assert.ok(shop.steps.every(({scene})=>scene.includes('/games/cards/lastshop.webp')));
+});
+
 test('only unseen, idle rehearsal pages can play without a request',()=>{
   const fresh={mode:'rehearsal',seen:false,automatic:true,active:false};
   assert.ok(shouldIntroduce(fresh));

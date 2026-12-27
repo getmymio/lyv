@@ -79,9 +79,118 @@ async function liveFixture(t) {
   return {...desk,live,say,calls};
 }
 
-test('both modes expose the six available games and reject archived games',async t => {
+test('a 99-player rehearsal keeps the host’s numbered seat usable without exposing it to OBS',async t=>{
+  const {control,games,chat}=await fixture(t);
+  for(const id of ['tower','lastshop','climber','seal']){
+    await control('start',{id,anonymous:true});
+    await chat('Cedar','!join');
+    const v=await control('crowd',{turn:0,size:99});
+    assert.equal(v.players,99);
+    assert.equal(v.simulated,98);
+    assert.equal(v.practiceSeats.Cedar.number,1);
+    const move={tower:'!power',lastshop:'!forge',climber:'!climb right',seal:'!escort'}[id];
+    assert.ok(v.practiceSeats.Cedar.commands.includes(move));
+    assert.ok(!v.practiceSeats.Cedar.commands.includes('!rush'));
+    assert.ok(!v.practiceSeats.Cedar.commands.includes('!howl'));
+    await chat('Cedar',move);
+    assert.equal((await games()).turn,1);
+    const screen=await games('rehearsal','output');
+    assert.ok(!('practiceSeats' in screen));
+    assert.doesNotMatch(JSON.stringify(screen),/Cedar/);
+    await chat('Cedar','!game leave');
+    assert.deepEqual((await games()).practiceSeats,{});
+    await chat('Moss','!join');
+    assert.equal((await games()).practiceSeats.Moss.number,100);
+    await control('finish');
+    await control('clear');
+    const live=await control('start',{id},'live');
+    assert.ok(!('practiceSeats' in live));
+    await control('finish',{},'live');
+    await control('clear',{},'live');
+  }
+});
+
+test('the tavern validates its own markets and publishes the same ticket on both outputs',async t=>{
+  const {control,games,chat}=await fixture(t);
+  await control('start',{id:'cork',campaign:'ironforge'},'rehearsal',422);
+  for(const campaign of ['europe','undermine','zaun']){
+    const {markets,scene}= (await games()).preview.cork;
+    const v=await control('start',{id:'cork',campaign,pace:'relaxed',anonymous:true});
+    assert.equal(scene.cork.ticket,v.scene.cork.ticket);
+    assert.equal(markets[campaign].guest,v.scene.cork.guest);
+    assert.deepEqual(markets[campaign].jobs,v.scene.cork.jobs);
+    assert.equal(v.scene.cork.remainingMs,40000);
+    assert.equal(v.scene.cork.campaign,campaign);
+    await chat('Cedar','!join');
+    const host=await games();
+    assert.ok(host.practiceSeats.Cedar.commands.some(command=>command.startsWith('!brew ')));
+    const out=await games('rehearsal','output');
+    assert.equal(out.scene.cork.ticket,host.scene.cork.ticket);
+    assert.equal(out.scene.cork.campaign,campaign);
+    assert.doesNotMatch(JSON.stringify(out),/Cedar|practiceSeats/);
+    await control('finish');
+    await control('clear');
+  }
+});
+
+test('the elected campaign is validated and visible to the director and OBS',async t=>{
+  const {control,games}=await fixture(t);
+  await control('start',{id:'seal',campaign:'unknown'},'rehearsal',422);
+  for(const campaign of [undefined,'ironforge','demacia']){
+    const v=await control('start',{id:'seal',campaign});
+    assert.equal(v.scene.seal.campaign,campaign??'europe');
+    assert.equal((await games('rehearsal','output')).scene.seal.campaign,campaign??'europe');
+    await control('finish');
+    await control('clear');
+  }
+});
+
+test('Aisle 99 validates stakes, keeps a private rehearsal seat and leaves the live branch idle',async t=>{
+  const {control,games,chat,advance}=await fixture(t);
+  const id='aisle';
+  for(const stakes of ['quick',false,{},''])await control('start',{id,stakes},'rehearsal',422);
+  const preview=(await games()).preview.aisle;
+  assert.equal(preview.scene.aisle.stakes,'crew');
+  assert.equal(preview.scene.aisle.started,false);
+  for(const [pace,stakes,rate] of [['manual',undefined,1],['relaxed','high',.8]]){
+    const v=await control('start',{id,pace,stakes,anonymous:true});
+    assert.equal(v.pace,pace==='manual'?'normal':pace);
+    assert.equal(v.scene.aisle.stakes,stakes??'crew');
+    assert.equal(v.scene.aisle.rate,rate);
+    await chat('Cedar','!join');
+    advance(5000);
+    const host=await games();
+    assert.equal(host.practiceSeats.Cedar.number,1);
+    assert.ok(host.practiceSeats.Cedar.commands.some(cmd=>cmd.startsWith('!')));
+    const out=await games('rehearsal','output');
+    assert.deepEqual(out.scene.aisle,host.scene.aisle);
+    assert.equal(out.scene.aisle.elapsedMs,5000*rate);
+    assert.doesNotMatch(JSON.stringify(out),/Cedar|practiceSeats|authorId|!password/);
+    assert.equal((await games('live')).phase,'idle');
+    await control('finish');
+    await control('clear');
+  }
+});
+
+test('Wagons validates pace, keeps suggestions private and protects the live room',async t=>{
+  const {control,games,chat,advance}=await fixture(t);
+  const id='wagons';
+  await control('start',{id,stakes:'fast'},'rehearsal',422);
+  const v=await control('start',{id,pace:'relaxed',stakes:'high',anonymous:true});
+  assert.equal(v.scene.wagons.stakes,'high');
+  await chat('Cedar','!gift 1 new');
+  advance(5000);
+  const desk=await games(),output=await games('rehearsal','output');
+  assert.equal(desk.practiceSeats.Cedar.number,1);
+  assert.equal(output.scene.wagons.elapsedMs,4000);
+  assert.deepEqual(output.scene.wagons,desk.scene.wagons);
+  assert.doesNotMatch(JSON.stringify(output),/Cedar|practiceSeats|authorId|!password/);
+  assert.equal((await games('live')).phase,'idle');
+});
+
+test('both modes expose the twelve available games and reject archived games',async t => {
   const {file,games,control,restart}=await fixture(t);
-  const available=['dungeon','climber','farm','village','rift','estate'];
+  const available=['dungeon','climber','farm','village','rift','estate','tower','lastshop','seal','cork','aisle','wagons'];
   const campaignFile=file+'.games-rehearsal-campaigns.json';
   const archived={plays:4,wins:2,best:17,legacy:{stamps:10}};
   await writeFile(campaignFile,JSON.stringify({version:1,entries:{train:archived}}));

@@ -5,7 +5,7 @@ export const roofs=['#ed5b41','#2b95af','#ffc346','#3dc5a4','#9665bd','#ec789e']
 export const compact=(text,n)=>Array.from(text??'').length>n?Array.from(text).slice(0,n-1).join('')+'…':text;
 export function portLayout(s){
   const tall=!!s.viewport?.portrait,cols=tall?5:9,rows=tall?9:5;
-  const [w,h,top,bottom]=tall?[1080,1920,78,112]:[1920,1080,62,69];
+  const [w,h,top,bottom]=tall?[1080,1920,63,82]:[1920,1080,54,50];
   const margin=19,cw=(w-2*margin)/cols,ch=(h-top-bottom-2*margin)/rows;
   const positions=[];
   for(let x=0;x<cols-1;x++)positions.push([x,0]);

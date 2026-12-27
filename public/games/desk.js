@@ -3,14 +3,35 @@ import {catalogue,artStyle,artNames,illustration,stage,subscribe,resultTitle} fr
 import {mountPlayerDesk} from './panel-desk.js';
 import {createGameAudio} from './game-audio.js';
 import {gameTracks} from './game-tracks.js';
+import {practiceNames} from './practice.js';
 
 const button=(action,label,style='')=>`<button type="button" class="${style}" data-gm="${action}">${html(label)}</button>`;
 const check=(name,title,checked=false)=>`<label class="gm-check"><input type="checkbox" name="${name}" ${checked?'checked':''}> ${title}</label>`;
 
 // Keep catalogue searches useful when a concept shipped under its own title.
 const searchTerms={
+  wagons:'co-op cooperative cosy cozy caravan camp ferry rescue bell lantern hunt gift woodland stories animals journey fish forage planting habitats cottage pond garden nest',
+  aisle:'co-op cooperative supermarket grocery groceries retail shop simulator cashier scanner checkout delivery dock till trolley stock milk pennybridge',
+  cork:'alchemy potion tavern merchant shopkeeper grey market Prague Europe wedding Azeroth Undermine Warcraft Runeterra Piltover Zaun League of Legends',
+  seal:'medieval war castle political election tactics Europe Frankfurt Stag Raven Ironforge Azeroth Warcraft Demacia Runeterra League of Legends',
+  lastshop:'co-op raid forge sword shield potion runes fantasy blacksmith crafting Cinder King',
   farm:'co-op farm simulator animals crops vegetables chicken coop town quests',
-  village:'Life is Feudal Frostpunk',climber:'jump king',rift:'moba minion'
+  tower:'zombie infected survival horror co-op radio blackout apartment',
+  village:'Life is Feudal Frostpunk',climber:'jump king survival mountain avalanche',rift:'moba minion'
+};
+const botFeatures={
+  wagons:'Includes !me to find your wagon, !help for the current ticket and route updates.',
+  aisle:'Includes !help for available jobs, !me to find your apron and urgent shop notices.',
+  cork:'Includes !help for the current ticket, !me to find a stall and !score for silver.',
+  seal:'Includes !court reports, battle warnings and election results.',
+  climber:'Includes avalanche alerts and public !route suggestions.',
+  lastshop:'Includes public !shop reports, !me bench details and raid alerts.',
+  dungeon:'!scout suggests an order for the hero who asks.',
+  estate:'!market 1 quotes a district. !portfolio posts your balance and landing options publicly.',
+  farm:'!quest repeats a town request publicly.',
+  rift:'Includes !league reports, unlocks and tower warnings.',
+  village:'Includes !winter forecasts, rescue flares, shortages and storm reports.',
+  tower:'Posts room details for !me and signal reports for !radio, plus infection and rescue alerts.'
 };
 const symbols={
   search:icon('<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/>'),
@@ -49,16 +70,46 @@ function library(v) {
 function settings(v,live,id){
   return `<div class="panel gm-stack gm-round">
     <h2>Round setup</h2>
+    ${id==='aisle'||id==='wagons'?`<label>${id==='wagons'?'Trail rules':'Stakes'}<select name="stakes" aria-describedby="gm-stakes-note">
+      <option value="crew">${id==='wagons'?'Cooperative':'Crew'}</option>
+      <option value="high">${id==='wagons'?'Lantern Hunt':'High Stakes'}</option>
+    </select></label>
+    <small id="gm-stakes-note" role="status"></small>
+    <label>${id==='wagons'?'Journey':'Shift'} length<select name="pace">
+      <option value="normal">Normal · 6 minutes</option>
+      <option value="relaxed">Relaxed · 7½ minutes</option>
+    </select></label>`:''}
+    ${id==='cork'?`<label>Market<select name="campaign">
+      <option value="europe">Europe · Prague wedding</option>
+      <option value="undermine">Azeroth · Undermine</option>
+      <option value="zaun">Runeterra · Piltover and Zaun</option>
+    </select></label><small class="gm-campaign-note"></small>
+    <label>Time per order<select name="pace">
+      <option value="normal">30 seconds</option>
+      <option value="relaxed">40 seconds · Longer stream delay</option>
+    </select></label>`:''}
+    ${id==='seal'?`<label>Campaign<select name="campaign">
+      <option value="europe">Europe · Imperial election</option>
+      <option value="ironforge">Azeroth · Ironforge</option>
+      <option value="demacia">Runeterra · Demacia</option>
+    </select></label><small class="gm-campaign-note">Compete in seven cities. Win four seals to claim the crown.</small>`:''}
     ${live?'<small>Connect chat in <a href="#livedesk">Live desk</a>. Only approved commands count. Hiding OBS keeps the game running.</small>':''}
     ${v.seconds?`<label>Round timer<select name="pace">
       <option value="normal">${v.seconds} seconds</option><option value="relaxed">${v.seconds+15} seconds</option>
       <option value="manual">Host closes each turn</option></select></label>
       <small>${v.individual?'Every player locks in one move. The first move starts the clock. Change it before time runs out.':'The first vote starts the clock. Each viewer can change their vote until it closes.'}</small>`:
+      id==='wagons'?'<small>1–99 wagons. The first !join or valid gift starts the clock. Allow 0.8 seconds between orders from the same chatter.</small>':
+      id==='aisle'?'<small>The first worker starts the clock. Up to 99 can join. Allow 0.8 seconds between orders from the same player.</small>':
+      id==='cork'?'<small>The first brewer starts the clock. Take ten orders and settle any returns. Players can join through order eight.</small>':
+      id==='seal'?'<small>The first captain starts the campaign. Orders repeat. Each battle has a convoy at 25 seconds and an assault at 50.</small>':
+      id==='climber'?'<small>Let chat join before climbing. The first upward move starts the storm. Each player can act every 0.8 seconds.</small>':
+      id==='lastshop'?'<small>The first shopkeeper starts the raid. Each of three rounds gives chat 42 seconds to craft and 24 to fight. Up to 99 players can switch jobs every 0.8 seconds.</small>':
+      id==='tower'?'<small>The first resident starts a four-minute countdown. Orders repeat every six seconds. Players can switch jobs every 0.8 seconds.</small>':
       v.realtime?'<small>Players can act every 0.8 seconds. Earlier commands are ignored.</small>':
       '<small>Each valid move plays immediately. Quiet chat pauses progress naturally.</small>'}
     ${check('visible','Show on OBS at start',!live)}
     ${check('anonymous','Replace names with player numbers')}
-    ${live?check('bot','Reply in Twitch chat')+'<small>Posts help for !game and points for !score.'+(id==='dungeon'?' !scout suggests an order for the hero who asks.':id==='estate'?' !market 1 quotes a district. !portfolio posts your balance and landing options publicly.':id==='farm'?' !quest repeats a town request publicly.':id==='rift'?' Includes !league reports, unlocks and tower warnings.':id==='village'?' Includes !winter forecasts, rescue flares, shortages and storm reports.':'')+' One reply per 20 seconds across the channel. Requires Twitch chat write access.</small>':''}
+    ${live?check('bot','Reply in Twitch chat')+'<small>Posts help for !game and points for !score. '+(botFeatures[id]?botFeatures[id]+' ':'')+'One reply per 20 seconds across the channel. Requires Twitch chat write access.</small>':''}
     ${button('start',live?'Start live round':'Start rehearsal','primary')}
     ${button('back','Back to games','quiet')}
   </div>`;
@@ -86,8 +137,53 @@ function audioControls(id,mix,idle){
   </div>`;
 }
 
-function chatCommands(v){
+function wagonPrompt(trip){
+  const {ticket,closed,phase}=trip;
+  if(phase==='supper'||phase==='ended')return 'Where the Wagons Were · Bring your guests to supper. Use !score to see your stamps.';
+  const offer=phase==='travel'?'Gifts have closed.':
+    (closed?'Use !me to find your wagon.':'Type !join to claim a wagon.')+` Give the local craft with !gift ${ticket} new or your packed tool with !gift ${ticket} pack.`;
+  const path=trip.stop===1?`Row your guest across with !row ${ticket}.`:
+    trip.stop===2?`Grow and harvest the tree with !water ${ticket} then !pick ${ticket}.`:
+    `Use !me to find your sign and send !beam ${ticket} followed by its name.`;
+  const pond=phase==='travel'?'':` Gather with !fish ${ticket} and !plant ${ticket} for a duck pond.`;
+  return `Where the Wagons Were · ${offer} ${path} Or pair with someone using !lend ${ticket}. Fill the chairs at two stops to win.${pond}`;
+}
+
+function supperReport(trip){
+  const feast=`${trip.wins}/3 stops won · ${trip.dishes}/3 dishes`;
+  if(trip.stakes!=='high')return feast;
+  const winners=trip.huntWinners;
+  const names=winners.slice(0,4).map(n=>'#'+n).join(', ');
+  return feast+' · Lantern Hunt · '+(names||'No winner')+(winners.length>4?' and '+(winners.length-4)+' more':'');
+}
+
+function chatCommands(v,seat){
   if(v.scene?.results)return v.scene.results.left?v.scene.results.rows.filter(p=>!p.bot).slice(0,4).map(p=>'!honor #'+p.n):[];
+  if(v.scene?.wagons){
+    if(seat)return seat.commands;
+    const {closed,seats,commands}=v.scene.wagons;
+    if(closed)return seats.some(w=>w.parked)?['!join']:[];
+    return commands.filter(cmd=>cmd==='!join'||cmd.startsWith('!gift '));
+  }
+  if(v.scene?.aisle){
+    if(seat)return seat.commands;
+    const {closed,workers,commands}=v.scene.aisle;
+    if(closed)return workers.some(w=>!w.connected)?['!join']:[];
+    return commands.filter(cmd=>!cmd.startsWith('!rush '));
+  }
+  if(v.practiceSeats){
+    if(!seat){
+      if(v.scene.cork)return v.scene.cork.closed?[]:['!join',...v.scene.cork.options.slice(0,3).map(o=>o.command)];
+      if(v.scene.seal)return v.players>=99||v.scene.seal.closed?[]:['!join','!guard','!escort','!flank'];
+      if(v.players>=99||v.scene.storm?.escapeIn!=null)return [];
+      return v.scene.tower?['!join','!power','!search']:
+        v.scene.shop?['!join','!forge','!ward','!brew','!rune']:['!join','!climb left','!climb right','!route'];
+    }
+    if(v.scene.tower)return [...seat.commands,'!me','!radio'];
+    if(v.scene.shop||v.scene.seal||v.scene.cork)return seat.commands;
+    // The nearest-rival shortcut remains usable even on a crowded ledge.
+    return [...seat.commands.filter(cmd=>!cmd.startsWith('!push ')),'!route'];
+  }
   const commands=[...v.choices,...v.actions].map(c=>c.cmd);
   if(v.id==='farm'&&v.realtime)commands.push('!work','!quest');
   if(v.id==='dungeon')commands.push('!scout');
@@ -96,17 +192,19 @@ function chatCommands(v){
   return [...new Set(commands)];
 }
 
-function rehearsal(port) {
+function rehearsal(scene) {
+  const numbered=scene.tower||scene.shop||scene.storm||scene.seal||scene.cork||scene.aisle||scene.wagons;
   return `<div class="panel gm-stack gm-practice">
     <div class="gm-row"><h2>Try a move</h2>
       <select aria-label="Simulated chatter" name="viewer">
-      ${['Cedar','Moss','River','Sky'].map(n=>`<option>${n}</option>`).join('')}</select></div>
+      ${practiceNames.map(n=>`<option>${n}</option>`).join('')}</select></div>
+    ${numbered?'<small class="gm-seat" role="status" aria-atomic="true"></small>':''}
     <form class="gm-chat">
       <input name="chat" aria-label="Chat command" placeholder="Try !join" maxlength="120" autocomplete="off">
       <button class="primary" type="submit">Send</button>
     </form>
     <div class="actions gm-suggestions" role="group" aria-label="Send a suggested command"></div>
-    <label class="gm-row">Rehearsal size<select name="size"><option>20</option><option>50</option><option>80</option>${port?'<option>120</option>':''}</select></label>
+    <label class="gm-row">Rehearsal size<select name="size"><option>20</option><option>50</option><option>80</option>${scene.port?'<option>120</option>':numbered?'<option>99</option>':''}</select></label>
     ${button('crowd','Add players')}
     ${button('interact','Send crowd to work')}
     <small>Rehearsal chat stays local. Use !game for help, !score for points or !game leave to drop out.</small>
@@ -191,7 +289,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
     for(const b of area.querySelectorAll('button')) {
       if(b.closest('.gm-player-desk')) continue;
       b.disabled=busy||offline||b.dataset.gm==='resolve'&&!latest.votes||
-        b.dataset.gm==='crowd'&&(latest.phase!=='open'||latest.animating||(!latest.simulated&&latest.players>=(latest.scene?.port?120:80)))||
+        b.dataset.gm==='crowd'&&(latest.phase!=='open'||latest.animating||(!latest.simulated&&latest.players>=Number(find('[name=size]').value)))||
         b.dataset.gm==='interact'&&(latest.phase!=='open'||latest.animating)||
         b.dataset.gm==='host'&&(latest.phase!=='open'||latest.votes>0||latest.animating)||
         b.hasAttribute('data-move')&&((latest.phase!=='open'&&!latest.scene?.results?.left)||latest.animating);
@@ -242,6 +340,13 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       players?.destroy(); players=null;
       find('.gm-bar h2').textContent=id?catalogue[id][0]:'Game library';
       find('.gm-bar p').textContent=id?catalogue[id][2]:'Select a game to preview and set up a '+(live?'live round.':'rehearsal.');
+      find('.gm-bar a').href=id==='tower'?'/games-help.html#dead-air-tower':
+        id==='wagons'?'/games-help.html#where-the-wagons-were':
+        id==='aisle'?'/games-help.html#aisle-99':
+        id==='cork'?'/games-help.html#crooked-cork':
+        id==='seal'?'/games-help.html#fourth-seal':
+        id==='lastshop'?'/games-help.html#last-shop':
+        id==='climber'?'/games-help.html#hosting-a-tower-race':'/games-help.html';
       if (!id) {
         area.innerHTML=library(v);
         const search=find('.gm-filter input');
@@ -274,7 +379,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
             ${ended?'':(live?button('prompt','Copy chat prompt'):'')+button('finish','End round','quiet danger')}
             <small class="gm-record"></small>
           </div>
-          ${live||ended&&!v.scene?.results?.left?'':rehearsal(v.scene?.port)}`}
+          ${live||ended&&!v.scene?.results?.left?'':rehearsal(v.scene)}`}
         </aside>
         <div class="gm-stack gm-details">
           <div class="gm-stack gm-instructions"><h3>How to play</h3><p></p></div>
@@ -295,20 +400,94 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       if(!editingMix&&!savingMix)refreshLevels(data.mix);
       audio.update(data,'desk');
     }
-    board.update(data);
+    if(idle&&(id==='aisle'||id==='wagons')){
+      const stakes=find('[name=stakes]').value;
+      const pace=find('[name=pace]').value;
+      const note=find('#gm-stakes-note');
+      const rule=id==='wagons'?(stakes==='high'?'One trail guess per stop. Two misses end your hunt. You can still give and lend.':'Everyone can retry a missed trail. Fill the chairs at two stops to win together.'):
+        stakes==='high'?'Workers can take optional rush tickets. Dropping two accepted tickets ends their shift.':'Everyone can finish the shift. No rush tickets or dismissals.';
+      if(note.textContent!==rule)note.textContent=rule;
+      const preview={...data.scene[id],stakes,rate:pace==='relaxed' ? .8 : 1};
+      board.update({...data,pace,scene:{...data.scene,[id]:preview}});
+    }else if(idle&&id==='cork'){
+      const campaign=find('[name=campaign]').value;
+      find('.gm-campaign-note').textContent={
+        europe:'A wedding courier needs silence. What happens when he has to ring the bell?',
+        undermine:'From order six, spend your inspection stamp to insure a risky shipment for two silver.',
+        zaun:'On order six, sell a filter upstairs for seven or help a regular who can save your next bottle.'
+      }[campaign];
+      const pace=find('[name=pace]').value;
+      const cork={...data.scene.cork,...data.markets[campaign],remainingMs:data.windows[pace]};
+      board.update({...data,scene:{...data.scene,cork}});
+    }else if(idle&&id==='seal'){
+      const campaign=find('[name=campaign]').value;
+      const note=find('.gm-campaign-note');
+      const campaignText={
+        europe:'Compete in seven cities. Win four seals to claim the crown.',
+        ironforge:'Use !lift to save a stalled convoy at the cost of your one pardon.',
+        demacia:'Use !magic to heal a wound. The rival court gains the tie-break.'
+      };
+      if(note.textContent!==campaignText[campaign])note.textContent=campaignText[campaign];
+      // Preview scenery locally without changing a live game or its rules.
+      const city={europe:data.scene.seal.city,ironforge:'High Seat',demacia:'High Silvermere'}[campaign];
+      board.update({...data,scene:{...data.scene,seal:{...data.scene.seal,campaign,city}}});
+    }else board.update(data);
     players.update(data);
-    find('.gm-instructions p').textContent=[data.prompt,data.hint].filter(Boolean).join(' ');
+    find('.gm-instructions p').textContent=id==='wagons'?
+      'Claim a wagon with !join. Type !me to spot it. Use the current ticket to give one tool. Row across the river, water and pick fruit, then aim a beacon. You can also lend or echo. Follow clues for dishes and build homes for animals. Win two stops for a reunion.':
+      id==='aisle'?
+      'Type !join to clock in and !me to find your apron. Five baskets block the milk delivery. Choose !till 2 express to clear the crossing or !stock 4 long to take the detour. Make a profit, sell at least 75% of ordered units and clear every notice.':
+      id==='cork'?
+      'Type !join to open a stall and !me to find it. Copy the current recipe. Back room sales pay more but can cause trouble two orders later. Recall your bottle or mend someone else’s. Two citations close a stall.':
+      id==='seal'?
+      'Type !join to lead a regiment. Find your banner with !me. Cover the gate with !guard, move grain with !escort or strike with !flank. Send !ransom and a captive’s number to claim their next point.':
+      id==='lastshop'?
+      'Send !join and use !me to spot your shopkeeper. Choose !forge for blades, !ward for shields, !brew for potions or !rune to pierce armour. Work repeats every six seconds. Spend three sparks with !rush to double your next two actions.':
+      id==='tower'?
+      'Send !join to power the radio and !me to find your room. Use !board on your door or !cover followed by a neighbour’s room number. Send !search to restock. If you turn, !howl hunts the weakest marked door.':
+      [data.prompt,data.hint].filter(Boolean).join(' ');
     if (!idle) {
-      find('.gm-phase').textContent=ended?resultTitle(v):paused?'Paused':v.realtime?'Round running':v.individual?(v.id==='checkpoint'?'Inspecting':'Orders'):v.seconds?'Voting':'Playing';
+      const tower=v.scene?.tower;
+      const shop=v.scene?.shop;
+      const wagons=v.scene?.wagons;
+      const aisle=v.scene?.aisle;
+      const cork=v.scene?.cork;
+      const court=v.scene?.seal;
+      const storm=id==='climber'&&v.scene?.storm;
+      const shopTitle=shop?.outcome&&({victory:'Cinder King defeated',fallen:'Party defeated',escaped:'Cinder King escaped'})[shop.outcome];
+      const title=wagons&&ended&&wagons.ending?wagons.ending:aisle&&ended&&aisle.ending?aisle.ending:court?.winner>=0&&court?.winner!=null?['Stag wins','Raven wins'][court.winner]:
+        shopTitle||(tower?.outcome?(tower.outcome==='sent'?'Survivors win':'Infected win'):ended?resultTitle(v):'');
+      find('.gm-phase').textContent=title||(paused?'Paused':v.realtime?'Round running':v.individual?(v.id==='checkpoint'?'Inspecting':'Orders'):v.seconds?'Voting':'Playing');
       const active=v.scene?.active;
       const summary=Array.isArray(active)&&v.scene.league&&!ended?['Ruby','Azure'].map((team,i)=>
         team+' '+active[i]+(active[i]<active[1-i]?' + '+v.scene.substitutes+' CPU':'')).join(' / '):'';
-      find('.gm-players').textContent=summary||v.players+' player'+(v.players===1?'':'s');
+      find('.gm-players').textContent=summary||(wagons?`${wagons.seats.length}/99 wagons · ${wagons.stakes==='high'?'Lantern Hunt':'Cooperative'}`:
+        aisle?`${v.players}/99 workers · ${aisle.stakes==='high'?'High Stakes':'Crew'}`:
+        cork?cork.slots.length+'/99 stalls · '+cork.warnings.length+' returns':storm?`${v.scene.units.filter(m=>!m.safe).length} climbing · ${storm.safe} escaped`:shop?`${v.players}/99 shopkeepers`:
+        tower&&v.players?
+        `${tower.survivors} alive · ${tower.infected} infected · ${v.players}/99 rooms`:v.players+' player'+(v.players===1?'':'s'));
       find('.gm-state').textContent=v.visible?'OBS on':'OBS hidden';
       find('.gm-state').classList.toggle('good',v.visible);
       find('[data-gm="visibility"]').textContent=v.visible?'Hide from OBS':'Show on OBS';
-      find('.gm-explain').textContent=ended?v.note:paused?'Play and timers are frozen.':v.animating?
+      find('.gm-explain').textContent=ended?(wagons?.ending?supperReport(wagons):v.note):paused?'Play and timers are frozen.':v.animating?
         'Showing the result…':
+        wagons?!wagons.started?'Send !join to start the journey.':
+          wagons.phase==='supper'?'Supper · '+supperReport(wagons):
+          `${wagons.title} · Ticket ${wagons.ticket} · ${Math.ceil(wagons.stopMs/wagons.rate/1000)}s to departure · ${wagons.chairs}/${wagons.target} chairs${wagons.phase==='travel'?' · Last favours':''}`:
+        aisle?!aisle.started?'Send !join to start the shift.':
+          [`${aisle.receipt.sold} sold · target ${aisle.receipt.required}`,aisle.notices.length?'Open notices · '+aisle.notices.length:'No notices',
+            aisle.notices[0]?.command||aisle.lastEvent?.text].filter(Boolean).join(' · '):
+        cork?cork.phase==='waiting'?'Send !join to open the tavern.':
+          `Ticket ${cork.ticket} · ${Math.ceil(cork.remainingMs/1000)}s · ${cork.request||'Last returns'}${cork.lastEvent?' · '+cork.lastEvent.text:''}`:
+        court?!v.players?'Send !join to begin the election.':
+          `${court.city} · ${court.impactIn}s to ${court.phase} · Stag ${court.seals[0]} · Raven ${court.seals[1]}. ${court.tip}`:
+        storm?storm.escapeIn!=null?`Rescue closes in ${storm.escapeIn}s. Reach ledge ${v.scene.summit} to share the win.`:
+          storm.riseIn==null?'Send !join to get ready. Start with !climb left or !climb right.':
+          `Safe from ledge ${storm.nextCut} in ${storm.riseIn}s. ${storm.side?'Right':'Left'} ridge avalanche in ${storm.avalancheIn}s.`:
+        shop?!v.players?'Send !join to open the shop.':
+          `Round ${shop.round}/3 · ${shop.phase==='craft'?'Craft':'Clash'} ${shop.phaseIn}s · Party ${shop.party}% · King ${shop.boss}% · ${shop.tip}`:
+        tower?!v.players?'Send !join to start the four-minute countdown.':
+          `Radio ${Math.floor(tower.power)}% · ${tower.attackIn}s to attack · ${tower.seconds}s to blackout`:
         v.realtime?'One action per player every 0.8 seconds.':!v.seconds?'Moves play as they arrive.':v.individual?(v.id==='checkpoint'?'One ruling per inspector. ':'One move per player. ')+v.votes+' submitted.':
           v.pace==='manual'?'Close the vote when chat is ready.':
           !v.votes?'Waiting for the first vote to start the '+v.seconds+'s timer.':'One vote per viewer. The latest choice counts.';
@@ -329,10 +508,12 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       const suggestions=find('.gm-suggestions');
       if (suggestions) {
         find('[data-gm="interact"]').hidden=!v.simulated||!v.jobs;
-        find('[data-gm="interact"]').textContent=v.scene.port?'Check market prices':'Send crowd to work';
-        find('[data-gm="crowd"]').textContent=!v.simulated?'Add players':
+        find('[data-gm="interact"]').textContent=wagons?'Send caravan orders':storm?'Equip the crowd':v.scene.port?'Check market prices':'Send crowd to work';
+        find('[data-gm="crowd"]').textContent=reserveRoom(v)?'Add 99 including '+find('[name=viewer]').value:!v.simulated?'Add players':
           v.seconds?'Submit crowd orders':v.realtime?'Play crowd actions':'Play four crowd moves';
-        find('[name=size]').parentElement.hidden=!!v.simulated;
+        const rescue=storm?.escapeIn!=null||court?.closed||aisle?.closed||wagons?.closed;
+        find('[data-gm="crowd"]').hidden=rescue&&!v.simulated;
+        find('[name=size]').parentElement.hidden=!!v.simulated||rescue;
         if(ended){
           const panel=suggestions.closest('.panel');
           panel.hidden=!v.scene.results.left;
@@ -340,7 +521,61 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
           panel.querySelector('small').textContent='Use a chatter from this match. Send !honor #number or !honor @username.';
           for(const field of panel.querySelectorAll('label,[data-gm]'))field.hidden=true;
         }
-        const commands=chatCommands(v);
+        const viewer=find('[name=viewer]').value;
+        const selectedSeat=v.practiceSeats?.[viewer];
+        const me=selectedSeat&&(wagons?.seats||aisle?.workers||cork?.slots||tower?.rooms||shop?.crew||court?.units||v.scene.units)?.find(person=>person.n===selectedSeat.number);
+        if(wagons){
+          const slot=find('.gm-seat');
+          const job=me&&({rowing:'Rowing across',growing:'Tree growing',queued:'Harvest queued',ripe:'Ready to pick',beaming:'Beacon lit'})[me.task];
+          const message=me?[`Wagon #${me.n}`,'Packed '+me.pack,me.gift?'Gave '+me.gift:'',
+            me.rescued?'Guest aboard':me.echoMs!=null?'Echo rigged':job||me.signal&&'Aim at '+me.signal||(me.gift?'Ready to rescue':''),
+            me.found?'Found at '+me.found:me.clue,me.nature?.action&&'Busy · '+me.nature.action,
+            me.nature?.items.join(' + '),me.nature?.homes.join(', '),me.out?'Retired from hunt':''].filter(Boolean).join(' · '):
+            wagons.phase==='supper'?'The guests have arrived.':wagons.closed?'No new wagons. Returning keepers can use !join.':'Send !join to claim a wagon for '+viewer+'.';
+          if(slot.textContent!==message)slot.textContent=message;
+        }
+        if(aisle){
+          const slot=find('.gm-seat');
+          const message=me?`Apron #${String(me.n).padStart(2,'0')} · ${me.fired?'Spectating':me.resting?'Resting':me.role||me.job} · ${me.marks} marks`:
+            aisle.closed?'No new aprons. Returning workers can use !join.':'Send !join to clock in as '+viewer+'.';
+          if(slot.textContent!==message)slot.textContent=message;
+        }
+        if(cork){
+          const slot=find('.gm-seat');
+          const message=me?`Stall ${me.n} · ${me.silver} silver · ${me.citations}/2 citations · ${me.status==='closed'?'Closed':me.warning?'Bottle returned':me.saleQueued?'Dose queued':'Awaiting order'}`:
+            cork.closed?'Enrolment closed. Choose an existing brewer.':'Send !join to open a stall for '+viewer+'.';
+          if(slot.textContent!==message)slot.textContent=message;
+        }
+        if(court){
+          const slot=find('.gm-seat');
+          const message=me?`#${me.n} · ${me.team?'Raven':'Stag'} · ${me.status} · !${me.job}${me.debt?' · owes #'+me.debt:''}`:
+            rescue?'Final battle. Join the next election.':
+            v.players===99?'Field full. Select a captain who joined.':'Send !join to give '+viewer+' a banner.';
+          if(slot.textContent!==message)slot.textContent=message;
+        }
+        if(shop){
+          const seat=find('.gm-seat');
+          const message=me?`Bench ${me.id} · !${me.job} · ${me.rush?me.rush+' boosted':me.sparks+'/3 sparks'} · ${me.score} pts`:
+            v.players===99?'Shop full. Select a chatter who already joined.':
+            'Send !join to open a bench for '+viewer+'.';
+          if(seat.textContent!==message)seat.textContent=message;
+        }else if(tower){
+          const seat=find('.gm-seat');
+          const message=me?`Room ${me.id} · ${me.infected?'Infected':'Survivor'} · !${me.job}${me.target?' '+me.target:''}`:
+            v.players===99?'Tower full. Select a chatter who already joined.':
+            'Send !join to claim a room for '+viewer+'.';
+          if(seat.textContent!==message)seat.textContent=message;
+        }
+        if(storm){
+          const seat=find('.gm-seat');
+          const message=me?.safe?'Safe at the summit.':me?
+            `#${me.n} · ${me.side?'Right':'Left'} ridge · Ledge ${me.level} · ${me.energy} stamina · ${me.frost}/3 frost`:
+            selectedSeat?'Out of the climb. Join again next round.':
+            rescue?'Rescue is open for existing climbers only.':
+            v.players===99?'Climb full. Select a chatter who already joined.':'Send !join to enter as '+viewer+'.';
+          if(seat.textContent!==message)seat.textContent=message;
+        }
+        const commands=chatCommands(v,selectedSeat);
         if(suggestions.dataset.moves!==commands.join('|')){
           suggestions.dataset.moves=commands.join('|');
           suggestions.innerHTML=commands.map(cmd=>`<button type="button" class="small" data-move="${html(cmd)}">${html(cmd)}</button>`).join('');
@@ -348,6 +583,10 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       }
     }
     lock();
+  }
+  // The largest crowd would otherwise leave no room for a local player pass.
+  function reserveRoom(v){
+    return !!v.practiceSeats&&!v.players&&!v.simulated&&find('[name=size]').value==='99';
   }
   async function control(options) {
     const result=await json('/api/games',{method:'POST',headers:{'Content-Type':'application/json',
@@ -385,7 +624,22 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       return;
     }
     if(action==='copy'||action==='portrait') return copy(link(action==='portrait'),action==='portrait'?'Portrait link':'Landscape link');
-    if(action==='prompt') return copy(latest.prompt+' '+chatCommands(latest).join(' / '),'Chat prompt');
+    if(action==='prompt') return copy(latest.scene?.wagons?wagonPrompt(latest.scene.wagons):latest.scene?.aisle?
+      'Aisle 99 · '+(latest.scene.aisle.closed?'Intake closed. Use !me to find your apron.':'Type !join to clock in and !me to find your apron.')+
+      ' Choose a job with '+latest.scene.aisle.commands.filter(cmd=>!['!join','!me','!help'].includes(cmd)).join(' or ')+
+      '. Make a profit, sell at least 75% and clear every notice!':
+      latest.scene?.cork?
+      'The Crooked Cork · !join to open a stall, !me to find it. Follow the current ticket. Sell safe or risk a lasting dose. Mend a rival’s bottle for two silver. Keep your licence and finish richest!':
+      latest.scene?.seal?
+      'The Fourth Seal · !join and !me to find your banner. !guard the gate, !escort grain or !flank the enemy. Use !ransom with a captive’s number to win their next point. First court to four seals wins.':
+      latest.id==='climber'&&latest.scene?.storm?
+      (latest.scene.storm.escapeIn!=null?'Rage Climber · Rescue is open! Reach ledge 28 before the countdown ends to share the win. Use !route for your next move.':
+      'Rage Climber · !join then !climb left or !climb right for three hops. Stay above the red line. Switch ridges or !brace before the avalanche. At 3 frost you freeze out. !rest clears 1 frost. Use !route for a tip. Reach ledge 28 to escape.'):
+      latest.scene?.shop?
+      'Last Shop Before the Boss · !join the crew. !me finds you. !forge attacks, !ward blocks, !brew heals and !rune pierces armour. !rush spends three sparks to double your next two actions. Type !shop for a raid report.':
+      latest.scene?.tower?
+      'Dead Air Tower · !join to crank the radio. !me finds your room. !board protects your door. !search restocks supplies. Use !cover with a neighbour’s room number to help them. If you turn, hunt with !howl.':
+      latest.prompt+' '+chatCommands(latest).join(' / '),'Chat prompt');
     if(offline || !latest) return;
     const v=latest;
     const round={round:v.round,turn:v.turn};
@@ -403,12 +657,17 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
     try {
       if (action==='back') {selected='';render(v);}
       else if(action==='host') await control({action,cmd:move,...round});
-      else if(action==='crowd') await control({action,...round,size:Number(find('[name=size]').value)});
+      else if(action==='crowd'){
+        const size=Number(find('[name=size]').value);
+        if(!live&&reserveRoom(v))await send({type:'audience.submit',platform:'local',name:find('[name=viewer]').value,text:'!join'});
+        await control({action,...round,size});
+      }
       else if(action==='start') await control({action,id:selected,mix:readMix(),pace:find('[name=pace]')?.value??'normal',
+        campaign:find('[name=campaign]')?.value,stakes:find('[name=stakes]')?.value,
         anonymous:find('[name=anonymous]').checked,visible:find('[name=visible]').checked,bot:!!find('[name=bot]')?.checked});
       else if(action==='again'){
         await control({action:'clear',...round});
-        if(!closed) await control({action:'start',id:v.id,pace:v.pace,anonymous:v.anonymous,visible:v.visible,bot:v.bot});
+        if(!closed) await control({action:'start',id:v.id,campaign:v.scene?.cork?.campaign??v.scene?.seal?.campaign,stakes:v.scene?.wagons?.stakes??v.scene?.aisle?.stakes,pace:v.pace,anonymous:v.anonymous,visible:v.visible,bot:v.bot});
       } else if (action==='chat' && !live) {
         const field=find('[name=chat]');
         const text=move||field.value.trim();
@@ -446,6 +705,11 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
     if(listening)example();
   });
   root.addEventListener('change',e=>{
+    if(e.target.matches('[name=campaign],[name=pace],[name=stakes]')&&latest?.phase==='idle')render(latest);
+    if(e.target.matches('[name=size],[name=viewer]')&&!offline&&latest){
+      if(latest.practiceSeats)render(latest);
+      else lock();
+    }
     if(e.target.closest('.gm-audio')&&latest.phase!=='idle')void saveMix();
   });
   root.addEventListener('click',e=>{

@@ -89,7 +89,10 @@ export function mountPlayerDesk(root,{json,session,mode}) {
     if (!live) {
       badge('Local rehearsal');
       control('inbox').hidden=preview;
-      guide.textContent=ended?'Check the local inbox for a code from this round.':
+      guide.textContent=ended?'Check the local inbox for a code from this round.':game.id==='wagons'?
+        (preview?'Start a rehearsal. ':'')+'Send !join in Try a move. Check the local inbox for the code to your wagon journal. Send !password for a replacement.':
+        game.id==='aisle'?
+        (preview?'Start a rehearsal. ':'')+'Send !join in Try a move. Check that worker’s inbox for a local code. Once on shift, use !password for a replacement.':
         (preview?'Start a rehearsal. ':'')+'Choose a chatter in Try a move and send !join or !password. Check their inbox here for a local code. No Twitch messages are sent.';
       return;
     }
@@ -128,7 +131,9 @@ export function mountPlayerDesk(root,{json,session,mode}) {
         link?'Share the player link in chat.':starting?'Waiting for the temporary HTTPS address.':
         state && !state.tunnelAvailable?'The temporary tunnel is unavailable. You can use your own HTTPS address below.':
         'Opening a link shares only this game’s player page.';
-      const delivery=state && !state.canWhisper?'':' With the link open, Lyv! whispers a code on the first move, !join or !password.';
+      const delivery=game.id==='wagons'?' Claim your wagon with !join before requesting a code or pairing.':
+        game.id==='aisle'?' Clock in with !join before requesting a code or pairing.':
+        state && !state.canWhisper?'':' With the link open, Lyv! whispers a code on the first move, !join or !password.';
       const fallback=state && !state.canWhisper?'Players':'If whispers are unavailable or hit the daily limit of 40, players';
       guide.textContent=action+delivery+' '+fallback+' can open the shared page and paste the !link command from their browser into chat.';
     }

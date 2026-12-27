@@ -147,6 +147,32 @@ test('a fresh round never inherits another player’s route from the same seat',
   assert.equal(next.units[0].walk.y,next.units[0].y);
 });
 
+test('a crowded farm keeps leaders local and draws them behind the names and shop signs',()=>{
+  const crowd=grow(80,'bakery'),plots=grow(80);
+  for(const portrait of [false,true]){
+    const walks=createFarmWalks(),board=crowd(portrait);
+    walks.update(plots(portrait));
+    walks.update(board);
+    const hud=names(board);
+    for(const {walk:{plate},x,y} of board.units){
+      assert.ok(Math.abs(plate.x-x)<board.w/2,'a leader crossed half the farm');
+      assert.ok(Math.abs(plate.y-y)<board.h/2,'a leader crossed half the farm');
+    }
+    assert.equal((hud.match(/data-walk-link=/g)||[]).length,80);
+    assert.ok(hud.lastIndexOf('data-walk-link=')<hud.indexOf('data-nameplate='));
+    assert.ok(hud.lastIndexOf('data-at-rest=')<hud.indexOf('data-farm-place='));
+    for(const dt of [0,.42,.7,.9,1.1,1.4,5]){
+      walks.advance(dt);
+      const boxes=board.units.map(unit=>unit.walk.plate);
+      for(const [i,a] of boxes.entries()){
+        for(const b of boxes.slice(i+1)){
+          assert.ok(2*Math.abs(a.x-b.x)>=a.b+b.b||2*Math.abs(a.y-b.y)>=a.d+b.d,'travellers overlap');
+        }
+      }
+    }
+  }
+});
+
 test('a moving nameplate lifts clear when its worker passes another farmer',()=>{
   const walks=createFarmWalks();
   walks.update(grow(20)(false));

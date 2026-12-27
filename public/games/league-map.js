@@ -159,14 +159,15 @@ function score(s,w,h,v){
   let out=`<g transform="translate(${w/2} 0) scale(${k})">${header}</g>`;
   if(s.winner!=null||s.outcome)return out;
   const top=s.heroes.reduce((n,p)=>p.inactive?n:Math.max(n,p.level),1);
-  const cmds=s.started?['!push','!cut','!guard','!gank top','!hunt','!siege',...(top>=2?['!skill']:[]),...(top>=3?['!dash']:[]),...(top>=4?['!ult']:[]),...(top>=5?['!rally']:[])]:['!join','!class ranger','!push','!gank mid','!league'];
-  const f=v?(top>=5?17.5:18.4):13.3,y=h-(v?32:21),d=f*2.05;
-  const lengths=cmds.map(t=>(t.length*.566+1.72)*f),total=lengths.reduce((a,b)=>a+b,0);
+  const unlocked=['!skill','!dash','!ult','!rally'].slice(0,top-1);
+  const cmds=s.started?['!push','!cut','!guard','!gank top','!hunt','!siege',...unlocked]:['!join','!class ranger','!push','!gank mid','!league'];
+  const f=v?18.4:13.3,y=h-(v?24:17),d=f*1.78;
+  const lengths=cmds.map(t=>(t.length*.566+1.48)*f),total=lengths.reduce((a,b)=>a+b,0);
   let x=(w-total)/2;
   out+=slab(x-6,y-d/2,total+12,d,'#be9654');
   cmds.forEach((cmd,i)=>{
     if(i)out+=path(`M${x} ${y-f*.43}v${f*.86}`,'none','#7a735f');
-    out+=txt(x+lengths[i]/2,y+f*.33,cmd,f,i>5?gold:'#fff8eb');
+    out+=txt(x+lengths[i]/2,y+f*.33,cmd,f,unlocked.includes(cmd)?gold:'#fff8eb');
     x+=lengths[i];
   });
   if(s.started&&s.alert)out+=txt(w/2,y-f*1.58,s.alert,f*.94,gold,'paint-order="stroke" stroke="#061323" stroke-width="3.5"');
@@ -179,6 +180,7 @@ export function leagueLabels(plan){
   const k=v?1.38:1,used=[],bars=[],lines=[],plates=[];
   const bodies=units.map(m=>({x:m.x,y:m.y-m.k*.54,b:m.k*.93,d:m.k*1.08}));
   const surface={w,h,cap:v?62:40,bodies,used};
+  if(s.alert||!s.started)used.push({x:w/2,y:h-(v?53:38),b:Math.min(w,(s.alert?.length||45)*(v?12:9)),d:v?26:19});
   for(const pin of s.pins){
     if(!pin.hp&&pin.type!=='camp')continue;
     const health=pin.type==='camp'&&pin.hp&&(pin.engaged||pin.hp<pin.maxHp);

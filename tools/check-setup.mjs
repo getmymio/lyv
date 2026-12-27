@@ -20,7 +20,30 @@ const required=new Set([
 async function checkFiles(){
   const {publishedGames}=await import('../src/games/room.mjs');
   await import('../server.mjs');
-  for(const id of publishedGames)required.add('public/games/cards/'+id+'.webp');
+  const {gameTracks}=await import('../public/games/game-tracks.js');
+  const {songFile}=await import('../public/games/game-sounds.js');
+  for(const id of publishedGames){
+    required.add('public/games/cards/'+id+'.webp');
+    // A streamer can remove optional music locally. Check the full catalogue
+    // for a release, without preventing an existing silent setup from starting.
+    if(process.argv.includes('--require-media')){
+      for(const index of gameTracks[id].keys())required.add('public/games/music/'+songFile(id,index+1));
+    }
+  }
+  for(const view of ['hall','spire'])required.add('public/games/last-shop-'+view+'.webp');
+  if(process.argv.includes('--require-media')){
+    for(const lesson of ['fourth-seal','crooked-cork','aisle-99','where-the-wagons-were']){
+      for(const ext of ['mp4','vtt'])required.add('public/games/'+lesson+'.'+ext);
+      if(lesson!=='fourth-seal')required.add('public/games/'+lesson+'-vertical.mp4');
+    }
+  }
+  required.add('public/games/cork-guests.webp');
+  for(const backdrop of ['','undermine-','zaun-']){
+    for(const view of ['wide','tall'])required.add('public/games/cork-'+backdrop+view+'.webp');
+  }
+  for(const view of ['valley','pass','forge-wide','forge-tall','keep-wide','keep-tall']){
+    required.add('public/games/seal-'+view+'.webp');
+  }
   for(const name of await readdir(join(root,'public'),{recursive:true})){
     if(!/\.(?:html|js|mjs)$/.test(name)||name.startsWith('vendor'))continue;
     const source=await readFile(join(root,'public',name),'utf8');

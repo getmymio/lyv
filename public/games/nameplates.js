@@ -84,7 +84,20 @@ export function locatePlate(id,size,body,preferred,surface){
      }
    }
    if(!best&&i===widths.length-1){
-     // In a packed corner the first free line may be outside that radius.
+     // Look along the edges of crowded groups before falling back to a
+     // screen-wide search. Starting at the left edge can cross the whole map.
+     for(const r of [...used,...bodies]){
+       const dx=(r.b+bw)/2+3,dy=(r.d+dh)/2+3;
+       if(best){
+         const reach=Math.abs(best.x-hx)+Math.abs(best.y-hy)+1;
+         if(Math.abs(r.x-hx)>dx+reach||Math.abs(r.y-hy)>dy+reach)continue;
+       }
+       const u=clamp(hx,r.x-dx,r.x+dx),v=clamp(hy,r.y-dy,r.y+dy);
+       for(const sign of [-1,1]){
+         tryPlace(r.x+sign*dx,v,0);
+         tryPlace(u,r.y+sign*dy,0);
+       }
+     }
      for(let row=0;row<h/(dh+5)&&!best;row++)for(const sign of [-1,1]){
        for(let col=0;col<=Math.ceil(w/(bw+5));col++){
          tryPlace(bw/2+4+col*(bw+5),hy+sign*row*(dh+5),0,true);

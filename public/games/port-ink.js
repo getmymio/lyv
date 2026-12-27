@@ -97,15 +97,14 @@ function heading(l,s,v,leaders,name){
 }
 function commands(l,s){
   const {w,h,bottom,tall}=l,hot=s.hot+1,n=s.nextHot<0?hot:s.nextHot+1;
-  const picks=['!join','!roll','!roll 2','!buy '+n,'!bid '+hot+' 5','!build '+hot,'!work '+n,'!sell '+hot,'!portfolio'];
-  if(s.round===1){picks[5]='!market '+hot;picks[7]='!game'}
+  const picks=['!join','!roll','!roll 2','!buy '+n,'!bid '+hot+' 5',
+    s.round===1?'!market '+hot:'!build '+hot,'!work '+n,s.round===1?'!game':'!sell '+hot,'!portfolio'];
   let b=rect(0,h-bottom+3,w,bottom,0,ink)+rect(0,h-bottom,w,3,0,'#62e0cf');
   if(s.done)return b+txt(w/2,h-bottom/2,'Final net worth     ·     Cash + property value',25,gold);
   for(const [i,pick] of picks.entries()){
-    const second=tall&&i>4,step=w/(tall?second?4:5:9),a=(second?i-5:i)*step,y=tall?h-(second?28:79):h-32;
-    if(a)b+=rect(a,y-13,1,26,0,'#35647a');
-    if(i===1)b+=rect(a+step/2-69,y-21,138,43,19,gold);
-    b+=txt(a+step/2,y,pick,25,i===0?gold:i===1?ink:i===8?mint:paper,'middle',850);
+    const second=tall&&i>=5,step=w/(tall?second?4:5:picks.length);
+    const x=((second?i-5:i)+.5)*step,y=h-bottom*(tall?second?.25:.74:.5);
+    b+=txt(x,y,pick,25,i<2?gold:i===8?mint:paper,'middle',850);
   }
   return b;
 }

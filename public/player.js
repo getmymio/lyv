@@ -13,6 +13,12 @@ const badges={
   trade:['Archipelago Trade','#ffd175','M3 15H21L17 20H7ZM11 3V15M8 5L4 12H8ZM14 4L19 12H14Z'],
   temple:['City of the Pantheon','#ffe4a0','M2 8L12 2L22 8ZM5 11V18M10 11V18M14 11V18M19 11V18M2 21H22'],
   village:['Forest Village','#ffcd8e'],
+  tower:['Dead Air Tower','#9cf4d4'],
+  lastshop:['Last Shop Before the Boss','#ffcf89'],
+  wagons:['Where the Wagons Were','#ffda8f'],
+  aisle:['Aisle 99','#ffe399'],
+  cork:['The Crooked Cork','#ffcc82','M9 2H15V5H14V9L20 16Q23 22 16 22H8Q1 22 4 16L10 9V5H9ZM9 5H15M6 14Q9 12 12 14T18 14'],
+  seal:['The Fourth Seal','#f5cb80','M4 16L2 5L8 10L12 3L16 10L22 5L20 16ZM5 20H19'],
   metro:['Twitch Metropolis','#72efff','M3 21V9H10V21H3ZM10 21V3H18V21H10ZM18 13H21V21H18M14 7V9M14 13V15'],
   food:['Rival Food Truck Street','#ffcc94','M3 11Q3 4 12 4T21 11ZM3 14H21M4 17H20L18 20H6Z'],
   aram:['Minion MOBA · ARAM Chaos','#8ae0ff','M2 10H22M4 10V5M20 10V5M5 20V10H19V20M9 20V17Q12 12 15 17V20'],
@@ -80,6 +86,57 @@ const emblems={
     '0101011111111110111000100'[i]==='1'?'#ed6a76':'#e8e3bb'))
 };
 const columns=['Warden','Seeker','Mender','Ranger'];
+// The private pass can only load its own markup, styles and script.
+function shopBanner(){
+  return `<svg viewBox="0 0 240 144" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="kiln"><stop stop-color="#ffe5a2"/><stop offset=".44" stop-color="#eb682b"/><stop offset="1" stop-color="#421f30" stop-opacity="0"/></radialGradient>
+      <linearGradient id="bronze" x1="0" y1="0" x2="1" y2=".8"><stop stop-color="#fbd489"/><stop offset=".65" stop-color="#915048"/><stop offset="1" stop-color="#523344"/></linearGradient>
+      <linearGradient id="steel" x1=".3" x2="1" y2=".9"><stop stop-color="#605062"/><stop offset="1" stop-color="#191d2a"/></linearGradient>
+    </defs>
+    <circle cx="130" cy="83" r="114" fill="url(#kiln)"/>
+    <circle cx="130" cy="82" r="59" stroke="#fff0b3" stroke-width=".8" opacity=".54" fill="none"/>
+    ${many(32,i=>`<path fill="#ffce7f" opacity="${i%2?.82:.45}" d="M${24+37*i%198} ${17*i%140}l4-6 -1 5Z"/>`)}
+    ${[-1,1].map(side=>`<g transform="translate(130 0) scale(${side} 1)">
+      <path fill="#181421" d="M0 39 38 56 56 123 113 149H0Z"/>
+      <path fill="url(#bronze)" stroke="#341c2a" stroke-width="2" d="M21 58 44 36 46 12 50 31 66 22 74 4 72 23 85 15 76 28 51 42 56 45 72 43 88 31 81 44 100 41 76 52 53 53 35 70Z"/>
+      <path fill="url(#steel)" d="M0 29 21 43 39 39 31 75 39 107 13 129 0 120Z"/>
+      <path fill="#14141f" d="M2 77 31 62 22 87 28 103 9 118Z"/>
+      <path fill="#ff6034" d="M6 80 27 69 21 81 10 84Z"/>
+      <path fill="#fff7a6" d="M8 80 24 73 18 80 12 82Z"/>
+      <path fill="url(#bronze)" d="M0 26 16 45 43 30 31 64 0 81 4 66 26 57 31 47 10 55 0 43ZM10 120 30 103 27 81 39 107 12 130Z"/>
+      <path fill="#f3ae63" d="M1 27 16 44 43 30 16 48Z"/>
+      <path fill="#462b35" d="M38 126 60 104 101 144H16Z"/>
+      <path fill="#d59050" d="M34 125 60 103 85 131 60 110Z"/>
+    </g>`).join('')}
+    <path fill="#deb26b" d="M130 36 141 66 130 118 119 66Z"/>
+    <path fill="#78423f" d="M130 36 141 66 130 118Z"/>
+    <path fill="#fff1a6" d="M130 44 135 62 130 75 125 62Z"/>
+  </svg>`;
+}
+// A storm-lit skyline drawn locally, including on the player's tunnel.
+function towerBanner(){
+  return `<svg viewBox="0 0 400 124" preserveAspectRatio="xMaxYMin slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#112439"/><stop offset=".67" stop-color="#366778"/><stop offset="1" stop-color="#f29376"/></linearGradient>
+      <radialGradient id="beacon"><stop stop-color="#ffd2a4"/><stop offset=".22" stop-color="#ff705b"/><stop offset="1" stop-color="#ef4a40" stop-opacity="0"/></radialGradient>
+    </defs>
+    <path fill="url(#dusk)" d="M0 0h400v124H0z"/>
+    <circle cx="320" cy="44" r="32" fill="#b6e3de" opacity=".16"/>
+    <circle cx="320" cy="44" r="24" fill="#dbf3df"/>
+    <path fill="#2d4c5b" d="M0 49h241V34h16v41h24V53h15v31h42V41h24V26h13v48h11V62h14v62H0Z"/>
+    <path fill="#182e40" d="M0 72h218V52h27v33h28V70h19v21h54V57h14v45h19V48h16v39h5v40H0Z"/>
+    ${many(58,i=>`<path fill="${i%3?'#f9c28a':'#65cfca'}" opacity=".65" d="M${187+i*19%210} ${86+i*13%35}h4v2h-4z"/>`)}
+    <path fill="none" stroke="#0d1926" stroke-width="1.7" d="M360 72 354 17l-7 55m4-46 6 10-8 10 10 10-11 9m-4-45h20m-14-6h8M354 24V9"/>
+    <path fill="#0c1925" d="M297 124V76h12V62h17V51h14v11h31v13h5v49Z"/>
+    <path stroke="#7fa9a5" d="M307 63h63m-73 13h84"/>
+    ${many(20,i=>`<path fill="${i%7===2?'#f97159':i%5===4?'currentColor':i%3?'#ffbe78':'#26374b'}" d="M${303+i%5*14} ${81+Math.floor(i/5)*12}h9v7h-9z"/>`)}
+    <path fill="#0a1623" d="M0 75h235v16h26V63h18v44h31V94h15v30H0Zm363 49v-23h20V79h17v45Z"/>
+    <path d="M238 24q45 84 91 38m-91-38q42 96 91 38m33 1q13 29 38-28" fill="none" stroke="#0c1925"/>
+    <circle cx="354" cy="10" r="10" fill="url(#beacon)"/>
+    ${many(77,i=>`<path stroke="#bcfaff" opacity=".22" d="M${173+i*31%236} ${i*43%134}l-3 7"/>`)}
+  </svg>`;
+}
 // A static woodcut for the pass. All imagery stays inside the tunnel's
 // existing asset allowlist. No player or session data enters this markup.
 function winterBanner(){
@@ -133,12 +190,77 @@ function theme(id,role='',path='') {
   $('art').dataset.role=role;
   $('art').dataset.path=path;
   const badge=badges[key];
+  if(key==='climber'){
+    document.documentElement.style.removeProperty('--accent');
+    document.documentElement.style.removeProperty('--sky');
+  }
   if(badge){
     document.documentElement.style.setProperty('--accent',badge[1]);
     document.documentElement.style.setProperty('--sky','color-mix(in srgb,'+badge[1]+' 38%, #102338)');
   }
   $('title').textContent=titles[key]||'Chat games';
   document.title=$('title').textContent+' · Lyv! Player pass';
+  if(key==='wagons'){
+    $('art').innerHTML=`<svg viewBox="0 0 180 132">
+      <ellipse cx="93" cy="115" rx="68" ry="8" fill="#16242c88"/>
+      ${dot(125,46,36,'#ffcc7830')}
+      ${rect(39,47,102,47,6,'#bc6f35')}
+      ${p('M29 60Q31 18 62 18H111Q140 18 148 60Z','#bb4c31')}
+      ${p('M45 57Q53 27 65 22M74 57Q79 28 82 22M104 57Q104 28 100 22M133 57Q129 31 116 22','none',cream,10)}
+      ${rect(28,57,122,7,3,gold)}
+      ${rect(54,68,24,21,3,'#ffecaa')}
+      ${p('M66 69V88M55 79H77M98 93V78Q98 67 108 67T118 78V93Z','#255857')}
+      ${rect(30,92,120,7,2,'#754534')}
+      ${[57,120].map(x=>dot(x,102,16,dark)+dot(x,102,12,'#e8ab60')+dot(x,102,7,'#874931')+dot(x,102,3,cream)).join('')}
+      ${p('M142 65V75M135 91Q137 87 137 83A6 6 0 0 1 149 83Q149 87 152 91Z',gold)}
+      ${dot(144,94,3,cream)}
+    </svg>`;
+    return;
+  }
+  if(key==='aisle'){
+    // A shopping basket, bread and a carton of milk. Keep the pass self-contained.
+    $('art').innerHTML=`<svg viewBox="0 0 174 125">
+      <ellipse cx="88" cy="106" rx="64" ry="8" fill="#0e241e66"/>
+      ${p('M56 78 31 31Q26 18 37 13T54 19L83 71Z','#efab50')}
+      ${p('M38 33 50 23M45 47 57 37M52 60 64 50','none',cream,4)}
+      ${p('M89 68V32L102 18H124L136 32V68Z',cream)}
+      ${p('M89 32H136M124 18 113 32V68H136V32','#82c9d7')}
+      ${rect(101,13,23,7,2,'#539fc3')}
+      ${dot(101,46,7,'#4293ba')}
+      ${p('M23 62H150L138 99Q136 105 128 105H47Q39 105 37 99Z','#15906e')}
+      ${rect(20,56,134,12,4,gold)}
+      ${p('M54 77 57 95M76 77 77 95M98 77 97 95M120 77 117 95','none','#0b4f42',7)}
+      ${p('M47 61 82 26Q86 22 90 26L127 61','none',dark,9)}
+      ${p('M47 61 82 26Q86 22 90 26L127 61','none',cream,4)}
+    </svg>`;
+    return;
+  }
+  if(key==='cork'){
+    $('art').innerHTML=`<svg viewBox="0 0 180 134">
+      <defs><linearGradient id="hush" x2=".3" y2="1">
+        <stop stop-color="#d6fff0"/><stop offset=".4" stop-color="#23dbc0"/><stop offset="1" stop-color="#126683"/>
+      </linearGradient></defs>
+      <circle cx="99" cy="72" r="54" fill="#ffb44112" stroke="#eb9f5655"/>
+      <g transform="rotate(13 95 65)">
+        <path d="M80 9h31l-4 21H84Z" fill="#cf8c52" stroke="#ffd89a" stroke-width="3"/>
+        <path d="M77 25h36v8h-5v19a36 36 0 1 1-26 0V33h-5Z" fill="#164552" stroke="#fff0c1" stroke-width="3"/>
+        <path d="M64 81q13-11 31-3t31-3a32 32 0 1 1-62 6" fill="url(#hush)"/>
+        <path d="M71 84q-1-11 14-21M84 38h22" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/>
+        <circle cx="111" cy="51" r="12" fill="#a72c2d" stroke="#ffd083" stroke-width="3"/>
+        <path d="M111 43l4 8-4 7-4-7Z" fill="#ffd17a"/>
+      </g>
+      <path fill="#ffda8d" d="M40 53l4 10 9 3-9 3-4 10-3-10-10-3 10-3Zm103 32 3 7 7 2-7 2-3 7-2-7-7-2 7-2Z"/>
+    </svg>`;
+    return;
+  }
+  if(key==='lastshop'){
+    $('art').innerHTML=shopBanner();
+    return;
+  }
+  if(key==='tower'){
+    $('art').innerHTML=towerBanner();
+    return;
+  }
   if(key==='estate'){
     $('art').innerHTML=`<svg viewBox="0 0 180 120">
       <circle cx="98" cy="58" r="48" fill="#fcbd59"/>
@@ -251,6 +373,9 @@ function signedOut(reason='') {
   session=false; choiceKey=statsKey='';
   resetChallenge(); mode(false); $('name').value='';
   if(document.querySelector('main').classList.contains('port'))clearPort();
+  clearClimb();
+  clearShop();
+  clearTower();
   document.querySelector('main').classList.remove('playing','adventure','winter','league','port');
   clearLeague();
   clearWinter();
@@ -276,13 +401,133 @@ function populate(list,entries) {
     if(list.id==='situation'||list.id==='vitals')pair.dataset.stat=label;
     const dt=document.createElement('dt'),dd=document.createElement('dd');
     dt.textContent=label; dd.textContent=value; pair.append(dt,dd);
-    const ratio=/^(\d+)\/(\d+)$/.exec(value);
+    const ratio=/^(\d+(?:\.\d+)?)\/(\d+)$/.exec(value);
     if(ratio&&Number(ratio[2])>0) {
       const bar=document.createElement('meter');
       bar.setAttribute('aria-hidden','true');bar.max=Number(ratio[2]);bar.value=Number(ratio[1]);dd.append(bar);
     }
     return pair;
   }));
+}
+function clearClimb(){
+  $('climb').hidden=$('climb-rivals').hidden=true;
+  $('climb-rivals').open=false;
+  document.querySelector('main').classList.remove('climber');
+  for(const id of ['position','window','levels','slide','line','report','targets']){
+    const field=$('climb-'+id);
+    field.replaceChildren();
+    field.removeAttribute('data-risk');
+  }
+  setText('mine-heading','My stats');
+  setText('group-heading','Shared progress');
+  setText('copy-help','Tap to copy, then paste in the stream’s chat.');
+  resetCopy();
+  notice('');
+}
+function updateClimb({personal,shared,phase,score,players,note}){
+  const mine=new Map(personal.map(({label,value})=>[label,value]));
+  const mountain=new Map(shared.map(({label,value})=>[label,value]));
+  const ridge=mine.has('West ridge')?'Left':mine.has('East ridge')?'Right':'';
+  const status=ridge?ridge+' ridge':mine.has('Escaped')?'Escaped':'Fallen';
+  const active=!!ridge&&phase!=='ended';
+  const level=Number(mine.get('Ledge'));
+  const slide=mountain.get('Avalanche');
+  const rise=mountain.get('Line rises');
+  const rescue=mountain.get('Escape window');
+  const next=Number(mountain.get('Lowest safe'))+1;
+  const seconds=Number.parseInt(slide?.split(' in ')[1],10);
+  const exposed=active&&slide?.startsWith(ridge)&&mine.get('Route')!=='Anchored';
+  const showSlide=active&&slide&&(!rescue||seconds<=Number.parseInt(rescue,10));
+  const showRise=active&&rise&&(!rescue||Number.parseInt(rise,10)<=Number.parseInt(rescue,10));
+  $('climb').hidden=false;
+  setText('climb-position','Ledge '+level+' · '+status);
+  setText('climb-window',phase==='ended'?note:rescue?'Rescue · '+rescue+' left':'Summit 28');
+  populate($('climb-levels'),['Stamina','Frost','Route'].map(label=>({label,value:mine.get(label)})));
+  $('climb-levels').children[1].toggleAttribute('data-risk',Number.parseInt(mine.get('Frost'),10)>=2);
+  setText('climb-slide',showSlide?'Avalanche · '+slide:'');
+  $('climb-slide').toggleAttribute('data-risk',!!showSlide&&exposed&&seconds<=8);
+  setText('climb-line',showRise?(level<next?'Reach ledge ':'Red line rises to ')+next+' in '+rise:'');
+  $('climb-line').toggleAttribute('data-risk',!!showRise&&level<next);
+  setText('climb-report',mine.get('Last action'));
+  if(phase==='open')setText('prompt',mine.get('Next move')||'');
+  setText('mine-heading','Your climb');
+  setText('group-heading','Mountain');
+  setText('copy-help','Copy and send in Twitch chat.');
+  stats('personal',[{label:'Score',value:score},...personal.filter(({label})=>
+    !['Ledge','Stamina','Route','Frost','Next step','Next move','Last action'].includes(label))]);
+  stats('shared',[{label:'Players',value:players},...shared.filter(({label})=>
+    !['Avalanche','Line rises','Escape window'].includes(label))]);
+}
+function clearShop(){
+  $('shop').hidden=true;
+  document.querySelector('main').classList.remove('lastshop');
+  for(const field of ['bench','phase','levels','report'])$('shop-'+field).replaceChildren();
+  setText('mine-heading','My stats');
+  setText('group-heading','Shared progress');
+}
+function updateShop({personal,shared,phase,score,players,label,note}){
+  const mine=new Map(personal.map(({label,value})=>[label,value]));
+  const raid=new Map(shared.map(({label,value})=>[label,value]));
+  const rush=Number.parseInt(mine.get('Rush'),10);
+  $('shop').hidden=false;
+  setText('user',label+' · '+score+' pts');
+  setText('shop-bench','Bench '+mine.get('Bench')+' · '+mine.get('Job'));
+  setText('shop-phase',phase==='ended'?note:raid.get('Phase'));
+  if(phase==='open'){
+    setText('phase','Round '+raid.get('Round')+' · '+raid.get('Threat'));
+    setText('prompt','Raid focus '+raid.get('Focus')+'. '+(rush?'Your next '+(rush===1?'action counts':'two actions count')+' twice.':
+      'Work repeats every six seconds. Three sparks unlock !rush.'));
+  }
+  populate($('shop-levels'),['Party','Boss','Sparks'].map(label=>({label,value:raid.get(label)??mine.get(label)})));
+  setText('shop-report',phase==='ended'?'':mine.get('Last action'));
+  setText('mine-heading','Your shift');
+  setText('group-heading','Party stock');
+  stats('personal',[{label:'Shopkeepers',value:players},...personal.filter(({label})=>
+    ['Rush','Deliveries','My actions'].includes(label))]);
+  stats('shared',shared.filter(({label})=>!['Party','Boss','Phase','Round','Focus','Threat'].includes(label)));
+}
+function clearTower(){
+  $('tower').hidden=true;
+  document.querySelector('main').classList.remove('tower','infected');
+  for(const field of ['room','wave','levels','order','incoming','report'])$('tower-'+field).replaceChildren();
+  setText('mine-heading','My stats');
+  setText('group-heading','Shared progress');
+  setText('copy-help','Tap to copy, then paste in the stream’s chat.');
+}
+function updateTower({personal,shared,phase,score,players,label,note}){
+  const mine=new Map(personal.map(({label,value})=>[label,value]));
+  const radio=new Map(shared.map(({label,value})=>[label,value]));
+  const infected=mine.get('Status')==='Infected';
+  document.querySelector('main').classList.toggle('infected',infected);
+  $('tower').hidden=false;
+  if(phase==='open'){
+    const seconds=Number.parseInt(radio.get('Blackout'),10);
+    setText('phase','Blackout in '+Math.floor(seconds/60)+'∶'+String(seconds%60).padStart(2,'0'));
+    setText('prompt',infected?'Mark a door or jam a channel. The horde locks its targets 24s before impact.':
+      'Power the radio or protect a door. Work repeats every six seconds.');
+  }
+  setText('user',label+' · Channel '+mine.get('Channel'));
+  setText('tower-room','Room '+mine.get('Room')+' · '+mine.get('Status'));
+  setText('tower-wave',phase==='ended'?note:'Attack in '+radio.get('Attack'));
+  const measures=infected?['Survivors','Infected','Radio']:['Health','Door','Supplies','Radio'];
+  populate($('tower-levels'),measures.map(label=>({label,value:radio.get(label)??mine.get(label)})));
+  const meter=document.createElement('meter');
+  meter.setAttribute('aria-hidden','true');
+  meter.max=100;
+  meter.value=Number.parseInt(radio.get('Radio'),10);
+  $('tower-levels').lastElementChild.lastElementChild.append(meter);
+  setText('tower-order',mine.get('Order'));
+  const damage=Number(mine.get('Incoming'));
+  setText('tower-incoming',phase==='ended'||infected?'':damage+(damage===1?' hit':' hits')+' incoming');
+  $('tower-incoming').toggleAttribute('data-risk',damage>Number.parseInt(mine.get('Door'),10));
+  setText('tower-report',phase==='ended'?'':mine.get('Last action'));
+  setText('mine-heading','Your record');
+  setText('group-heading','Tower watch');
+  setText('copy-help','Tap to copy, then paste in Twitch chat.');
+  stats('personal',[{label:'Score',value:score},...personal.filter(({label})=>
+    ['My actions','Rescues','Survivor points','Infected points'].includes(label))]);
+  stats('shared',[{label:'Players',value:players},...shared.filter(({label})=>
+    ![...measures,'Attack','Blackout'].includes(label))]);
 }
 function clearLeague(){
   $('league').hidden=true;
@@ -565,6 +810,48 @@ function updatePort({choices,personal,shared,phase,players}){
   }
   showDistrict();
 }
+const aisleJobs={
+  '!cover':'Take the next urgent job','!me':'Find my apron','!help':'Show useful jobs',
+  '!perk wheels':'Faster detours','!perk scan':'Faster trolley scans','!perk eye':'Get a clue when counting'
+};
+function aisleChoice(choice){
+  const {cmd}=choice;
+  const [verb,,option]=cmd.split(' ');
+  const label=aisleJobs[cmd]??({
+    '!till':option==='express'?'Serve singles first':option==='big'?'Serve trolleys first':'Work the checkout',
+    '!stock':option==='long'?'Reserve the detour':'Fill the shelf',
+    '!dock':option==='check'?'Count the delivery':'Unload a delivery',
+    '!lift':option==='cold'?'Move chilled goods first':'Move a pallet',
+    '!count':'Check missing stock','!watch':'Watch for an unpaid basket','!verify':'Check the basket',
+    '!trace':'Trace the delivery','!deal':'Discount this shelf','!label':'Correct a price','!clear':'Clear the exit',
+    '!rush':'Accept a rush ticket','!drop':'Abandon the ticket and take a warning'
+  })[verb];
+  return label?{...choice,label}:choice;
+}
+
+function clockTime(shift){
+  if(!/^\d+s$/.test(shift))return shift;
+  const seconds=parseInt(shift,10);
+  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+}
+
+function wagonChoice(choice,_,choices){
+  const [verb,,arg]=choice.cmd.split(' ');
+  if(verb==='!gift'){
+    const other=choices.find(c=>c.cmd!==choice.cmd&&c.cmd.startsWith('!gift '));
+    const tool=other?.cmd.split(' ')[2];
+    return {...choice,label:tool?'Give '+arg+' · Keep '+tool:'Give this tool'};
+  }
+  const label={
+    '!lend':arg?'Help wagon #'+arg:'Find a neighbour',
+    '!trail':'Follow your clue','!echo':'Rig a solo rescue','!row':'Row your guest across',
+    '!water':'Water your tree','!pick':'Harvest when ripe','!beam':'Aim the beacon at '+arg,
+    '!fish':'Catch a reed','!forage':'Gather a berry','!plant':'Grow a bloom',
+    '!build':({pond:'Reed + bloom · Duck',nest:'Reed + berry · Pigeon',garden:'Berry + bloom · Bee'})[arg]
+  }[verb];
+  return label?{...choice,label}:choice;
+}
+
 function commands(choices,hero,turn,step,mode='') {
   if(hero&&seenTurn!==turn){seenTurn=turn;$('room-number').value=$('ally-number').value='';choiceKey='';}
   const key=JSON.stringify([hero,choices,step,mode]);
@@ -573,13 +860,27 @@ function commands(choices,hero,turn,step,mode='') {
   $('copy-help').hidden=!choices.length;
   $('choices').hidden=!choices.length;
   if(hero){dungeonChoices=choices;selectCommands();}
-  else if(step||mode==='port'){
-    const suggestOrder=mode==='league'||mode==='port';
+  else if(step||(mode&&mode!=='league')){
+    const suggestOrder=mode!=='';
+    if(mode==='aisle')choices=choices.map(aisleChoice);
+    if(mode==='wagons')choices=choices.map(wagonChoice);
+    if(mode==='climber'){
+      const targeted=c=>/^!push \d+$/.test(c.cmd);
+      const targets=choices.filter(targeted);
+      $('climb-rivals').hidden=!targets.length;
+      if(!targets.length)$('climb-rivals').open=false;
+      buttons(targets,false,$('climb-targets'));
+      choices=choices.filter(c=>!targeted(c)).map(c=>{
+        if(c.cmd==='!brace')return {...c,label:'Anchor · +2 stamina'};
+        if(c.cmd==='!rest')return {...c,label:'−1 frost · +4 stamina'};
+        return c;
+      });
+    }
     const next=choices.find(c=>c.cmd===step);
     $('winter-stay').hidden=suggestOrder||!!next||!choices.length||step.startsWith('!');
     setText('winter-stay',$('winter-stay').hidden?'':step);
     const focused=$('choices').contains(document.activeElement)&&document.activeElement.querySelector('code')?.textContent;
-    const ordered=mode==='port'||!next?choices:[next,...choices.filter(c=>c!==next)];
+    const ordered=mode==='port'||mode==='lastshop'||!next?choices:[next,...choices.filter(c=>c!==next)];
     buttons(ordered,mode==='port');
     if(next){
       const recommended=$('choices').children[ordered.indexOf(next)];
@@ -595,8 +896,8 @@ function commands(choices,hero,turn,step,mode='') {
     }
   }else buttons(choices);
 }
-function buttons(choices,showPrizes=false){
-  $('choices').replaceChildren(...choices.map(({cmd,label,detail})=>{
+function buttons(choices,showPrizes=false,list=$('choices')){
+  list.replaceChildren(...choices.map(({cmd,label,detail})=>{
     const button=document.createElement('button');
     button.type='button'; button.className='choice';
     button.setAttribute('aria-label','Copy '+cmd+' · '+label+(showPrizes&&detail?' · '+detail:''));
@@ -619,6 +920,18 @@ function show(data) {
   if(!session) { resetChallenge(); $('name').value=''; setText('pair-error',''); setText('error',''); }
   session=true;
   const main=document.querySelector('main');
+  const climb=id==='climber'&&personal.some(row=>row.label==='Frost');
+  if(!climb&&main.classList.contains('climber'))clearClimb();
+  main.classList.toggle('climber',climb);
+  const shop=id==='lastshop';
+  const court=id==='seal';
+  const aisle=id==='aisle';
+  const wagons=id==='wagons';
+  if(!shop&&main.classList.contains('lastshop'))clearShop();
+  main.classList.toggle('lastshop',shop);
+  const tower=id==='tower';
+  if(!tower&&main.classList.contains('tower'))clearTower();
+  main.classList.toggle('tower',tower);
   const port=id==='estate';
   if(!port&&main.classList.contains('port'))clearPort();
   main.classList.toggle('port',port);
@@ -639,15 +952,17 @@ function show(data) {
   $('code').value='';
   theme(id,role,hero?personal.find(item=>item.label==='Path')?.value:'');
   $('phase').dataset.phase=phase;
-  const left=league&&shared.find(row=>row.label==='Time left')?.value;
-  setText('phase',phase==='ended'?'Game over':phase==='paused'?'Paused':left?left+' remaining':'In play');
-  setText('user',data.number?'#'+data.number+'  '+label:label);
+  const left=aisle?clockTime(shared.find(row=>row.label==='Shift')?.value):league&&shared.find(row=>row.label==='Time left')?.value;
+  const departure=wagons&&shared.find(row=>row.label==='Departure')?.value;
+  const journey=departure&&(/^\d+s$/.test(departure)?clockTime(departure)+' to departure':departure);
+  setText('phase',phase==='ended'?'Game over':phase==='paused'?'Paused':journey||(left?left+' remaining':'In play'));
+  setText('user',aisle||wagons?(wagons?'Wagon #':'Apron #')+String(data.number).padStart(2,'0')+' · '+label:data.number?'#'+data.number+'  '+label:label);
   setText('message','');
   for (const name of ['score','turn','players','prompt','hint','note']) setText(name,data[name]);
   setText('turn-label',data.cooldownMs?'Cooldown':'Turn');
   if(data.cooldownMs)setText('turn',data.cooldownMs/1000+'s');
   else if(hero&&phase!=='ended')setText('turn',data.turn+1);
-  $('note').parentElement.hidden=!data.note;
+  $('note').parentElement.hidden=climb||tower||shop||!data.note;
   $('hint').parentElement.hidden=!hint;
   if(port){
     $('prompt').hidden=phase!=='open';
@@ -655,7 +970,74 @@ function show(data) {
     return updatePort(data);
   }
   const signature=JSON.stringify([id,phase,hero&&choices.length>0,personal,shared]);
-  if(winter){
+  if(wagons){
+    setText('mine-heading','My wagon');
+    setText('group-heading','Caravan journal');
+    if(phase==='open'){
+      const mine=new Map(personal.map(row=>[row.label,row.value]));
+      const stop=shared.find(row=>row.label==='Stop')?.value;
+      const trail=choices.some(c=>c.cmd.startsWith('!trail '))&&mine.get('Trail');
+      const clue=trail?'Clue · '+trail:mine.get('Signal')?'Signal · '+mine.get('Signal'):'Packed '+mine.get('Pack');
+      setText('prompt',[stop,clue,mine.get('Next step')].filter(Boolean).join(' · '));
+      const supplies=mine.get('Supplies'),homes=mine.get('Homes');
+      const journal=[supplies&&supplies!=='Empty'&&('Carrying '+supplies),homes&&homes!=='None yet'&&('Built '+homes)].filter(Boolean);
+      if(journal.length){
+        setText('hint',[hint,...journal].join(' · '));
+        $('hint').parentElement.hidden=false;
+      }
+    }
+  }
+  if(aisle){
+    const mine=new Map(personal.map(row=>[row.label,row.value]));
+    setText('mine-heading','My shift');
+    setText('group-heading','Branch receipt');
+    if(phase==='open'&&choices.length){
+      const lot=mine.get('Lot'),eta=mine.get('Handoff'),rush=mine.get('Rush');
+      const handoff=[mine.get('Job'),lot&&lot!=='—'?'Lot '+lot:'',/^\d+s$/.test(eta)?'Handoff in '+eta:eta,
+        rush&&rush!=='None'?rush:''].filter(Boolean);
+      if(handoff.length)setText('prompt',handoff.join(' · '));
+    }
+  }
+  if(id==='cork'){
+    const mine=new Map(personal.map(row=>[row.label,row.value]));
+    const ticket=shared.find(row=>row.label==='Ticket')?.value;
+    setText('turn-label','Ticket');
+    setText('turn',ticket??'—');
+    const closed=mine.get('Citations')==='2/2';
+    if(phase==='open'){
+      const warning=mine.get('Warning deadline');
+      setText('prompt',closed?'Your stall has closed. The next night starts with a fresh licence.':
+        warning?'Bottle returned · '+mine.get('Liability')+' · '+warning+' · Remedy · '+mine.get('Remedy'):
+        [data.prompt,'Dose · '+mine.get('Queued dose'),'Remedy · '+mine.get('Remedy')].join('   /   '));
+      setText('hint',warning?
+        data.prompt+' · Dose · '+mine.get('Queued dose')+' · '+mine.get('Citations')+' citations':
+        mine.get('Purse')+' · '+mine.get('Citations')+' citations · '+mine.get('Recall slips')+' slips · '+mine.get('Pearl')+' pearl');
+    }
+  }
+  if(court){
+    const mine=new Map(personal.map(row=>[row.label,row.value]));
+    const board=new Map(shared.map(row=>[row.label,row.value]));
+    const state=mine.get('Status');
+    const debt=mine.get('Debt');
+    if(phase==='open'){
+      setText('prompt',state==='out'?'Your banner has fallen. Join the next election.':
+        state==='captive'?'Captured. Ask another captain to send !ransom '+data.number+'.':
+        [mine.get('Court'),mine.get('Order'),board.get('City'),board.get('Next clash')].filter(Boolean).join(' · '));
+      setText('hint',debt&&debt!=='None'?'Your next service point goes to '+debt+'.':
+        state==='wounded'?'One more rout risks capture. Check the suggested order.':
+        [board.get('Seals'),mine.get('Last action')].filter(Boolean).join(' · '));
+    }
+  }
+  if(climb){
+    statsKey='';
+    updateClimb(data);
+  }else if(shop){
+    statsKey='';
+    updateShop(data);
+  }else if(tower){
+    statsKey='';
+    updateTower(data);
+  }else if(winter){
     statsKey='';
     updateWinter(data);
   }else if(statsKey!==signature) {
@@ -663,21 +1045,24 @@ function show(data) {
     if(hero)updateHero(data,role);
     else if(league)updateLeague(data);
     else {
-      stats('personal',personal.filter(item=>item.label!=='Points'||Number(item.value)!==Number(data.score)));
+      const job=aisle&&personal.find(row=>row.label==='Job')?.value;
+      stats('personal',personal.filter(item=>item.label!==job&&(item.label!=='Points'||Number(item.value)!==Number(data.score))));
       stats('shared',shared);
     }
   }
   const open=phase==='open';
-  setText('actions',open?'Play in chat':phase==='ended'?'Round complete':'Game paused');
+  setText('actions',open?climb&&!choices.length?'Climb complete':'Play in chat':phase==='ended'?'Round complete':'Game paused');
   $('prompt').hidden=!open;
   if(winter&&!open)$('winter-stay').hidden=true;
-  commands(open?choices:[],hero,data.turn,(winter||league)&&open?personal.find(row=>row.label==='Next step')?.value:undefined,league?'league':'');
+  const mode=(aisle||wagons||id==='cork')?id:court?'seal':climb?'climber':league?'league':tower?'tower':shop?'lastshop':'';
+  const step=(winter||mode)&&open?personal.find(row=>row.label===(aisle?'Next order':'Next step'))?.value:undefined;
+  commands(open?choices:[],hero,data.turn,step,mode);
 }
 function schedule(delay) {
   clearTimeout(timer);
   if(document.hidden) return;
   if(expiry) timer=setTimeout(()=>post('claim'),delay||2000);
-  else if(session) timer=setTimeout(()=>post('status'),delay||3000);
+  else if(session) timer=setTimeout(()=>post('status'),delay||(!$('climb').hidden&&$('phase').dataset.phase==='open'?1000:3000));
 }
 async function post(action,body={}) {
   clearTimeout(timer);
