@@ -6,7 +6,19 @@ import {join} from 'node:path';
 import {createGameRoom,games} from '../src/games/room.mjs';
 import {gameCue,gameSound} from '../public/games/game-sounds.js';
 import {createGameAudio} from '../public/games/game-audio.js';
-const titles=['farm','rift','climber','village','estate','dungeon','tower','lastshop','seal','cork','aisle','wagons','boss','millwater','borrowed-walls'];
+const titles=['farm','rift','climber','village','estate','dungeon','tower','lastshop','seal','cork','aisle','wagons','boss','millwater','borrowed-walls','ferry-hungry'];
+
+test('Ferry Hungry plays only fresh kitchen events and gives heat priority over a delivery',()=>{
+  const frame=(...kinds)=>({id:'ferry-hungry',phase:'open',scene:{ferry:{events:kinds.map((kind,i)=>({id:i+1,kind}))}}});
+  const a=frame('cook'),b=frame('cook','dish'),c=frame('cook','dish','heat','dish');
+  assert.equal(gameCue(null,a),null);
+  assert.equal(gameCue(frame(),a),'move');
+  assert.equal(gameCue(a,b),'reward');
+  assert.equal(gameCue(b,c),'danger');
+  assert.equal(gameCue(c,structuredClone(c)),null);
+  assert.equal(gameCue({...b,phase:'paused'},c),null);
+  assert.equal(gameCue(a,frame('cook','reject')),null);
+});
 
 test('Borrowed Walls sounds one horn per event and one shelter latch without a music request',t=>{
   const id='borrowed-walls';
@@ -196,8 +208,9 @@ test('Game mix is host-controlled, independent per game and saved through restar
   const mix={music:0,effects:94,output:'portrait'};
   for(const id of titles){
     const {track,songs,...base}=room.snapshot().preview[id].mix;
-    assert.equal(track,id!=='borrowed-walls');
-    if(id==='borrowed-walls')assert.deepEqual(songs,[]);
+    const effectsOnly=['borrowed-walls','ferry-hungry'].includes(id);
+    assert.equal(track,!effectsOnly);
+    if(effectsOnly)assert.deepEqual(songs,[]);
     else assert.ok(songs.includes(base.song),'The selected song must exist on disk for '+id);
     assert.deepEqual(base,{music:45,effects:65,output:'landscape',song:1});
   }

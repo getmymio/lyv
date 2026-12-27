@@ -16,6 +16,7 @@ const badges={
   tower:['Dead Air Tower','#9cf4d4'],
   lastshop:['Last Shop Before the Boss','#ffcf89'],
   millwater:['Millwater','#e8bb70'],
+  'ferry-hungry':['Ferry Hungry','#ffbd63'],
   'borrowed-walls':['Borrowed Walls','#ffd187'],
   boss:['Boss, Catch!','#62efe5'],
   wagons:['Where the Wagons Were','#ffda8f'],
@@ -203,6 +204,18 @@ function theme(id,role='',path='') {
   }
   $('title').textContent=titles[key]||'Chat games';
   document.title=$('title').textContent+' · Lyv! Player pass';
+  if(key==='ferry-hungry'){
+    $('art').innerHTML=`<svg viewBox="0 0 180 132">
+      ${dot(88,65,58,'#61dad722')}
+      ${p('M21 111Q38 100 56 111T92 111T128 111T164 111','none','#64e1df',6)}
+      ${p('M26 56H154Q144 104 90 104Q35 104 26 56Z','#db5038',cream,4)}
+      ${p('M35 72Q88 101 146 72','none',gold,5)}
+      ${p('M97 61L142 11M111 63L163 20','none',gold,5)}
+      ${dot(64,47,23,cream)+dot(68,46,13,gold)}
+      ${rect(22,53,136,10,5,cream)+star(44,19,.6,cream)}
+    </svg>`;
+    return;
+  }
   if(key==='borrowed-walls'){
     $('art').innerHTML=`<svg viewBox="0 0 180 132">
       ${dot(96,58,53,'#b7e3ff22')}
@@ -402,6 +415,7 @@ function signedOut(reason='') {
   $('code').value='';
   $('phase').removeAttribute('data-phase');
   setText('phase','Your game');
+  if(game==='ferry-hungry')setText('gate-intro','Type !join in chat to claim a stove. Pair to see your pan and partners, then copy orders into chat.');
   if(game==='borrowed-walls')setText('gate-intro','Claim a cottage with !join in chat before pairing. Check your supplies here and send orders in chat.');
   setText('message',reason);
   notice('');
@@ -990,6 +1004,15 @@ function show(data) {
     return updatePort(data);
   }
   const signature=JSON.stringify([id,phase,hero&&choices.length>0,personal,shared]);
+  const shuttered=id==='ferry-hungry'&&personal.some(row=>row.label==='Scorches'&&parseInt(row.value,10)>=2);
+  if(id==='ferry-hungry'){
+    setText('mine-heading','My stove');
+    setText('group-heading','Ferry service');
+    setText('user','Stove '+String(data.number).padStart(2,'0')+' · '+label);
+    const pan=new Map(personal.map(row=>[row.label,row.value]));
+    if(phase==='open')setText('prompt',shuttered?'Two burns. Your stove is closed.':
+      [pan.get('Pan'),pan.get('Heat'),pan.get('Queue')].filter(item=>item&&item!=='None').join(' · '));
+  }
   const lostHouse=id==='borrowed-walls'&&personal.some(row=>row.label==='Roof'&&row.value==='lost');
   if(id==='borrowed-walls'){
     setText('mine-heading','My household');
@@ -1102,10 +1125,10 @@ function show(data) {
     }
   }
   const open=phase==='open';
-  setText('actions',open?lostHouse?'Spectating':climb&&!choices.length?'Climb complete':'Play in chat':phase==='ended'?'Round complete':'Game paused');
+  setText('actions',open?lostHouse||shuttered?'Spectating':climb&&!choices.length?'Climb complete':'Play in chat':phase==='ended'?'Round complete':'Game paused');
   $('prompt').hidden=!open;
   if(winter&&!open)$('winter-stay').hidden=true;
-  const mode=(aisle||wagons||id==='cork'||id==='borrowed-walls')?id:court?'seal':climb?'climber':league?'league':tower?'tower':shop?'lastshop':'';
+  const mode=(aisle||wagons||id==='cork'||id==='borrowed-walls'||id==='ferry-hungry')?id:court?'seal':climb?'climber':league?'league':tower?'tower':shop?'lastshop':'';
   const step=(winter||mode)&&open?personal.find(row=>row.label===(aisle?'Next order':'Next step'))?.value:undefined;
   commands(open?choices:[],hero,data.turn,step,mode);
 }

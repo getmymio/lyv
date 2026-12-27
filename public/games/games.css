@@ -115,10 +115,10 @@
 .gm-models.gm-flight .gm-planes canvas[data-depth="2"],
 .gm-models.gm-flight .gm-planes canvas[data-depth="3"] { filter:blur(.23cqw); }
 .gm-models.gm-flight .gm-planes canvas[data-depth="4"] { filter:blur(.12cqw); }
-.gm-screen:is([data-game=tower],[data-game=lastshop],[data-game=seal],[data-game=cork],[data-game=aisle],[data-game=wagons],[data-game=boss],[data-game=millwater],[data-game=borrowed-walls]) :is(.gm-head,.gm-options,.gm-notice) { display:none; }
-.gm-screen:is([data-game=tower],[data-game=lastshop],[data-game=seal],[data-game=cork],[data-game=aisle],[data-game=wagons],[data-game=boss],[data-game=millwater],[data-game=borrowed-walls]) .gm-picture::after { display:none; }
-.gm-screen:is([data-game=tower],[data-game=lastshop],[data-game=seal],[data-game=cork],[data-game=aisle],[data-game=wagons],[data-game=boss],[data-game=millwater],[data-game=borrowed-walls]) .gm-picture { filter:none; }
-.gm-tower,.gm-lastshop,.gm-seal-canvas,.gm-cork-canvas,.gm-aisle-canvas,.gm-wagons-canvas,.gm-boss-canvas,.gm-millwater-canvas,.gm-borrowed-walls-canvas { display:block; width:100%; height:100%; }
+.gm-screen:is([data-game=tower],[data-game=lastshop],[data-game=seal],[data-game=cork],[data-game=aisle],[data-game=wagons],[data-game=boss],[data-game=millwater],[data-game=borrowed-walls],[data-game=ferry-hungry]) :is(.gm-head,.gm-options,.gm-notice) { display:none; }
+.gm-screen:is([data-game=tower],[data-game=lastshop],[data-game=seal],[data-game=cork],[data-game=aisle],[data-game=wagons],[data-game=boss],[data-game=millwater],[data-game=borrowed-walls],[data-game=ferry-hungry]) .gm-picture::after { display:none; }
+.gm-screen:is([data-game=tower],[data-game=lastshop],[data-game=seal],[data-game=cork],[data-game=aisle],[data-game=wagons],[data-game=boss],[data-game=millwater],[data-game=borrowed-walls],[data-game=ferry-hungry]) .gm-picture { filter:none; }
+.gm-tower,.gm-lastshop,.gm-seal-canvas,.gm-cork-canvas,.gm-aisle-canvas,.gm-wagons-canvas,.gm-boss-canvas,.gm-millwater-canvas,.gm-borrowed-walls-canvas,.gm-ferry-hungry-canvas { display:block; width:100%; height:100%; }
 .gm-screen[data-game=nonogram] { --tone:#82f6cd !important; }
 .gm-screen[data-style="6"] { font-family:Consolas,"Courier New",monospace; }
 .gm-screen[data-style="6"] .gm-picture::after { background-image:none; box-shadow:none; }

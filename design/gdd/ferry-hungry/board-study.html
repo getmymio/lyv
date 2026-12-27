@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferry Hungry · Broadcast study</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#fff4d7;--gold:#ffbf55;--ink:#091c25;--line:#345260}
+body{max-width:1780px;margin:auto;padding:clamp(14px,2.4vw,42px);background:#081c25;color:var(--paper);font:16px/1.45 system-ui,sans-serif}
+header,nav,footer,figcaption,.line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header{align-items:end;padding-bottom:20px}
+h1{font:bold clamp(40px,4.5vw,74px)/.98 Georgia,serif;margin:.1em 0;letter-spacing:-.04em}
+p{margin:4px 0 0;color:#c8dbdb}
+small,figcaption,legend{color:#87d7c4;text-transform:uppercase;font:bold 12px/1.4 monospace;letter-spacing:.11em}
+fieldset{margin:0;padding:0;border:0;display:flex;gap:5px;flex-wrap:wrap}
+legend{margin-bottom:7px}
+button{border:1px solid var(--line);color:var(--paper);background:transparent;min-height:42px;border-radius:4px;font:bold 15px system-ui;padding:6px 14px;cursor:pointer}
+button:hover{border-color:var(--gold)}button[aria-pressed=true]{color:var(--ink);background:var(--gold);border-color:var(--gold)}
+button:focus-visible{outline:3px solid white;outline-offset:4px}
+section{border-block:1px solid var(--line);padding:15px 0;margin-bottom:14px}
+#copy{flex:1 1 360px;max-width:850px} #copy b{color:var(--gold)}
+main{display:grid;grid-template-columns:3.16fr 1fr;gap:16px}
+figure{margin:0;min-width:0}
+figcaption{margin-bottom:7px}
+figcaption button{font-size:13px;min-height:30px;padding:3px 10px}
+svg{display:block;width:100%;background:#124353;overflow:hidden}
+figure:fullscreen{display:flex;flex-direction:column;justify-content:center;background:#051116}
+figure:fullscreen svg{height:calc(100vh - 42px)}
+figure:fullscreen figcaption{padding:0 12px}
+footer{font-size:14px;margin-top:16px;color:#bdcdcc}
+a{color:#ffcf75} #moment button{font-size:14px}
+@media(max-width:860px){main{grid-template-columns:1fr}figure:last-child{width:min(100%,460px);margin:auto}#moment button{flex:1 0 auto}header{align-items:start}button{padding-inline:10px}figcaption{font-size:11px}}
+</style>
+<header><div><small>Lyv!  /  Night market  ·  Design review 01</small>
+<h1>Ferry Hungry</h1><p>One harbour, two cameras. Follow the egg from stove 17.</p></div>
+<fieldset id="size"><legend>Cooks on screen</legend><button>1</button><button>20</button><button>99</button></fieldset></header>
+<section class="line"><fieldset id="moment"><legend>Storyboard</legend><button>1 · Choose</button><button>2 · In flight</button><button>3 · Served</button></fieldset><p id="copy" aria-live="polite"></p></section>
+<main><figure><figcaption>Landscape · 1920 × 1080<button>Enlarge</button></figcaption><div id="wide"></div></figure><figure><figcaption>Portrait · 1080 × 1920<button>Enlarge</button></figcaption><div id="tall"></div></figure></main>
+<footer><span>Illustrated design frames · The buttons change samples. In the game, cooks use chat only.</span>
+<nav><a href="gdd.md">Design</a><a href="balance.md">Rules</a><a href="../../../docs/superpowers/plans/2026-12-27-ferry-hungry.md">Build plan</a></nav></footer>
+<script>
+let count=20,step=0
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
+const pad=n=>String(n).padStart(2,'0')
+const ink='#112431',paper='#fff3cc',gold='#ffd05d',red='#ff8264',mint='#82ead0'
+const names=['fryByte','soupZ','catMiso','BentoTV','loafXP','nomNori','JaxGG','eggRun','crabRave','moriV','modPup','WokStar','riceBot','kojiQ','brbTea','g0Fish','limeFPS','PixelFin','kelpJam','TunaRay']
+const rect=(x,y,w,h,c,r=0,extra='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" rx="${r}" ${extra}/>`
+const egg=(x,y,a,b,c,more='')=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${c}" ${more}/>`
+const path=(d,c='none',stroke='none',width=1,more='')=>`<path d="${d}" fill="${c}" stroke="${stroke}" stroke-width="${width}" ${more}/>`
+const text=(x,y,msg,size,c=paper,anchor='middle',kind='')=>`<text class="${kind}" x="${x}" y="${y}" font-family="Arial,sans-serif" font-weight="800" font-size="${size}" text-anchor="${anchor}" fill="${c}">${msg}</text>`
+const at=(x,y,s,body)=>`<g transform="translate(${x} ${y}) scale(${s})">${body}</g>`
+const many=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
+const outline=(d,c)=>path(d,c,ink,3)
+function food(kind){
+ if(kind==='egg')return outline('M-26 -1 Q-28 -18 -10 -16 Q12 -32 23 -10 Q33 8 13 16 Q-15 24 -26 -1',paper)+egg(3,-1,12,11,'#ff9d25')+egg(1,-5,4,2,'#ffdf85')
+ if(kind==='rice')return outline('M-22 3 Q-23 -6 -16 -7 Q-15 -19 -6 -16 Q2 -24 10 -16 Q21 -15 22 4Z',paper)+outline('M-24 0 H24 Q21 20 0 20 Q-21 20 -24 0','#63d8cf')+path('M-12 6 Q0 12 12 6','none','#186880',4)
+ if(kind==='noodles')return path('M-14 -23L16 -11M-18 -15L13 -7','none',paper,4)+many(4,i=>path(`M${-12+i*6} -11 q6 5 1 15`,'none',gold,4))+outline('M-25 0 H25 Q20 21 0 21 Q-20 21 -25 0','#ff805e')+rect(-12,6,24,4,paper,1)
+ return path('M-17 3 l12 12 24 -27','none',mint,7)
+}
+function chef(n,c){
+ const face=['#ffc483','#bf7042','#ed985c','#aa6145'][n%4]
+ return egg(0,31,34,10,'#091a2680')+rect(-24,4,48,29,c,11)+rect(-13,7,26,25,paper,6)+egg(-24,18,8,9,face)+egg(24,18,8,9,face)+egg(0,-7,25,22,'#542e28')+egg(0,-4,22,18,face)+egg(-8,-4,2.6,4,ink)+egg(8,-4,2.6,4,ink)+path('M-4 4 Q0 8 5 4','none',ink,2.5)+rect(-22,-28,44,15,'#dde8df',5)+egg(-15,-28,12,10,paper)+egg(15,-28,12,10,paper)+egg(0,-32,14,13,'#fffef0')+rect(-22,-17,44,5,c,1)
+}
+function boat(){
+ return egg(0,40,166,19,'#083847')+path('M-170 31 H154 M-138 53 H185 M-180 44 H-95','none','#63b9b1',4)+rect(-82,-42,148,47,paper,8)+rect(-93,-48,171,10,'#db5940',4)+rect(-61,-65,29,18,ink,3)+rect(-61,-67,29,7,red,2)+many(5,i=>rect(-72+i*28,-31,21,21,'#245163',3))+path('M-123 -4 L133 -4 104 35 -104 35Z','#ffbf54',ink,4)+path('M-112 17 H117 L102 35 H-103Z','#e06742')+many(3,i=>egg(i*71-70,10,11,11,paper,'stroke="#af4739" stroke-width="6"'))+path('M85 -4V-58','none',ink,5)+path('M85 -58 l39 12 -39 14Z',red)
+}
+function board(tall){
+ const w=tall?1080:1920,h=tall?1920:1080,solo=count===1,large=count===99
+ const top=tall?118:83,bot=tall?116:84,water=tall?243:164,span=h-top-bot-water-24,mid=top+12+water/2+span*(large?5/9:.5),a=mid-water/2,b=mid+water/2
+ const map=new Map(),id=tall?'v':'h',bg=`url(#${id}water)`
+ let s=`<svg viewBox="0 0 ${w} ${h}" width="${w}" role="img" aria-label="Breakfast, ${count} cooks, scene ${step+1}" xmlns="http://www.w3.org/2000/svg">
+ <defs><linearGradient id="${id}water" x2="0" y2="1"><stop stop-color="#154051"/><stop offset=".48" stop-color="#207583"/><stop offset=".7" stop-color="#175462"/><stop offset="1" stop-color="#143746"/></linearGradient>
+ <pattern id="${id}wood" width="135" height="27" patternUnits="userSpaceOnUse"><rect width="135" height="27" fill="#9f5543"/><path d="M0 2H135 M12 12H83 M57 21H126" stroke="#ce7a4d" stroke-width="2"/><path d="M0 26H135 M0 0V27" stroke="#633c37" stroke-width="3"/><circle cx="6" cy="6" r="2" fill="#553532"/></pattern></defs>`
+ s+=rect(0,0,w,h,bg)
+ s+=many(465,i=>rect((i*53.23)%w,(i*137.1)%h,9+(i%9)*6,2+i%3,i%4?'#8de6de38':'#fff1c446',2))
+ for(const [i,y,end] of [[0,top+9,a-10],[1,b+10,h-bot-9]]){
+  const tint=i?'#ad462f':'#25665d',trim=i?'#f47647':'#62c8b5'
+  s+=rect(20,y+10,w-40,end-y,'#603431',12)+rect(20,y,w-40,end-y,`url(#${id}wood)`,10)
+  for(const edge of [y,end-6])s+=rect(17,edge,w-34,7,'#f7b662',3)+many(tall?10:17,j=>at(25+(w-50)*j/(tall?9:16),edge,1,egg(0,3,13,11,ink)+egg(0,-1,11,9,'#ffbb5e')+egg(0,-2,6,4,'#985736')))
+  if(solo){
+    const y0=(y+end)/2
+    s+=at(w/2,y0,tall?1.20:1,rect(-383,-143,766,286,'#62322b',28)+rect(-370,-130,740,260,ink,25)+many(18,k=>rect(-360+40*k,-123,40,28,k%2?paper:trim,4)))
+    if(i===0){
+      s+=at(w/2,y0,tall?1.16:1.1,text(-197,-28,'PANTRY',38,mint)+at(-196,33,2.1,food('rice'))+text(0,32,'+',58)+at(190,33,2.1,food('egg'))+text(198,-28,'YOUR PAN',38,gold))
+    }else{
+      s+=at(w/2,y0,tall?1.15:1.02,at(-180,9,2.2,chef(1,trim))+text(-69,3,'01',79,gold,'start','address')+text(-66,73,['Egg ready','Adding rice','One meal served'][step],33,paper,'start')+at(175,-12,1.8,food(step===2?'done':'egg')))
+    }
+    continue
+  }
+  const nums=Array.from({length:count},(_,j)=>j+1).filter(n=>Math.floor((n-1)/11)%2===i)
+  const cols=large?11:tall?3:6,rows=Math.ceil(nums.length/cols),cw=(w-80)/cols,ch=(end-y-20)/rows
+  for(let k=0;k<nums.length;k++){
+    const n=nums[k],row=Math.floor(k/cols),remain=Math.min(cols,nums.length-row*cols)
+    const x=w/2+(k%cols-(remain-1)/2)*cw,cy=y+12+(row+.5)*ch
+    const focus=n===17,hot=n===12,alt=n===8,done=step===2&&(focus||hot)
+    const color=done?mint:hot?red:focus?gold:alt?mint:trim
+    const kind=done?'done':focus?'egg':hot?'noodles':alt?'rice':['egg','rice','noodles'][n%3]
+    const sw=cw-7,sh=ch-5
+    map.set(n,{x,y:cy,sw,sh})
+    let body=rect(-sw/2,-sh/2+6,sw,sh,'#492e2e',9)+rect(-sw/2,-sh/2,sw,sh,hot&&!done?'#652e29':focus&&!done?'#5b4528':'#16333d',9,`stroke="${focus||hot||alt?color:'#593732'}" stroke-width="${focus||hot||alt?5:2}"`)
+    if(!large){
+      body+=rect(-sw/2+8,-sh/2+6,sw-16,25,tint,4)+many(10,q=>rect(-sw/2+8+q*(sw-16)/10,-sh/2+5,(sw-16)/10,18,q%2?paper:trim,3))
+      body+=at(-sw*.24,-sh*.03,Math.min(sh/157,sw/185),chef(n,trim))+at(sw*.20,-6,1.38,egg(0,4,38,30,'#071b23')+egg(0,3,33,26,'#3e5353')+food(kind))
+      body+=rect(-sw*.43,sh*.21,sw*.86,sh*.26,ink,6)+text(-sw*.38,sh*.415,pad(n),Math.min(44,sh*.225),color,'start','address')
+      body+=text(sw*.125,sh*.4,hot&&!done?'! '+[24,8][step]+'s':names[n-1],hot&&!done?34:Math.min(27,sw/9.8),hot?color:paper,'middle','handle')
+    }else{
+      if(tall){
+        body+=text(0,-sh*.21,pad(n),40,color,'middle','address')+at(0,8,1.03,food(kind))
+        body+=hot&&!done?text(0,sh*.42,'!'+[24,8][step]+'s',30,red,'middle','heat'):at(0,sh*.29,.48,chef(n,trim))
+      }else{
+        body+=text(-sw*.29,14,pad(n),39,color,'middle','address')+at(5,0,.90,food(kind))
+        body+=hot&&!done?text(sw*.313,10,[24,8][step]+'s',24,red,'middle','heat'):at(sw*.30,1,.66,chef(n,trim))
+      }
+    }
+    s+=at(x,cy,1,body)
+  }
+ }
+ const time=solo?[21,34,48][step]:[68,84,87][step],remain=110-time
+ const served=solo?(step===2?1:0):(large?142:35)+(step===2?2:0)
+ const target=count*2, headline=solo?['EGG READY','PANTRY · 14 s','1 PLATE + 1 BOX'][step]:['17   ·   EGGS','17   →   12','17   +   12'][step]
+ const detail=solo?['Add rice to finish','One bowl coming up','Serve one more plate'][step]:['12 needs eggs  /  24 s','Eggs in flight  /  3 s','2 bowls  /  5 s to spare'][step]
+ const y=mid
+ s+=at(w*.18,y,tall?.90:1.00,boat())
+ const cx=tall?w*.626:w*.57,bw=tall?675:935
+ s+=at(cx,y,1,rect(-bw/2,-56,bw,116,ink,16,'stroke="#3e9a99" stroke-width="3"')+text(0,-11,headline,tall?38:40,step===2?mint:gold)+text(0,43,detail,tall?30:31))
+ if(!solo){
+   const tx=tall?w*.844:w*.735
+   s+=at(tx,y-9,1.1,step===0?food('egg'):step===1?path('M-74 0H-37 M-92 -13H-48 M-62 14H-43','none',gold,5)+food('egg'):food('noodles'))
+   if(step===2)s+=at(tx+59,y-9,1.1,food('noodles'))
+ }
+ const clock=Math.floor(remain/60)+':'+pad(remain%60)
+ s+=rect(0,0,w,top,ink)+rect(0,top-4,w,4,'#e99146')
+ if(tall){
+  s+=text(28,49,'BREAKFAST',42,gold,'start')+text(w/2,51,served+' / '+target+(solo?' MEALS':''),solo?36:42)+text(w-28,51,clock,42,mint,'end')+text(w/2,101,'SPECIAL  ·  EGG + RICE     /     '+(solo&&step===2?'0':'1')+' BOX LEFT',30)
+ }else{
+  s+=text(36,54,'01   BREAKFAST',39,gold,'start')+text(701,55,served+' / '+target+(solo?' MEALS':' ABOARD'),42)+text(1280,53,'EGG + RICE   /   '+(solo&&step===2?'0':'1')+' BOX LEFT',35)+text(w-34,54,'SAILS  '+clock,44,mint,'end')
+ }
+ const bottom=h-bot,commands=solo?[['!finish rice','!me','!help'],['!me','!score','!help'],['!cook rice','!cook egg','!score']][step]:[['!pass 12','!pass 08','!finish rice'],['!cook egg','!pass safe','!me'],['!cook rice','!cook egg','!score']][step]
+ const labels=solo?[['Pantry','Find cook','Orders'],['Find cook','Your tips','Orders'],['Start rice','Start eggs','Your tips']][step]:[['Save noodles','Try special','Solo bowl'],['Start eggs','Auto or solo','Find cook'],['Start rice','Start eggs','Your tips']][step]
+ s+=rect(0,bottom,w,bot,ink)+rect(0,bottom,w,4,'#418a8b')
+ for(let i=0;i<3;i++){
+   const x=w*(i+.5)/3
+   if(i)s+=rect(w*i/3,bottom+14,2,bot-28,'#3e6871')
+   if(tall)s+=text(x,bottom+49,commands[i],38,gold,'middle','order')+text(x,bottom+99,labels[i],28,paper)
+   else s+=text(x-122,bottom+56,commands[i],41,gold,'middle','order')+text(x+151,bottom+54,labels[i],31,paper)
+ }
+ return s+'</svg>'
+}
+function show(){
+ all('#size button').forEach(e=>e.setAttribute('aria-pressed',Number(e.textContent)===count))
+ all('#moment button').forEach((e,i)=>{e.setAttribute('aria-pressed',step===i);e.textContent=(i+1)+' · '+(count===1?['Ready','Pantry','Served']:['Choose','In flight','Served'])[i]})
+ $('#copy').innerHTML=(count===1?['<b>0:21</b> · Eggs ready. Ask the pantry to complete the special.','<b>0:34</b> · The order has arrived. The pantry takes 14 seconds.','<b>0:48</b> · A box fills a second seat. Serve another real dish before departure.']:['<b>1:08</b> · Cook 17 can give rice cook 08 the special, or save 12’s smoking noodles.','<b>1:24</b> · After the delayed order, the eggs are halfway to 12. Both pans are reserved.','<b>1:27</b> · The bowls land five seconds before the burn. Both cooks receive credit.'])[step]
+ $('#wide').innerHTML=board(false)
+ $('#tall').innerHTML=board(true)
+}
+all('#size button').forEach(e=>e.onclick=()=>{count=Number(e.textContent);show()})
+all('#moment button').forEach((e,i)=>e.onclick=()=>{step=i;show()})
+all('figcaption button').forEach(e=>e.onclick=()=>document.fullscreenElement?document.exitFullscreen():e.closest('figure').requestFullscreen())
+document.addEventListener('fullscreenchange',()=>all('figcaption button').forEach(e=>e.textContent=document.fullscreenElement?'Close':'Enlarge'))
+show()
+</script></html>

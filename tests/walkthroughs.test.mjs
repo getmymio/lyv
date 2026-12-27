@@ -19,6 +19,15 @@ test('every host destination and published game has an inert worked example',()=
   }
 });
 
+test('Ferry Hungry shows the pantry and a real handoff in the local introduction',()=>{
+  const guide=gameGuides['ferry-hungry'];
+  assert.equal(guide?.title,'Ferry Hungry');
+  assert.deepEqual(guide.steps.map(({scene})=>scene.match(/data-type>(![^<]+)</)?.[1]),['!join','!cook egg','!pass 12']);
+  assert.match(guide.steps[1].copy,/!finish rice/);
+  assert.ok(guide.steps.every(({scene})=>scene.includes('/games/cards/ferry-hungry.webp')));
+  assert.ok(deskGuides.games.steps[0].scene.includes('/games/cards/ferry-hungry.webp'));
+});
+
 test('Borrowed Walls teaches a watch, roof cost and recovery in one inert guide',()=>{
   const guide=gameGuides['borrowed-walls'];
   assert.equal(guide?.title,'Borrowed Walls');

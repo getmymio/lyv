@@ -1,6 +1,7 @@
 // Deterministic mono foley shared by the live mixer and offline captures.
 // Pitch, glide, noise, decay, strikes, two resonant partials, noise filter cutoff.
 const voices={
+  'ferry-hungry':[487,.08,.43,.31,2,2.27,4.36,.55], // wok and enamel bowl
   'borrowed-walls':[231,-.19,.33,.23,2,2.67,4.51,.47], // cart wheels on a frozen road
   millwater:[286,-.12,.18,.24,2,2.53,4.12,.34], // timber and iron
   boss:    [376,-.47,.11,.23,1,1.98,3.15,.29], // stretched sling
@@ -106,11 +107,33 @@ function wallsCue(random,rate,horn){
   return pcm;
 }
 
+// Short wok sizzle, double steamer warning and ceramic dish on the pass.
+function kitchenCue(random,rate,cue){
+  const heat=cue==='danger',plate=cue==='reward';
+  const out=new Float32Array(Math.round(rate*(heat?.55:plate?.42:.31)));
+  const hz=(heat?910:plate?782:381)*(.976+random()*.048);
+  let air=0;
+  for(let i=0;i<out.length;i++){
+    const t=i/rate, u=i/out.length;
+    air+=.54*(random()*2-1-air);
+    const time=heat?t%.275:t, angle=2*Math.PI*hz*time;
+    const ring=(Math.sin(angle)+.54*Math.sin(2.36*angle)+.21*Math.sin(4.12*angle));
+    const hit=t-.084;
+    const sample=heat?
+      (.14*Math.sin(angle*(1-.028*Math.exp(-31*time)))+.05*air)*Math.sin(Math.PI*time/.275)**2:
+      plate?.14*ring*Math.exp(-14*t)+(hit>0?.13*Math.sin(2*Math.PI*hz*1.45*hit)*Math.exp(-13*hit):0):
+      .16*ring*Math.exp(-32*t)+.23*air*Math.sin(Math.PI*u)**.6;
+    out[i]=sample*Math.min(1,600*t,24*(1-u));
+  }
+  return out;
+}
+
 export function gameSound(id,cue,variant=0,sampleRate=48000){
   if(!hasGameAudio(id)||(cue!=='move'&&!Object.hasOwn(patterns,cue)))return new Float32Array();
   const [pitch,glide,noise,decay,strikes,second,third,cut]=voices[id];
   let seed=pitch+Math.imul(variant,789221);
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
+  if(id==='ferry-hungry'&&['danger','reward','move'].includes(cue))return kitchenCue(random,sampleRate,cue);
   if(id==='borrowed-walls'&&(cue==='danger'||cue==='reward'))return wallsCue(random,sampleRate,cue==='danger');
   if(id==='millwater'&&(cue==='win'||cue==='reward'))return tramBell(random,sampleRate,cue==='win');
   if(id==='wagons'&&cue==='reward')return ferryBell(random,sampleRate);
@@ -158,10 +181,21 @@ const sum=items=>items?.reduce((total,n)=>total+n,0)??0;
 // Ignore periodic countdown packets, reconnects to finished games and mixer-only updates.
 export function gameCue(previous,current){
   if(!hasGameAudio(current?.id)||current.phase==='paused'||current.phase==='idle')return null;
+  if(current.id==='ferry-hungry'&&current.scene?.ferry?.events?.length&&
+    (!previous||previous.id!==current.id||previous.round!==current.round||previous.phase==='idle'||previous.phase==='ended'))return null;
   if(!previous||previous.id!==current.id||previous.phase==='idle'||previous.phase==='ended')
     return current.phase==='open'?'start':null;
   if(current.phase==='ended')return current.end==='lost'?'loss':current.end==='won'?'win':null;
   if(previous.phase==='paused')return null;
+  if(current.id==='ferry-hungry'){
+    const cursor=previous.scene?.ferry?.events?.at(-1)?.id??0;
+    const events=current.scene?.ferry?.events?.filter(e=>e.id>cursor)??[];
+    if(events.some(e=>['heat','burn','shutter'].includes(e.kind)))return 'danger';
+    if(events.some(e=>e.kind==='dish'||e.kind==='box'))return 'reward';
+    if(events.some(e=>e.kind==='join'))return 'join';
+    if(events.some(e=>['cook','rush','flight','cool'].includes(e.kind)))return 'move';
+    if(events.length)return null;
+  }
   if(current.id==='borrowed-walls'){
     const cursor=previous.scene?.walls?.events?.at(-1)?.id??0;
     const events=current.scene?.walls?.events?.filter(e=>e.id>cursor)??[];

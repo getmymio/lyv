@@ -138,6 +138,19 @@ test('all rooms fill and act, with stable seat numbers and both broadcast aspect
   }
 });
 
+test('Ferry Hungry shows each stove once on both outputs with its own command strip',()=>{
+  const {room,read}=start('ferry-hungry');
+  room.control({action:'crowd',turn:0,size:99});
+  const v=read();
+  assert.equal(broadcastCommands(v),'');
+  for(const tall of [false,true]){
+    const scene=broadcastScene(v,tall);
+    assert.deepEqual(scene.ferry,v.scene.ferry);
+    assert.equal(scene.ferry.seats[98].address,'99');
+    assert.equal(new Set(design(scenes[v.id],scene).units.map(p=>p.n)).size,99);
+  }
+});
+
 test('Borrowed Walls keeps 99 addresses and one set of command hints on both outputs',()=>{
   const {room,read,act,advance}=start('borrowed-walls');
   room.control({action:'crowd',turn:0,size:99});

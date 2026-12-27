@@ -137,6 +137,28 @@ test('Boss panel shows fighter data without issuing orders or exposing the giant
   assert.equal((await get('/api/games?mode=rehearsal')).turn,0);
 });
 
+test('Ferry Hungry keeps the queued dish on its owner’s panel, with chat as the only input',async t=>{
+  const {visit,config,say,play,login,get,panel,advance}=await fixture(t,{mode:'rehearsal',gameId:'ferry-hungry'});
+  assert.equal((await visit('/play/ferry-hungry')).status,200);
+  const cedar=await login(config.code);
+  assert.ok(cedar.body.choices.some(c=>c.cmd==='!cook egg'));
+  await say('!join',{name:'Robin'});
+  const robin=await login((await panel({action:'inbox',name:'Robin'})).code);
+  await say('!cook egg',{name:'Robin'});
+  advance(800);
+  await say('!finish rice',{name:'Robin'});
+  const {body}=await play('status',{key:'2',number:2,cmd:'!cook rice'},cedar.cookie);
+  assert.equal(body.number,1);
+  assert.doesNotMatch(JSON.stringify(body),/Robin|!finish rice/);
+  const own=(await play('status',{},robin.cookie)).body;
+  assert.equal(own.number,2);
+  assert.equal(own.personal.find(x=>x.label==='Queue').value,'!finish rice');
+  await play('move',{cmd:'!cook egg'},cedar.cookie,404);
+  assert.equal((await get('/api/games?mode=rehearsal')).turn,2);
+  await say('!game leave',{name:'Robin'});
+  await play('status',{},robin.cookie,401);
+});
+
 test('Borrowed Walls keeps one read-only pane per owner and revokes both at restart',async t=>{
   const gameId='borrowed-walls';
   const {visit,config,say,play,login,get,panel,control}=await fixture(t,{mode:'rehearsal',gameId});

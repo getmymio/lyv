@@ -249,9 +249,27 @@ test('Borrowed Walls keeps rehearsal households off air while hidden',async t=>{
   assert.equal((await games('live')).phase,'idle');
 });
 
-test('both modes expose the fifteen available games and reject archived games',async t => {
+test('Ferry Hungry exposes one anonymous public board and no private queues',async t=>{
+  const {control,games,chat,advance}=await fixture(t);
+  await control('start',{id:'ferry-hungry',anonymous:true,visible:false});
+  await chat('Cedar','!join');
+  await chat('Cedar','!cook egg hold');
+  advance(800);
+  await chat('Cedar','!finish rice');
+  assert.equal((await games('rehearsal','output')).phase,'idle');
+  await control('visibility',{visible:true});
+  const desk=await games(),air=await games('rehearsal','output');
+  assert.equal(desk.practiceSeats.Cedar.number,1);
+  assert.deepEqual(air.scene.ferry,desk.scene.ferry);
+  assert.equal(air.scene.ferry.seats[0].pan.phase,'prep');
+  assert.equal(air.crew[0].label,'Player 1');
+  assert.doesNotMatch(JSON.stringify(air),/Cedar|practiceSeats|password|authorId|providerId|intent|pairing/i);
+  assert.equal((await games('live')).phase,'idle');
+});
+
+test('both modes expose the sixteen available games and reject archived games',async t => {
   const {file,games,control,restart}=await fixture(t);
-  const available=['dungeon','climber','farm','village','rift','estate','tower','lastshop','seal','cork','aisle','wagons','boss','millwater','borrowed-walls'];
+  const available=['dungeon','climber','farm','village','rift','estate','tower','lastshop','seal','cork','aisle','wagons','boss','millwater','borrowed-walls','ferry-hungry'];
   const campaignFile=file+'.games-rehearsal-campaigns.json';
   const archived={plays:4,wins:2,best:17,legacy:{stamps:10}};
   await writeFile(campaignFile,JSON.stringify({version:1,entries:{train:archived}}));

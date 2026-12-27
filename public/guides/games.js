@@ -231,6 +231,18 @@ function aisleScene(beat){
 }
 
 export const gameGuides={
+  'ferry-hungry':{title:'Ferry Hungry',steps:[
+    step('ferry-hungry','Claim a stove','Type !join, then !me to find your number. Feed the last ferry and at least one earlier boat.',
+      'Breakfast · Fried rice','!join','Stove 17',
+      '<g class="tg-pop"><circle cx="280" cy="140" r="44" fill="#173948" stroke="#ffd281" stroke-width="5"/><text x="280" y="152" text-anchor="middle" fill="#fff9de" font-size="34">17</text></g>'+pulse(280,140,51)),
+    step('ferry-hungry','Fry an egg','Ready in eight seconds. Playing solo? Send !finish rice for a pantry dish. Make a second dish before the boat leaves.',
+      'Egg + rice · Fried rice','!cook egg','Pan open',
+      '<path d="M280 152L394 108" stroke="#54302b" stroke-width="20" stroke-linecap="round"/><ellipse cx="265" cy="143" rx="65" ry="46" fill="#203b48" stroke="#96d2d2" stroke-width="4"/><g class="tg-pop"><ellipse cx="265" cy="139" rx="42" ry="31" fill="#fff8dd"/><circle cx="260" cy="139" r="19" fill="#ffad25"/></g>'),
+    step('ferry-hungry','Catch the rush','Stove 12 has open noodles. Pass your eggs there to serve two. Watch the travel time. !cool gives up a pan to avoid a burn.',
+      'Egg + noodles · 5s to spare','!pass 12','Two fed',
+      '<path d="M154 162Q280 6 406 162" stroke="#fff3af" stroke-width="5" fill="none" stroke-dasharray="8 8"/>'+
+      [17,12].map((n,i)=>`<g transform="translate(${154+i*252} 155)"><path d="M-43 -10H43Q34 31 0 31T-43 -10" fill="#cb4925" stroke="#ffefce" stroke-width="4"/><text y="16" text-anchor="middle" font-size="24" fill="white">${n}</text></g>`).join('')+pulse(406,156,52))
+  ]},
   'borrowed-walls':{title:'Borrowed Walls',steps:[
     step('borrowed-walls','Claim a cottage','Type !join to start work, then !me to find your house. Follow the scout flags. A ram needs chain.',
       'Defend Rookford until dawn','!join','House 08',

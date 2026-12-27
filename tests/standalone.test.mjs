@@ -43,7 +43,8 @@ test('portable setup reports missing music, artwork, tutorials and captions befo
   `;
   for(const name of ['tower.ogg','last-shop-hall.webp','last-shop-spire.webp','climber-3.ogg',
     'where-the-wagons-were.mp4','where-the-wagons-were-vertical.mp4','where-the-wagons-were.vtt','boss-catch.mp4','boss-catch-vertical.mp4','boss-catch.vtt','millwater.mp4','millwater-vertical.mp4','millwater.vtt',
-    'borrowed-walls.mp4','borrowed-walls-vertical.mp4','borrowed-walls.vtt']){
+    'borrowed-walls.mp4','borrowed-walls-vertical.mp4','borrowed-walls.vtt',
+    'ferry-hungry.mp4','ferry-hungry-vertical.mp4','ferry-hungry.vtt']){
     const env={...process.env,LYV_DATA:join(cwd,'workspace.json'),MISSING_ASSET:name};
     const args=['--import','data:text/javascript,'+encodeURIComponent(preload),doctor];
     if(name.endsWith('.ogg'))await run(process.execPath,args,{cwd,env});
@@ -69,7 +70,12 @@ test('a clean standalone installation opens help even without MyMio Home',async 
   assert.equal(room.mode,'rehearsal');
   const guide=await (await fetch(url+'/games-help.html')).text();
   assert.match(guide,/href="#aisle-99"/);
-  for(const file of ['aisle-99.mp4','aisle-99-vertical.mp4']){
+  assert.match(guide,/href="#ferry-hungry"/);
+  assert.ok(guide.includes('src="/games/ferry-hungry.vtt"'));
+  const ferryText=await fetch(url+'/games/ferry-hungry.vtt');
+  assert.match(ferryText.headers.get('content-type'),/^text\/vtt/);
+  assert.match(await ferryText.text(),/^WEBVTT[\s\S]*!join[\s\S]*!finish rice[\s\S]*!pass 12[\s\S]*!cool/);
+  for(const file of ['aisle-99.mp4','aisle-99-vertical.mp4','ferry-hungry.mp4','ferry-hungry-vertical.mp4']){
     assert.ok(guide.includes('src="/games/'+file+'"'));
     const lesson=await fetch(url+'/games/'+file,{headers:{Range:'bytes=4-7'}});
     assert.equal(lesson.status,206);

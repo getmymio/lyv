@@ -10,6 +10,7 @@ const check=(name,title,checked=false)=>`<label class="gm-check"><input type="ch
 
 // Keep catalogue searches useful when a concept shipped under its own title.
 const searchTerms={
+  'ferry-hungry':'cooperative co-op cooking chefs kitchen noodles rice eggs food boat ferry harbour harbor pantry dinner restaurant rescue service',
   'borrowed-walls':'cooperative co-op siege medieval castle winter survival defend defence defense gate roof guard village shelter rescue crafting Rookford',
   millwater:'cooperative city builder economy industry housing transport railway tram planning infrastructure power mill',
   boss:'streamer versus chat boss fight circus cannon slingshot fighter hook bell acrobat stunt',
@@ -23,6 +24,7 @@ const searchTerms={
   village:'Life is Feudal Frostpunk',climber:'jump king survival mountain avalanche',rift:'moba minion'
 };
 const botFeatures={
+  'ferry-hungry':'Calls menu changes, crossing warnings and final service. Use !me to find your stove.',
   'borrowed-walls':'Announces attacks and calls for shelter. !me finds a cottage and !help shows orders.',
   millwater:'Announces the tram, census and inspections. !me locates a roof and !help lists orders.',
   boss:'Announce bells and the last 30 seconds. !me finds a fighter and !help lists the controls.',
@@ -107,6 +109,7 @@ function settings(v,live,id){
       <option value="normal">${v.seconds} seconds</option><option value="relaxed">${v.seconds+15} seconds</option>
       <option value="manual">Host closes each turn</option></select></label>
       <small>${v.individual?'Every player locks in one move. The first move starts the clock. Change it before time runs out.':'The first vote starts the clock. Each viewer can change their vote until it closes.'}</small>`:
+      id==='ferry-hungry'?'<small>1–99 chefs. The first !join starts three 110-second crossings. Allow 0.8 seconds between orders.</small>':
       id==='borrowed-walls'?'<small>1–99 households. The first !join starts the siege. Allow up to 6 minutes 30 seconds and 0.8 seconds between your orders.</small>':
       id==='millwater'?'<small>1–99 owners. First !join or !build starts six minutes. Allow 0.8 seconds between orders.</small>':
       id==='boss'?'<small>1–99 acrobats plus the streamer. The first fighter starts the three-minute clock. Orders repeat four times. Allow 0.8 seconds between moves.</small>':
@@ -137,7 +140,7 @@ function audioControls(id,mix,idle){
     <div class="gm-audio-levels">
       <label>Music track<select name="song" ${mix.track?'':'disabled'}>
         ${mix.songs.map(n=>`<option value="${n}" ${n===mix.song?'selected':''}>${html(gameTracks[id][n-1])}</option>`).join('')||
-          (id==='borrowed-walls'?'<option value="1">Effects only</option>':'<option value="1">Unavailable</option>')}
+          (['borrowed-walls','ferry-hungry'].includes(id)?'<option value="1">Effects only</option>':'<option value="1">Unavailable</option>')}
       </select></label>
       <label>Audio output<select name="output">
         ${Object.entries({landscape:'Landscape OBS',portrait:'Portrait OBS',desk:'Desk only',off:'Off'}).map(([key,name])=>
@@ -145,8 +148,15 @@ function audioControls(id,mix,idle){
       </select></label>
       ${level('music','Music')}${level('effects','Sound effects')}
     </div>
-    <small>${mix.track||id==='borrowed-walls'?'':'Music unavailable. '}Set a level to 0 to mute it. Only the selected output plays audio. Monitor links stay silent.</small>
+    <small>${mix.track||['borrowed-walls','ferry-hungry'].includes(id)?'':'Music unavailable. '}Set a level to 0 to mute it. Only the selected output plays audio. Monitor links stay silent.</small>
   </div>`;
+}
+
+function ferryPrompt(v){
+  const {started,closed,special,hint}=v.scene.ferry;
+  if(v.phase==='paused')return 'Ferry Hungry · Kitchen paused. Wait for the clock to resume.';
+  if(!started)return 'Ferry Hungry · Claim a stove with !join. Try !cook egg then !finish rice. Feed the last ferry and one earlier boat!';
+  return ['Ferry Hungry',closed?'Find your stove with !me.':'Claim a stove with !join.','Special · '+special,hint,'!pass safe tries a partner first, then the pantry.'].filter(Boolean).join(' · ');
 }
 
 function wallsPrompt(v){
@@ -178,9 +188,9 @@ function supperReport(trip){
 }
 
 function chatCommands(v,seat){
-  if(v.scene?.walls){
+  if(v.scene?.walls||v.scene?.ferry){
     if(seat)return seat.commands;
-    const {closed,seats}=v.scene.walls;
+    const {closed,seats}=v.scene.walls||v.scene.ferry;
     return !closed||seats.some(s=>s.parked&&!s.eliminated)?['!join']:[];
   }
   if(v.scene?.results)return v.scene.results.left?v.scene.results.rows.filter(p=>!p.bot).slice(0,4).map(p=>'!honor #'+p.n):[];
@@ -225,7 +235,7 @@ function chatCommands(v,seat){
 }
 
 function rehearsal(scene) {
-  const numbered=scene.tower||scene.shop||scene.storm||scene.seal||scene.cork||scene.aisle||scene.wagons||scene.millwater||scene.walls||scene.boss?.seats;
+  const numbered=scene.tower||scene.shop||scene.storm||scene.seal||scene.cork||scene.aisle||scene.wagons||scene.millwater||scene.walls||scene.ferry||scene.boss?.seats;
   return `<div class="panel gm-stack gm-practice">
     ${scene.boss?.seats?`<label class="gm-row">Boss menu<select name="giant">
       <optgroup label="Guard">${['!catch high','!catch mid','!catch low','!bat high','!bat mid','!bat low','!stomp'].map(c=>`<option>${c}</option>`).join('')}</optgroup>
@@ -379,7 +389,8 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       find('.gm-bar h2').textContent=id?catalogue[id][0]:'Game library';
       find('.gm-bar p').textContent=id?catalogue[id][2]:'Select a game to preview and set up a '+(live?'live round.':'rehearsal.');
       find('.gm-bar a').href=id==='tower'?'/games-help.html#dead-air-tower':
-        id==='borrowed-walls'?'/games-help.html#borrowed-walls':
+        id==='ferry-hungry'?'/games-help.html#ferry-hungry':
+          id==='borrowed-walls'?'/games-help.html#borrowed-walls':
         id==='millwater'?'/games-help.html#millwater':
         id==='boss'?'/games-help.html#boss-catch':
         id==='wagons'?'/games-help.html#where-the-wagons-were':
@@ -480,7 +491,9 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       board.update({...data,scene:{...data.scene,seal:{...data.scene.seal,campaign,city}}});
     }else board.update(data);
     players.update(data);
-    find('.gm-instructions p').textContent=id==='borrowed-walls'?
+    find('.gm-instructions p').textContent=id==='ferry-hungry'?
+      'Send !join, then !me to find your stove. Try !cook egg then !finish rice. With friends, send !pass 12 to the open rice or noodles at stove 12. !pass safe tries a partner, then the pantry. Match the special for a lunch box. Use !cool before a rush burns. Feed the last ferry and at least one earlier boat.':
+      id==='borrowed-walls'?
       'Type !join to claim a cottage and !me to find it. Match the scout’s supply with !make chain, !make stakes or !make bread. Use the marked code to send a guard, e.g. !watch G2. Only !strip G2 spends your own roof. You can’t recall it. After impact, rebuild with !mend or offer a neighbour a bed with !host 17.':
       id==='millwater'?
       'Try !build mill for bread, !build works for power or !build depot for access. Use !me to find your plot. Add a loft with !floor 2 and help lay track with !works tram from 2:00. Hold enough lit floors at 5:45 and 6:00.':
@@ -503,6 +516,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       const tower=v.scene?.tower;
       const shop=v.scene?.shop;
       const city=v.scene?.millwater;
+      const ferry=v.scene?.ferry;
       const walls=v.scene?.walls;
       const giant=id==='boss'?v.scene.boss:null;
       const wagons=v.scene?.wagons;
@@ -517,7 +531,8 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       const active=v.scene?.active;
       const summary=Array.isArray(active)&&v.scene.league&&!ended?['Ruby','Azure'].map((team,i)=>
         team+' '+active[i]+(active[i]<active[1-i]?' + '+v.scene.substitutes+' CPU':'')).join(' / '):'';
-      find('.gm-players').textContent=summary||(walls?`${walls.seats.length}/99 cottages · ${walls.alive} families alive`:
+      find('.gm-players').textContent=summary||(ferry?`${ferry.seats.length}/99 stoves · ${ferry.seats.filter(s=>!s.eliminated&&!s.parked).length} cooking`:
+        walls?`${walls.seats.length}/99 cottages · ${walls.alive} families alive`:
         city?`${city.seats.length}/99 plots · ${city.stakes==='charter'?'Charter':'Cooperative'}`:wagons?`${wagons.seats.length}/99 wagons · ${wagons.stakes==='high'?'Lantern Hunt':'Cooperative'}`:
         aisle?`${v.players}/99 workers · ${aisle.stakes==='high'?'High Stakes':'Crew'}`:
         cork?cork.slots.length+'/99 stalls · '+cork.warnings.length+' returns':storm?`${v.scene.units.filter(m=>!m.safe).length} climbing · ${storm.safe} escaped`:shop?`${v.players}/99 shopkeepers`:
@@ -528,6 +543,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       find('[data-gm="visibility"]').textContent=v.visible?'Hide from OBS':'Show on OBS';
       find('.gm-explain').textContent=ended?(wagons?.ending?supperReport(wagons):v.note):paused?'Play and timers are frozen.':v.animating?
         'Showing the result…':
+        ferry?(!ferry.started?'Send !join to start breakfast.':`Boat ${ferry.boat}/3 · ${ferry.special} · ${ferry.manifest.served}/${ferry.manifest.target} fed. ${ferry.hint}`):
         walls?(!walls.started?'Send !join to start the siege.':`Assault ${walls.hit}/5 · ${walls.bolts}/3 bolts. ${walls.hint}`):
         city?(!city.started?'Send !join or !build mill to start the clock.':v.stats.join(' · ')+'. '+v.hint):
         giant?(!giant.started?'Send !join to begin. ':v.stats.join(' · ')+'. ')+(live?'Broadcaster chat · !catch high · !bat mid · !stomp · !return cannon · !sweep low':v.hint):
@@ -560,7 +576,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       const activityList=v.events.map(s=>`<li>${html(s)}</li>`).join('')||'<li>Waiting for chat</li>';
       if(activity.innerHTML!==activityList)activity.innerHTML=activityList;
       leaders.innerHTML=v.leaders.map(p=>`<li class="gm-row"><span>${html(p.label)}</span><b>${p.score} pts</b></li>`).join('')||
-        (walls?'<li>Claim a cottage with !join</li>':'<li>Join with any move</li>');
+        (ferry?'<li>Claim a stove with !join</li>':walls?'<li>Claim a cottage with !join</li>':'<li>Join with any move</li>');
       const host=find('.gm-host');
       host.hidden=ended||!v.hostChoices?.length;
       if(!host.hidden){
@@ -569,10 +585,10 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       const suggestions=find('.gm-suggestions');
       if (suggestions) {
         find('[data-gm="interact"]').hidden=!v.simulated||!v.jobs;
-        find('[data-gm="interact"]').textContent=walls?'Send household orders':city?'Send building orders':giant?'Change fighter orders':wagons?'Send caravan orders':storm?'Equip the crowd':v.scene.port?'Check market prices':'Send crowd to work';
+        find('[data-gm="interact"]').textContent=ferry?'Send kitchen orders':walls?'Send household orders':city?'Send building orders':giant?'Change fighter orders':wagons?'Send caravan orders':storm?'Equip the crowd':v.scene.port?'Check market prices':'Send crowd to work';
         find('[data-gm="crowd"]').textContent=reserveRoom(v)?'Add 99 including '+find('[name=viewer]').value:!v.simulated?'Add players':
           v.seconds?'Submit crowd orders':v.realtime?'Play crowd actions':'Play four crowd moves';
-        const rescue=walls?.closed||city?.t>=300000||giant?.final||storm?.escapeIn!=null||court?.closed||aisle?.closed||wagons?.closed;
+        const rescue=ferry?.closed||walls?.closed||city?.t>=300000||giant?.final||storm?.escapeIn!=null||court?.closed||aisle?.closed||wagons?.closed;
         find('[data-gm="crowd"]').hidden=rescue&&!v.simulated;
         find('[name=size]').parentElement.hidden=!!v.simulated||rescue;
         if(ended){
@@ -584,7 +600,13 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
         }
         const viewer=find('[name=viewer]').value;
         const selectedSeat=v.practiceSeats?.[viewer];
-        const me=selectedSeat&&(walls?.seats||city?.seats||giant?.seats||wagons?.seats||aisle?.workers||cork?.slots||tower?.rooms||shop?.crew||court?.units||v.scene.units)?.find(person=>person.n===selectedSeat.number);
+        const me=selectedSeat&&(ferry?.seats||walls?.seats||city?.seats||giant?.seats||wagons?.seats||aisle?.workers||cork?.slots||tower?.rooms||shop?.crew||court?.units||v.scene.units)?.find(person=>person.n===selectedSeat.number);
+        if(ferry){
+          find('.gm-seat').textContent=me?
+            ['Stove '+me.address,me.eliminated?'Shuttered':me.parked?'Away':me.pan?me.pan.ingredient+' · '+me.pan.phase:'Ready to cook',
+             me.scorches+'/2 burns',me.dishes+' served',me.feedback?.text].filter(Boolean).join(' · '):
+            rescue?'New stoves closed. Select a current chef.':'Send !join to claim a stove for '+viewer+'.';
+        }
         if(walls){
           const slot=find('.gm-seat');
           const message=me?['House '+me.address,me.trade,me.eliminated?'Shuttered':
@@ -703,6 +725,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       return;
     }
     if(action==='copy'||action==='portrait') return copy(link(action==='portrait'),action==='portrait'?'Portrait link':'Landscape link');
+    if(action==='prompt'&&latest.scene?.ferry)return copy(ferryPrompt(latest),'Chat prompt');
     if(action==='prompt'&&latest.scene?.walls)return copy(wallsPrompt(latest),'Chat prompt');
     if(action==='prompt') return copy(latest.id==='millwater'?'Millwater · Claim a plot with !build mill, !build works or !build depot. Find it with !me. Add !floor 2 and help with !works tram from 2:00. Keep the city lit!':latest.id==='boss'?'Boss, Catch! · Ring all three bells. Try !cannon high hook, !sling low or !spawn fuse. !again renews four shots. Find your number with !me.':latest.scene?.wagons?wagonPrompt(latest.scene.wagons):latest.scene?.aisle?
       'Aisle 99 · '+(latest.scene.aisle.closed?'Intake closed. Use !me to find your apron.':'Type !join to clock in and !me to find your apron.')+

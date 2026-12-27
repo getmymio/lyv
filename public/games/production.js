@@ -10,10 +10,11 @@ import {planCork} from './cork-layout.js';
 import {planSeal} from './seal-layout.js';
 import {planAisle} from './aisle-layout.js';
 import {layoutMillwater} from './millwater-layout.js';
+import {planFerry} from './ferry-hungry-layout.js';
 import {planWalls} from './borrowed-walls-layout.js';
 import {planBoss} from './boss-layout.js';
 import {planWagons} from './wagons-layout.js';
-export const scenes={...settlements,...conflicts,...journeys,...legends,...boards,...mysteries,tower:planTower,lastshop:planShop,seal:planSeal,cork:planCork,aisle:planAisle,wagons:planWagons,boss:planBoss,millwater:planMillwater,'borrowed-walls':planWalls};
+export const scenes={...settlements,...conflicts,...journeys,...legends,...boards,...mysteries,tower:planTower,lastshop:planShop,seal:planSeal,cork:planCork,aisle:planAisle,wagons:planWagons,boss:planBoss,millwater:planMillwater,'borrowed-walls':planWalls,'ferry-hungry':planFerry};
 
 function planMillwater(a,scene){
   const {w,portrait}=scene.viewport;

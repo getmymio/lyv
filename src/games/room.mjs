@@ -12,6 +12,7 @@ import {cork,corkBulletin} from './cork.mjs';
 import {aisle,aisleBulletin} from './aisle.mjs';
 import {millwater,millwaterBulletin} from './millwater.mjs';
 import {walls,wallsBulletin} from './borrowed-walls.mjs';
+import {ferry,ferryBulletin} from './ferry-hungry.mjs';
 import {boss,bossBulletin} from './boss.mjs';
 import {wagons,wagonsBulletin} from './wagons.mjs';
 import {randomUUID} from 'node:crypto';
@@ -27,8 +28,8 @@ import {games as legends} from './legends.mjs';
 import {streamopoly} from './streamopoly.mjs';
 import {games as boards} from './boards.mjs';
 import {games as mysteries} from './mysteries.mjs';
-export const games={...settlements,...conflicts,rift:league,...journeys,...legends,...boards,estate:streamopoly,...mysteries,tower,lastshop,seal,cork,aisle,wagons,boss,millwater,'borrowed-walls':walls};
-export const publishedGames=Object.freeze(['dungeon','climber','farm','village','rift','estate','tower','lastshop','seal','cork','aisle','wagons','boss','millwater','borrowed-walls']);
+export const games={...settlements,...conflicts,rift:league,...journeys,...legends,...boards,estate:streamopoly,...mysteries,tower,lastshop,seal,cork,aisle,wagons,boss,millwater,'borrowed-walls':walls,'ferry-hungry':ferry};
+export const publishedGames=Object.freeze(['dungeon','climber','farm','village','rift','estate','tower','lastshop','seal','cork','aisle','wagons','boss','millwater','borrowed-walls','ferry-hungry']);
 import {playerStats,playerChoices} from './player-stats.mjs';
 
 const requireThat = (test,message,status=409) => {
@@ -199,7 +200,8 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     if(options.mix!==undefined)setMix(id,options.mix);
     const timer=game.realtime?createLiveClock(clock):null;
     const round=randomUUID();
-    const speed=game===boss||game===millwater||game===walls?'normal':(game===cork||game===aisle||game===wagons)&&pace==='manual'?'normal':pace;
+    const ordered=game===boss||game===millwater||game===walls||game===ferry;
+    const speed=ordered?'normal':(game===cork||game===aisle||game===wagons)&&pace==='manual'?'normal':pace;
     const ticketBase=game===cork?nextCorkTicket:game===aisle?nextAisleTicket:game===wagons?nextWagonTicket:undefined;
     const state=game.create({campaign,round,pace:speed,ticketBase,
       ...(game===aisle||game===wagons||game===millwater?{stakes:options.stakes??'crew'}:{}),
@@ -211,7 +213,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     session={game,id,state,timer,phase:'open',round,turn:0,started:now,opened:now,anonymous,visible,bot,pace:speed,
       events:[],history:[],returning:new Map(),players:new Map(),votes:new Map(),seen:new Set(),serial:0,score:0,note:'',end:null,
       paused:null,deadline:0,unlock:0,preference:null,help:null,waiting:new Map(),lastMover:null};
-    if(game===boss||game===millwater||game===walls)session.orderAt=new Map();
+    if(ordered)session.orderAt=new Map();
     view();
     revision++;
   }
@@ -307,12 +309,18 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     settle(s,result);
     if(s.bulletin)reportMatch(s);
   }
+  function reject(s,player,message){
+    // A bad order may show a short reason at the owner's stove. Repeated
+    // failures must not start a cooldown or flood the broadcast with updates.
+    if(s.game===ferry&&!ferry.reject(s.state,player,message))return;
+    log(message);
+  }
   function immediate(s,identity,player,cmd,personal){
     // Reuse the timestamp tick() already processed, even if a clock
     // boundary occurs while validating a long list of legal actions.
     const ctx={...context(player),now:s.state.now};
     const result=personal?s.game.personal(s.state,cmd,ctx):s.game.act(s.state,cmd,ctx);
-    if(!result||result.error){log(result?.error||'Choose an available action.');return;}
+    if(!result||result.error){reject(s,player,result?.error||'Choose an available action.');return;}
     s.timer.commit(identity,ctx.now);
     player.at=clock();
     if(personal)player.support=(player.support||0)+1;
@@ -355,7 +363,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       // Multi-step jobs need the same route advice as the player's panel.
       const next=!objects&&s.game.next?.(s.state,player);
       if(next){submit(name,next.cmd);continue;}
-      if(s.game===walls&&!objects)continue;
+      if((s.game===walls||s.game===ferry)&&!objects)continue;
       const v=view();
       const legal=playerChoices(s,player,v);
       if(!legal.length)continue;
@@ -382,7 +390,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       }
     }
     // A late help request may have used the bot slot just before departure.
-    if((s.game===millwater||s.game===walls)&&s.bulletin&&s.state.ending&&!s.reports.has('end'))reportMatch(s);
+    if((s.game===millwater||s.game===walls||s.game===ferry&&s.end)&&s.bulletin&&s.state.ending&&!s.reports.has('end'))reportMatch(s);
     if (s.help && now>=s.help.until) { s.help=null; revision++; }
     if (s.timer && s.phase==='open') {
       const result=s.game.tick?.(s.state,context());
@@ -465,7 +473,8 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       s.phase='ended';
       s.paused=null; s.unlock=0; s.deadline=0; s.votes.clear();
       s.waiting.clear(); s.help=null;
-      s.note='Round closed by the host.';
+      if(s.game===ferry)ferry.stop(s.state);
+      s.note=s.game===ferry?'Shift stopped':'Round closed by the host.';
       finishLeague(s);
     } else if (action==='visibility' && typeof options.visible==='boolean') {
       s.visible=options.visible;
@@ -545,13 +554,13 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       return true;
     }
     const returning=s.returning.get(identity);
-    if(s.game===boss||s.game===millwater||s.game===walls){
+    if(s.orderAt){
       if(s.phase!=='open'||msg.at<s.opened)return true;
       if(live&&(source!=='twitch'||!msg.channelId||msg.at<now-12000||msg.at>now+2000||
           msg.at<(s.orderAt.get(identity)??s.opened)))return true;
-      if((s.game===millwater||s.game===walls)&&!player&&(text==='!password'||text.startsWith('!link ')))return true;
-      if(s.game===walls&&!player&&text==='!join'){
-        const error=walls.entryError(s.state,text,null,returning?.state);
+      if((s.game===millwater||s.game===walls||s.game===ferry)&&!player&&(text==='!password'||text.startsWith('!link ')))return true;
+      if((s.game===walls||s.game===ferry)&&!player&&text==='!join'){
+        const error=s.game.entryError(s.state,text,null,returning?.state);
         if(error){log(error);return true;}
       }
     }
@@ -615,8 +624,12 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     const reply=s.game.query?.(s.state,player,text);
     if (text==='!game' || text==='!score'||reply) { help(msg,player,text,reply); return true; }
     if (!access && s.unlock && player?.key===s.lastMover) return true;
-    if (!access && (s.timer?s.timer.remaining(identity,s.state.now)>0:player&&live&&now-player.at<1100)) return true;
+    if (!access && (s.timer?s.timer.remaining(identity,s.state.now)>0:player&&live&&now-player.at<1100)) {
+      if(s.game===ferry&&player)reject(s,player,'Wait 0.8 seconds');
+      return true;
+    }
     if (!player) {
+      if(s.game===ferry&&!access){log('Type !join before cooking.');return true;}
       if(!returning&&s.game.closed?.(s.state)){
         if(s.game===walls){log('New cottages are closed. Return with !join.');return true;}
         if(s.game===millwater){log('New plots are closed. Return to your block with !join.');return true;}
@@ -629,18 +642,24 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       if (s.players.size>=(s.game.capacity??500)) { log('All player places are taken.'); return true; }
       const seat=s.serial+1;
       const labelNumber=s.game===cork?(returning?.state.n??s.state.ledger.stalls.size+1):
-        s.game===wagons||s.game===boss||s.game===millwater||s.game===walls?(returning?.state.n??s.state.seats.size+1):
+        s.game===wagons||s.orderAt?(returning?.state.n??s.state.seats.size+1):
         s.game===aisle?(returning?.state.n??s.state.workers.size+1):seat;
       player={key:String(seat),label:seatLabel(s,labelNumber,msg.name),score:0,moves:0,at:-Infinity,joined:msg.at};
     }
-    const v=view();
+    // The kitchen parser doesn't need a public board for every incoming
+    // message in a rush. Snapshots are projected at the normal output rate.
+    const v=s.game===ferry?null:view();
     const personal=s.game.personalVerbs?.includes(text.split(' ')[0].slice(1));
     if(!access&&personal&&s.game.validPersonal?.(s.state,text,context(player))===false){
       log('Choose one of the available actions.');return true;
     }
     const canonical=access||personal ? text : s.game.parse ? s.game.parse(s.state,text,{...context(player),returning:returning?.state}) :
       v.choices.find(choice=>fold(choice.cmd)===text)?.cmd;
-    if (!canonical) { log(s.game.orderError?.(s.state,text,player)||'Try '+v.choices.map(c=>c.cmd).join(' or ')); return true; }
+    if (!canonical) {
+      if(s.game===ferry)reject(s,player,'Unknown order · !help');
+      else log(s.game.orderError?.(s.state,text,player)||'Try '+v.choices.map(c=>c.cmd).join(' or '));
+      return true;
+    }
     const joined=!s.players.has(identity);
     if(joined&&!access&&!personal&&s.game.entryError){
       const issue=s.game.entryError(s.state,canonical,player,returning?.state);
@@ -673,6 +692,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       if(s.game===boss)s.bulletin=bossBulletin;
       if(s.game===millwater)s.bulletin=millwaterBulletin;
       if(s.game===walls)s.bulletin=wallsBulletin;
+      if(s.game===ferry)s.bulletin=ferryBulletin;
       if(s.game===legends.climber)s.bulletin=climbBulletin;
       if(s.bulletin)s.reports=new Set();
     }
@@ -686,7 +706,8 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
         }
         s.orderAt.set(identity,msg.at);
       }
-      if((s.game===millwater||s.game===walls)&&text==='!join'){
+      if((s.game===millwater||s.game===walls||s.game===ferry)&&text==='!join'){
+        if(s.game===ferry&&!joined)ferry.locate(s.state,player);
         if(s.game===walls){
           s.state.locator=null;
           if(!joined)walls.locate(s.state,player);
@@ -753,6 +774,10 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     }
     const {scene,stats,prompt,choices,hint,seconds,actions=[]}=v;
     if(scene.aisle)scene.aisle.showHelp=s.help?.command==='!help'||s.help?.command==='!game';
+    if(scene.ferry){
+      scene.ferry.showHelp=s.help?.command==='!help'||s.help?.command==='!game';
+      if(s.help?.command==='!score')scene.ferry.scoreFor=s.state.people.get(s.help.requestedBy)??0;
+    }
     if(scene.walls){
       scene.walls.showHelp=s.help?.command==='!help'||s.help?.command==='!game';
       if(scene.walls.locator?.n!==s.focus)scene.walls.locator=null;
