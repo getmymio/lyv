@@ -1,6 +1,7 @@
 // Deterministic mono foley shared by the live mixer and offline captures.
 // Pitch, glide, noise, decay, strikes, two resonant partials, noise filter cutoff.
 const voices={
+  'borrowed-walls':[231,-.19,.33,.23,2,2.67,4.51,.47], // cart wheels on a frozen road
   millwater:[286,-.12,.18,.24,2,2.53,4.12,.34], // timber and iron
   boss:    [376,-.47,.11,.23,1,1.98,3.15,.29], // stretched sling
   wagons:  [327,-.075,.19,.19,2, 2.04,4.73,.39], // two wooden wheels over a dock plank
@@ -82,11 +83,35 @@ function tramBell(random,rate,departure){
   return pcm;
 }
 
+// A single breath through a low horn, or a wooden latch with a small iron catch.
+// The warning and the shelter sound have distinct attacks even on a phone.
+function wallsCue(random,rate,horn){
+  const pcm=new Float32Array(Math.ceil(rate*(horn ? .92 : .48)));
+  const hz=(horn?169:302)*(.985+random()*.03);
+  let breath=0;
+  for(let i=0;i<pcm.length;i++){
+    const t=i/rate,u=i/(pcm.length-1);
+    breath+=.29*(random()*2-1-breath);
+    if(horn){
+      const phase=2*Math.PI*hz*t*(1-.09*Math.exp(-22*t)-.012*u*u);
+      const brass=.11*Math.sin(phase)+.09*Math.sin(phase*2)+.042*Math.sin(phase*3)+.02*Math.sin(phase*5);
+      pcm[i]=Math.min(1,14*t,3*(1-u))*(brass+.04*breath);
+    }else{
+      const latch=t-.105;
+      const wood=(.17*Math.sin(2*Math.PI*hz*t)+.19*breath)*Math.exp(-34*t);
+      const click=latch<0?0:(.13*Math.sin(2*Math.PI*hz*3.03*latch)+.07*Math.sin(2*Math.PI*hz*5.8*latch)+.14*breath)*Math.exp(-18*latch);
+      pcm[i]=(wood+click)*Math.min(1,t*480,(1-u)*16);
+    }
+  }
+  return pcm;
+}
+
 export function gameSound(id,cue,variant=0,sampleRate=48000){
   if(!hasGameAudio(id)||(cue!=='move'&&!Object.hasOwn(patterns,cue)))return new Float32Array();
   const [pitch,glide,noise,decay,strikes,second,third,cut]=voices[id];
   let seed=pitch+Math.imul(variant,789221);
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
+  if(id==='borrowed-walls'&&(cue==='danger'||cue==='reward'))return wallsCue(random,sampleRate,cue==='danger');
   if(id==='millwater'&&(cue==='win'||cue==='reward'))return tramBell(random,sampleRate,cue==='win');
   if(id==='wagons'&&cue==='reward')return ferryBell(random,sampleRate);
   if(id==='aisle'&&['start','reward','danger'].includes(cue))return shopCue(cue,random,sampleRate);
@@ -137,6 +162,13 @@ export function gameCue(previous,current){
     return current.phase==='open'?'start':null;
   if(current.phase==='ended')return current.end==='lost'?'loss':current.end==='won'?'win':null;
   if(previous.phase==='paused')return null;
+  if(current.id==='borrowed-walls'){
+    const cursor=previous.scene?.walls?.events?.at(-1)?.id??0;
+    const events=current.scene?.walls?.events?.filter(e=>e.id>cursor)??[];
+    if(events.some(e=>e.type==='horn'))return 'danger';
+    if(events.some(e=>e.type==='host'||e.type==='repair'))return 'reward';
+    if(events.some(e=>e.type==='impact'||e.type==='strip'))return 'move';
+  }
   if(current.players>previous.players)return 'join';
   const a=previous.scene??{}, b=current.scene??{};
   switch(current.id){

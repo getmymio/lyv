@@ -233,9 +233,25 @@ test('Boss commands require a current rehearsal, never a live desk or a viewer',
   await control('practiceBoss',{round:live.round,cmd:'!stomp'},'live',409);
 });
 
-test('both modes expose the fourteen available games and reject archived games',async t => {
+test('Borrowed Walls keeps rehearsal households off air while hidden',async t=>{
+  const {control,games,chat,advance}=await fixture(t);
+  const id='borrowed-walls';
+  await control('start',{id,anonymous:true,visible:false});
+  await chat('Cedar','!join');
+  advance(6000);
+  assert.equal((await games('rehearsal','output')).phase,'idle');
+  await control('visibility',{visible:true});
+  const desk=await games(),air=await games('rehearsal','output');
+  assert.equal(desk.practiceSeats.Cedar.number,1);
+  assert.equal(air.scene.walls.seats[0].n,1);
+  assert.deepEqual(air.scene.walls,desk.scene.walls);
+  assert.doesNotMatch(JSON.stringify(air),/Cedar|practiceSeats|password|authorId|receipts/i);
+  assert.equal((await games('live')).phase,'idle');
+});
+
+test('both modes expose the fifteen available games and reject archived games',async t => {
   const {file,games,control,restart}=await fixture(t);
-  const available=['dungeon','climber','farm','village','rift','estate','tower','lastshop','seal','cork','aisle','wagons','boss','millwater'];
+  const available=['dungeon','climber','farm','village','rift','estate','tower','lastshop','seal','cork','aisle','wagons','boss','millwater','borrowed-walls'];
   const campaignFile=file+'.games-rehearsal-campaigns.json';
   const archived={plays:4,wins:2,best:17,legacy:{stamps:10}};
   await writeFile(campaignFile,JSON.stringify({version:1,entries:{train:archived}}));

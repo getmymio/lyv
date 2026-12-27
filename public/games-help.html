@@ -61,7 +61,7 @@
     .commands code { display:inline-block; max-width:100%; margin:.12rem 0; padding:.1rem .28rem; background:var(--background); border-radius:.24rem }
     .back { display:inline-flex; align-items:center; min-height:44px }
     @media (max-aspect-ratio:3/4) {
-      :is(#crooked-cork,#aisle-99,#where-the-wagons-were,#boss-catch,#millwater) + .game-lesson { aspect-ratio:9/16; max-width:44vh; margin-inline:auto }
+      :is(#crooked-cork,#aisle-99,#where-the-wagons-were,#boss-catch,#millwater,#borrowed-walls) + .game-lesson { aspect-ratio:9/16; max-width:44vh; margin-inline:auto }
     }
     .game-lesson { width:100%; aspect-ratio:16/9; background:#101522; display:block; border-radius:10px }
     .contents-link,.close-link { display:none }
@@ -102,6 +102,7 @@
   <a href="#private-player-stats">Player login</a>
   <a href="#individual-jobs">Player roles</a>
   <p>Game rules</p>
+  <a href="#borrowed-walls">Borrowed Walls</a>
   <a href="#millwater">Millwater</a>
   <a href="#boss-catch">Boss, Catch!</a>
   <a href="#where-the-wagons-were">Where the Wagons Were</a>
@@ -143,7 +144,7 @@
 <p><strong>A line to read on stream</strong> — “Type <code>!join</code> in chat, then try a move from the screen. Use <code>!game</code> for a tip or <code>!score</code> for points.”</p>
 <p><strong>Copy chat prompt</strong> copies the question and commands to your clipboard. <strong>Reply in Twitch chat</strong> is optional and off by default. With chat write access, <code>!game</code>, <code>!score</code>, <code>!league</code>, the dungeon’s <code>!scout</code> and the farm’s <code>!quest</code> can trigger a public reply, at most once every 20 seconds across the channel. These commands also show brief in-game information. Use <code>!game leave</code> to drop out and revoke your player access. The separate Fishing game handles <code>!leave</code> first when active.</p>
 <h2 id="game-audio">Game audio</h2>
-<p>Every game has sound effects and a soundtrack. Aisle 99 pairs scanner beeps and a service chime with Harvest on the Hill. Dead Air Tower uses a rain soundscape for the rooftop radio.</p>
+<p>Every game has sound effects. Borrowed Walls uses effects only. Aisle 99 pairs scanner beeps and a service chime with Harvest on the Hill. Dead Air Tower uses a rain soundscape for the rooftop radio.</p>
 <ol>
   <li>Pick an available <strong>Music track</strong>. The selected song repeats until the round ends. Choose <strong>Test on desk</strong> for an eight-second sample on this PC. You can change the track while listening or during play.</li>
   <li>Adjust <strong>Music</strong> and <strong>Sound effects</strong> separately. Set either slider to 0 to mute that channel.</li>
@@ -190,6 +191,7 @@
 <table class="commands" aria-label="Commands by game">
 <thead><tr><th>Game and clock</th><th>Main chat orders</th><th>Personal actions</th><th>How to play</th></tr></thead>
 <tbody>
+<tr><td><a href="#borrowed-walls"><strong>Borrowed Walls</strong></a> · Live · 0.8s</td><td><code>!join</code> <code>!make chain</code> <code>!watch G2</code></td><td><code>!host 17</code> <code>!mend</code> <code>!me</code></td><td>Defend five assaults. Shelter a family whose roof braced the gate.</td></tr>
 <tr><td><a href="#millwater"><strong>Millwater</strong></a> · Live · 0.8s</td><td><code>!join</code> <code>!build mill</code> <code>!build works</code> <code>!build depot</code></td><td><code>!floor 2</code> <code>!upgrade</code> <code>!works tram</code> <code>!me</code></td><td>Light the homes for both inspections and complete the night tram.</td></tr>
 <tr><td><a href="#boss-catch"><strong>Boss, Catch!</strong></a> · Live · 0.8s</td><td><code>!join</code> <code>!cannon high hook</code> <code>!sling low</code></td><td><code>!offer</code> <code>!fire 17</code> <code>!again</code> <code>!me</code></td><td>Launch acrobats at the streamer. Ring the helmet, belt and boot before three minutes are up.</td></tr>
 <tr><td><a href="#where-the-wagons-were"><strong>Where the Wagons Were</strong></a> · Live · 0.8s</td><td><code>!join</code> <code>!gift 1 bell</code></td><td><code>!lend 1 12</code> <code>!echo 1</code> <code>!trail 1 mill</code></td><td>Use the current ticket number. Rescue guests at two of three stops to bring the caravan home.</td></tr>
@@ -206,6 +208,25 @@
 <tr id="streamopoly"><td><strong>Streamopoly</strong> · 14s</td><td><code>!roll</code> <code>!roll 2</code> <code>!buy 1</code> <code>!bid 1 5</code> <code>!build 1</code> <code>!sell 1</code> <code>!work 1</code></td><td><code>!market 1</code> <code>!portfolio</code></td><td>Highest net worth after 16 markets wins. Roll for full rewards or choose 1–3 steps for a smaller prize. Trading moves your piece one space. Use district numbers 1–6. Buy for 10c, bid 3, 5 or 7c for a discount, upgrade for 7c or sell while hot. All orders settle together. Supports 1–120 viewers, with a rival for one viewer. Choose a map before the first order. Use the player pass for private landing previews.</td></tr>
 </tbody>
 </table>
+<section aria-labelledby="borrowed-walls">
+<h2 id="borrowed-walls">Borrowed Walls</h2>
+<video class="game-lesson" controls playsinline preload="none" poster="/games/cards/borrowed-walls.webp" aria-label="How to play Borrowed Walls">
+  <source media="(max-aspect-ratio:3/4)" src="/games/borrowed-walls-vertical.mp4" type="video/mp4">
+  <source src="/games/borrowed-walls.mp4" type="video/mp4">
+  <track kind="captions" src="/games/borrowed-walls.vtt" srclang="en" label="English">
+  <a href="/games/borrowed-walls.mp4">Watch the Borrowed Walls guide</a>
+</video>
+<p><strong>Keep Rookford standing until dawn.</strong> In Games, choose Borrowed Walls and start a rehearsal for 1–99 households. Try commands in rehearsal chat. For a stream, connect Twitch in Live desk, then choose Start live round in Games. The first <code>!join</code> starts the clock. Allow up to 6 minutes 30 seconds. New families can enter until the last horn at 5:05.</p>
+<ol>
+  <li><strong>Find your cottage.</strong> Type <code>!join</code> in chat, then <code>!me</code> to locate your address. Your trade starts automatically. After joining, you can pair at <code>/play/borrowed-walls</code> to see your two shelf spaces, timers, orders and points. Send every order in chat. Leave 0.8 seconds between your moves.</li>
+  <li><strong>Read the scout flag.</strong> Use <code>!make chain</code> against rams, <code>!make stakes</code> against ladders or <code>!make bread</code> against sappers. The first item takes 12 seconds of work. Changing trades resets progress. A full shelf waits until you spend an item or change trades.</li>
+  <li><strong>Send a guard.</strong> Use the current site code, such as <code>!watch G2</code> for the gate on assault two. M means mill and B means bridge. A guard gives one point and a matching supply can add one. Work pauses on duty. Go before the horn and stay there to earn a spent supply back. To redirect, send another announced code. Travel takes eight seconds, so follow the early send signal.</li>
+  <li><strong>Risk your roof once.</strong> The horn reveals the shortage. <code>!strip G2</code> sends <strong>your own roof</strong> instead of a guard for up to three points. You cannot recall it. Carts already on their way count. If the gap is too small, you keep your roof.</li>
+  <li><strong>Get inside.</strong> After impact, an exposed family has 55 seconds to reach safety or lose its home for this siege. Start <code>!mend</code> while at least 30 seconds remain. A neighbour can offer their one bed with <code>!host 17</code> for house 17. Shelter stops the cold clock, permits watch duty and cuts repair time to 18 seconds. If you faced the assault alone at scouting, <code>!host self</code> requests the abbey’s one bed.</li>
+  <li><strong>Return the favour.</strong> Hosting pauses work for 24 seconds and reserves a shelf space until the guest repairs. The guest helps on your next watch. Type <code>!score</code> to see your contribution or <code>!help</code> for commands.</li>
+</ol>
+<p>Each failed site breaks one of the keep’s three bolts. To win, keep at least one bolt and one family, and contribute at least one defence point on the fifth assault. Dawn waits for the last exposed family. <code>!game leave</code> parks your cottage. Its cold clock keeps running. Type <code>!join</code> to return.</p>
+</section>
 <section aria-labelledby="millwater">
 <h2 id="millwater">Millwater</h2>
 <video class="game-lesson" controls playsinline preload="none" poster="/games/cards/millwater.webp" aria-label="How to play Millwater">

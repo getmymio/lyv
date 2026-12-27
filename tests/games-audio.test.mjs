@@ -6,7 +6,36 @@ import {join} from 'node:path';
 import {createGameRoom,games} from '../src/games/room.mjs';
 import {gameCue,gameSound} from '../public/games/game-sounds.js';
 import {createGameAudio} from '../public/games/game-audio.js';
-const titles=['farm','rift','climber','village','estate','dungeon','tower','lastshop','seal','cork','aisle','wagons','boss','millwater'];
+const titles=['farm','rift','climber','village','estate','dungeon','tower','lastshop','seal','cork','aisle','wagons','boss','millwater','borrowed-walls'];
+
+test('Borrowed Walls sounds one horn per event and one shelter latch without a music request',t=>{
+  const id='borrowed-walls';
+  const room=createGameRoom();
+  room.control({action:'start',id,mix:{output:'portrait',music:60,effects:50}});
+  const view=room.snapshot(true);
+  assert.equal(view.mix.track,false);
+  const event=(id,type)=>({...view,scene:{walls:{events:[{id,type}]}}});
+  const horn=event(1,'horn'),saved=event(2,'host');
+  assert.equal(gameCue(view,horn),'danger');
+  assert.equal(gameCue(horn,structuredClone(horn)),null);
+  assert.equal(gameCue({...horn,phase:'paused'},horn),null);
+  assert.equal(gameCue(horn,saved),'reward');
+  assert.equal(gameCue(saved,structuredClone(saved)),null);
+  const {sources,contexts,render,loads}=mixer(t);
+  render(view);
+  assert.equal(contexts.length,1);
+  contexts[0].currentTime=1;
+  render(horn);
+  contexts[0].currentTime=2;
+  render({...horn,phase:'paused'});
+  render(horn);
+  render(saved);
+  assert.equal(sources.length,3);
+  assert.equal(sources.at(-1).bus.gain.value,.25);
+  render({...saved,mix:{...view.mix,effects:0}});
+  assert.equal(sources.at(-1).bus.gain.value,0);
+  assert.deepEqual(loads,[]);
+});
 
 test('Millwater plays one cue for a newly supplied street, never twice on a refresh',()=>{
   const stage=(lit,peak=false)=>({id:'millwater',phase:'open',scene:{millwater:{lit,peak,target:40}}});
@@ -167,8 +196,9 @@ test('Game mix is host-controlled, independent per game and saved through restar
   const mix={music:0,effects:94,output:'portrait'};
   for(const id of titles){
     const {track,songs,...base}=room.snapshot().preview[id].mix;
-    assert.equal(track,true);
-    assert.ok(songs.includes(base.song),'The selected song must exist on disk for '+id);
+    assert.equal(track,id!=='borrowed-walls');
+    if(id==='borrowed-walls')assert.deepEqual(songs,[]);
+    else assert.ok(songs.includes(base.song),'The selected song must exist on disk for '+id);
     assert.deepEqual(base,{music:45,effects:65,output:'landscape',song:1});
   }
   const start={action:'start',id:'farm'};

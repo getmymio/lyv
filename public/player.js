@@ -16,6 +16,7 @@ const badges={
   tower:['Dead Air Tower','#9cf4d4'],
   lastshop:['Last Shop Before the Boss','#ffcf89'],
   millwater:['Millwater','#e8bb70'],
+  'borrowed-walls':['Borrowed Walls','#ffd187'],
   boss:['Boss, Catch!','#62efe5'],
   wagons:['Where the Wagons Were','#ffda8f'],
   aisle:['Aisle 99','#ffe399'],
@@ -40,7 +41,7 @@ const titles={
   aquarium:'Community Aquarium',checkpoint:'Border Checkpoint',climber:'Rage Climber',
   train:'The Midnight Express',farm:'Chatterfield Farm',battler:'Voting Auto-Battler',nonogram:'Community Nonogram'
 };
-const pathGame=location.pathname.match(/^\/play\/([a-z]+)\/?$/)?.[1]||'';
+const pathGame=location.pathname.match(/^\/play\/([a-z]+(?:-[a-z]+)*)\/?$/)?.[1]||'';
 const game=Object.hasOwn(titles,pathGame)?pathGame:'';
 
 // Small original emblems share the pass's palette. SVG markup is limited to these static shapes.
@@ -202,6 +203,20 @@ function theme(id,role='',path='') {
   }
   $('title').textContent=titles[key]||'Chat games';
   document.title=$('title').textContent+' · Lyv! Player pass';
+  if(key==='borrowed-walls'){
+    $('art').innerHTML=`<svg viewBox="0 0 180 132">
+      ${dot(96,58,53,'#b7e3ff22')}
+      ${p('M18 104V32H31V43H43V32H56V83H147V104Z','#7a9ab2')}
+      ${rect(116,29,17,44,2,'#9f5037')}
+      ${p('M47 108V72L93 29L139 72V108Z','#d68c52')}
+      ${p('M38 75L93 19L148 75L140 83L93 39L46 83Z','#eaf7ff')}
+      ${p('M93 42V107M48 76H138','none','#633e34',5)}
+      ${[58,104].map(x=>rect(x,80,23,21,2,gold)+p('M'+(x+11)+' 82v17','none',cream,3)).join('')}
+      ${p('M8 111Q28 102 68 108T155 105L166 115H8Z','#dfedf5')}
+      ${star(149,32,.72,cream)+star(65,17,.44,cream)}
+    </svg>`;
+    return;
+  }
   if(key==='wagons'){
     $('art').innerHTML=`<svg viewBox="0 0 180 132">
       <ellipse cx="93" cy="115" rx="68" ry="8" fill="#16242c88"/>
@@ -387,6 +402,7 @@ function signedOut(reason='') {
   $('code').value='';
   $('phase').removeAttribute('data-phase');
   setText('phase','Your game');
+  if(game==='borrowed-walls')setText('gate-intro','Claim a cottage with !join in chat before pairing. Check your supplies here and send orders in chat.');
   setText('message',reason);
   notice('');
   for(const id of ['personal','shared','choices','user','score','turn','players','prompt','hint','note','error']) $(id).replaceChildren();
@@ -866,6 +882,8 @@ function commands(choices,hero,turn,step,mode='') {
     const suggestOrder=mode!=='';
     if(mode==='aisle')choices=choices.map(aisleChoice);
     if(mode==='wagons')choices=choices.map(wagonChoice);
+    if(mode==='borrowed-walls')choices=choices.map(choice=>choice.cmd.startsWith('!strip ')?
+      {...choice,label:'Spend your own roof. You can’t recall the cart.'}:choice);
     if(mode==='climber'){
       const targeted=c=>/^!push \d+$/.test(c.cmd);
       const targets=choices.filter(targeted);
@@ -972,6 +990,18 @@ function show(data) {
     return updatePort(data);
   }
   const signature=JSON.stringify([id,phase,hero&&choices.length>0,personal,shared]);
+  const lostHouse=id==='borrowed-walls'&&personal.some(row=>row.label==='Roof'&&row.value==='lost');
+  if(id==='borrowed-walls'){
+    setText('mine-heading','My household');
+    setText('group-heading','Defence of Rookford');
+    setText('user','House '+String(data.number).padStart(2,'0')+' · '+label);
+    if(phase==='open'&&!lostHouse){
+      const home=new Map(personal.map(row=>[row.label,row.value]));
+      const cold=home.get('Cold');
+      const task=home.get('Order')==='Home'?'Trade · '+home.get('Trade'):home.get('Order');
+      setText('prompt',[cold!=='Safe'?'Shelter needed in '+cold:task,'Shelf · '+home.get('Shelf')].join(' · '));
+    }
+  }
   if(id==='millwater'){
     setText('mine-heading','My block');
     setText('group-heading','Night tram');
@@ -1072,10 +1102,10 @@ function show(data) {
     }
   }
   const open=phase==='open';
-  setText('actions',open?climb&&!choices.length?'Climb complete':'Play in chat':phase==='ended'?'Round complete':'Game paused');
+  setText('actions',open?lostHouse?'Spectating':climb&&!choices.length?'Climb complete':'Play in chat':phase==='ended'?'Round complete':'Game paused');
   $('prompt').hidden=!open;
   if(winter&&!open)$('winter-stay').hidden=true;
-  const mode=(aisle||wagons||id==='cork')?id:court?'seal':climb?'climber':league?'league':tower?'tower':shop?'lastshop':'';
+  const mode=(aisle||wagons||id==='cork'||id==='borrowed-walls')?id:court?'seal':climb?'climber':league?'league':tower?'tower':shop?'lastshop':'';
   const step=(winter||mode)&&open?personal.find(row=>row.label===(aisle?'Next order':'Next step'))?.value:undefined;
   commands(open?choices:[],hero,data.turn,step,mode);
 }

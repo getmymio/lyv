@@ -38,7 +38,7 @@ test('every 20-person broadcast pairs visible names with the correct seat in bot
 });
 
 test('hidden names stay hidden on actors and reserves including SVG fallback',()=>{
-  for(const id of ['rift','aram','doom','dungeon','climber','farm','tower','lastshop','seal','cork','aisle','wagons','boss','millwater']){
+  for(const id of ['rift','aram','doom','dungeon','climber','farm','tower','lastshop','seal','cork','aisle','wagons','boss','millwater','borrowed-walls']){
     const plan=design(scenes[id],broadcastScene(lobby(id,20,true)));
     const markup=flat(plan);
     assert.equal((markup.match(/data-nameplate=/g)||[]).length,20,id);

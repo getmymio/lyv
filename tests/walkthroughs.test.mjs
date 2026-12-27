@@ -19,6 +19,16 @@ test('every host destination and published game has an inert worked example',()=
   }
 });
 
+test('Borrowed Walls teaches a watch, roof cost and recovery in one inert guide',()=>{
+  const guide=gameGuides['borrowed-walls'];
+  assert.equal(guide?.title,'Borrowed Walls');
+  assert.deepEqual(guide.steps.map(({scene})=>scene.match(/data-type>(![^<]+)</)?.[1]),['!join','!watch G2','!host 17']);
+  assert.match(guide.steps[1].copy,/!strip G2.*your (own )?roof/i);
+  assert.match(guide.steps[2].copy,/!mend/);
+  assert.ok(guide.steps.every(({scene})=>scene.includes('/games/cards/borrowed-walls.webp')));
+  assert.ok(deskGuides.games.steps[0].scene.includes('/games/cards/borrowed-walls.webp'));
+});
+
 test('the wagon walkthrough links an opposite gift to a numbered rescue and gives the solo route',()=>{
   const guide=gameGuides.wagons;
   assert.equal(guide?.title,'Where the Wagons Were');

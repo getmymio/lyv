@@ -231,6 +231,16 @@ function aisleScene(beat){
 }
 
 export const gameGuides={
+  'borrowed-walls':{title:'Borrowed Walls',steps:[
+    step('borrowed-walls','Claim a cottage','Type !join to start work, then !me to find your house. Follow the scout flags. A ram needs chain.',
+      'Defend Rookford until dawn','!join','House 08',
+      '<g class="tg-pop" transform="translate(280 136)"><path d="M-42 0V49H42V0L0-40Z" fill="#834b36" stroke="#ffdf94" stroke-width="4"/><path d="M-57 9L0-47 57 9" stroke="#edf7ff" stroke-width="10"/><text y="31" text-anchor="middle" font-size="32" fill="#ffedb6">08</text></g>'),
+    step('borrowed-walls','Guard the gate','Send a guard to the marked site. A matching supply adds strength. For a shortage, !strip G2 spends your own roof. You can’t recall it.',
+      'Gate G2 · Ram','!watch G2','Guard sent',guard),
+    step('borrowed-walls','Give shelter','17 braced the gate. Offer a bed to stop their cold clock. They help on your next watch. They can also rebuild with !mend.',
+      'House 17 needs a bed','!host 17','17 is safe',
+      '<path d="M221 138L280 82 339 138V192H221Z" fill="#614234" stroke="#fff1c2" stroke-width="4"/><path d="M242 137H270V170H242Z" fill="#ffbf57"/><path class="tg-pop" d="M290 137H318V170H290Z" fill="#ffef9d"/>'+pulse(304,154,34))
+  ]},
   millwater:{title:'Millwater',steps:[
     step('millwater','Claim a roof','Choose a mill for bread, works for power or a depot for access. Use !me to find your address.',
       'Feed the neighbourhood','!build mill','Bread supply','<path d="M81 106V59l33-23 33 23v47zM114 59v47" stroke="#ffe1a2" stroke-width="4"/>'),

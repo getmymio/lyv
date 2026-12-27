@@ -138,6 +138,23 @@ test('all rooms fill and act, with stable seat numbers and both broadcast aspect
   }
 });
 
+test('Borrowed Walls keeps 99 addresses and one set of command hints on both outputs',()=>{
+  const {room,read,act,advance}=start('borrowed-walls');
+  room.control({action:'crowd',turn:0,size:99});
+  advance();
+  act('interact');
+  const v=read();
+  assert.equal(broadcastCommands(v),'');
+  assert.ok(v.scene.walls.seats.every(s=>s.dispatch?.kind!=='strip'));
+  for(const portrait of [false,true]){
+    const scene=broadcastScene(v,portrait);
+    const plan=design(scenes[v.id],scene);
+    assert.equal(new Set(plan.units.map(p=>p.n)).size,99);
+    assert.deepEqual(scene.walls,v.scene.walls);
+    assert.equal(scene.walls.seats[98].address,'99');
+  }
+});
+
 test('Millwater keeps 99 numbered plots in the same financial state in both projections',()=>{
   const {room,read}=start('millwater');
   room.control({action:'crowd',turn:0,size:99});

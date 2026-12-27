@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import {existsSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {games,createGameRoom} from '../src/games/room.mjs';
+import {games,createGameRoom,publishedGames} from '../src/games/room.mjs';
 import {scenes} from '../public/games/production.js';
 import {design,flat,names,textureFile} from '../public/games/atlas.js';
 import {catalogue,broadcastScene} from '../public/games/stage.js';
@@ -22,8 +22,9 @@ function setup(id,n,seed=32) {
   }
   return {read,tell,next,room,wait:ms=>{now+=ms;room.tick()}};
 }
-test('all launchers, scenes and game rules share the same 42 IDs',()=>{
-  assert.equal(Object.keys(games).length,42);
+test('fifteen live, forty-three registered across launchers, scenes and game rules',()=>{
+  assert.equal(publishedGames.length,15);
+  assert.equal(Object.keys(games).length,43);
   for(const list of [scenes,catalogue])assert.deepEqual(Object.keys(games).sort(),Object.keys(list).sort());
 });
 const waves=['aram','doom'];
@@ -38,7 +39,8 @@ for(const id of Object.keys(games)){
       for(let i=0;i<count;i++){
         const job=v.actions[i%v.actions.length];
         if(job&&!v.realtime)assert.ok(tell(i,job.cmd),job.cmd);
-        const cmd=v.realtime?liveOpener[id]:v.choices[i%v.choices.length].cmd;
+        const cmd=id==='borrowed-walls'?(v.scene.walls.seats[i].trade==='chain'?'!make bread':'!make chain'):
+          v.realtime?liveOpener[id]:v.choices[i%v.choices.length].cmd;
         assert.ok(tell(i,cmd),id+' opening action '+cmd);
       }
       assert.equal(read().votes,v.realtime?0:count,id+' votes');
