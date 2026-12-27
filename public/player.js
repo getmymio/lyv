@@ -15,6 +15,7 @@ const badges={
   village:['Forest Village','#ffcd8e'],
   tower:['Dead Air Tower','#9cf4d4'],
   lastshop:['Last Shop Before the Boss','#ffcf89'],
+  boss:['Boss, Catch!','#62efe5'],
   wagons:['Where the Wagons Were','#ffda8f'],
   aisle:['Aisle 99','#ffe399'],
   cork:['The Crooked Cork','#ffcc82','M9 2H15V5H14V9L20 16Q23 22 16 22H8Q1 22 4 16L10 9V5H9ZM9 5H15M6 14Q9 12 12 14T18 14'],
@@ -970,6 +971,15 @@ function show(data) {
     return updatePort(data);
   }
   const signature=JSON.stringify([id,phase,hero&&choices.length>0,personal,shared]);
+  if(id==='boss'){
+    setText('mine-heading','My acrobat');
+    setText('group-heading','In the ring');
+    if(phase==='open'){
+      const fighter=new Map(personal.map(row=>[row.label,row.value]));
+      const next=fighter.get('Next shot');
+      setText('prompt',[fighter.get('Fighter'),/^\d+s$/.test(next)?'Launch in '+next:next,fighter.get('Last result')].filter(Boolean).join(' · '));
+    }
+  }
   if(wagons){
     setText('mine-heading','My wagon');
     setText('group-heading','Caravan journal');

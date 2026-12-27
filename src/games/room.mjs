@@ -10,6 +10,7 @@ import {seal,sealBulletin} from './seal.mjs';
 import {cardFor as corkCard,rules as corkRules} from './cork-rules.mjs';
 import {cork,corkBulletin} from './cork.mjs';
 import {aisle,aisleBulletin} from './aisle.mjs';
+import {boss,bossBulletin} from './boss.mjs';
 import {wagons,wagonsBulletin} from './wagons.mjs';
 import {randomUUID} from 'node:crypto';
 import {existsSync, readFileSync, mkdirSync, writeFileSync, renameSync, unlinkSync} from 'node:fs';
@@ -24,8 +25,8 @@ import {games as legends} from './legends.mjs';
 import {streamopoly} from './streamopoly.mjs';
 import {games as boards} from './boards.mjs';
 import {games as mysteries} from './mysteries.mjs';
-export const games={...settlements,...conflicts,rift:league,...journeys,...legends,...boards,estate:streamopoly,...mysteries,tower,lastshop,seal,cork,aisle,wagons};
-export const publishedGames=Object.freeze(['dungeon','climber','farm','village','rift','estate','tower','lastshop','seal','cork','aisle','wagons']);
+export const games={...settlements,...conflicts,rift:league,...journeys,...legends,...boards,estate:streamopoly,...mysteries,tower,lastshop,seal,cork,aisle,wagons,boss};
+export const publishedGames=Object.freeze(['dungeon','climber','farm','village','rift','estate','tower','lastshop','seal','cork','aisle','wagons','boss']);
 import {playerStats,playerChoices} from './player-stats.mjs';
 
 const requireThat = (test,message,status=409) => {
@@ -194,7 +195,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     if(options.mix!==undefined)setMix(id,options.mix);
     const timer=game.realtime?createLiveClock(clock):null;
     const round=randomUUID();
-    const speed=(game===cork||game===aisle||game===wagons)&&pace==='manual'?'normal':pace;
+    const speed=game===boss?'normal':(game===cork||game===aisle||game===wagons)&&pace==='manual'?'normal':pace;
     const ticketBase=game===cork?nextCorkTicket:game===aisle?nextAisleTicket:game===wagons?nextWagonTicket:undefined;
     const state=game.create({campaign,round,pace:speed,ticketBase,
       ...(game===aisle||game===wagons?{stakes:options.stakes??'crew'}:{}),
@@ -206,6 +207,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     session={game,id,state,timer,phase:'open',round,turn:0,started:now,opened:now,anonymous,visible,bot,pace:speed,
       events:[],history:[],returning:new Map(),players:new Map(),votes:new Map(),seen:new Set(),serial:0,score:0,note:'',end:null,
       paused:null,deadline:0,unlock:0,preference:null,help:null,waiting:new Map(),lastMover:null};
+    if(game===boss)session.orderAt=new Map();
     view();
     revision++;
   }
@@ -398,6 +400,16 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     if (s.phase==='open' && s.deadline && now>=s.deadline) resolve();
     return revision;
   }
+  function handleBoss(s,cmd,name){
+    const key='giant',at=s.state.now;
+    if(s.timer.remaining(key,at))return 'Wait 0.8 seconds before the next boss action.';
+    const result=s.game.commandBoss(s.state,cmd);
+    if(!result||result.error)return result?.error||'Invalid boss action.';
+    s.state.giantName=s.anonymous?'Boss':seatLabel(s,0,name);
+    s.timer.commit(key,at);
+    publish(s,result,null);
+    return null;
+  }
   function control(options) {
     tick();
     const s=session, action=options?.action;
@@ -408,6 +420,12 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       requireThat(s.phase==='open'&&!s.unlock&&s.turn===options.turn,'Wait for the next open turn.');
       if(action==='interact')requireThat(s.extras&&s.game.interactions?.length,'Fill the crowd before assigning jobs.');
       return rehearse(s,action==='interact',options.size);
+    }
+    if(action==='practiceBoss'){
+      requireThat(!live&&s.game===boss&&s.phase==='open'&&options.round===s.round,'Practice controls require an open rehearsal.');
+      const error=handleBoss(s,options.cmd,'Practice boss');
+      requireThat(!error,error,422);
+      return revision;
     }
     if(action==='mix'){
       requireThat(options.round===s.round,'The game changed. Refresh the controls.');
@@ -454,7 +472,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     if(!active())return verb==='!honor'&&!!session?.results?.left&&
       clock()-session.finished<session.results.seconds*1000;
     return verb.startsWith('!') && (['!game','!score','!leave','!join','!password','!link'].includes(verb) ||
-      session.game.verbs.includes(verb.slice(1)) || session.game.personalVerbs?.includes(verb.slice(1))===true);
+      session.game.bossVerbs?.includes(verb.slice(1)) || session.game.verbs.includes(verb.slice(1)) || session.game.personalVerbs?.includes(verb.slice(1))===true);
   }
   function sendTip(s,tip){
     lastReply=clock();
@@ -475,7 +493,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
   }
   function help(msg,player,text,reply) {
     if(player && (text==='!score'||reply) && !(session.game===cork&&text==='!me')) session.focus=publicNumber(session,player);
-    if(player&&(session.game===aisle||session.game===wagons)&&text==='!me')session.state.locate=(session.state.locate??0)+1;
+    if(player&&(session.game===aisle||session.game===wagons||session.game===boss)&&text==='!me')session.state.locate=(session.state.locate??0)+1;
     const s=session, v=view();
     const tip=reply??(text==='!score' ? (player ? '#'+player.key+' '+(player.named?player.label:'Player '+player.key)+' · '+player.score+' pts' : 'Team · '+s.score+' pts') :
       v.help??v.prompt+' '+[...v.choices,...(v.actions||[])].map(c=>c.cmd).join(' / ')+' · '+v.hint);
@@ -519,6 +537,19 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       return true;
     }
     const returning=s.returning.get(identity);
+    if(s.game===boss){
+      if(s.phase!=='open'||msg.at<s.opened)return true;
+      if(live&&(source!=='twitch'||!msg.channelId||msg.at<now-12000||msg.at>now+2000||
+          msg.at<(s.orderAt.get(identity)??s.opened)))return true;
+      const giant=live&&msg.authorId===msg.channelId;
+      if(giant||s.game.bossVerbs.includes(text.split(' ')[0])){
+        if(giant&&msg.role==='broadcaster'&&!handleBoss(s,text,msg.name))s.orderAt.set(identity,msg.at);
+        return true;
+      }
+      if(!player&&(text==='!password'||text.startsWith('!link ')))return true;
+      if(text==='!join'&&(s.timer.remaining(identity,s.state.now)||
+        (!player&&s.game.entryError(s.state,text,null,returning?.state))))return true;
+    }
     if(s.game.keepProgress&&msg.at<(player?.joined??returning?.at??s.started))return true;
     if (text==='!leave' || text==='!game leave') {
       if (player && msg.at>=player.joined) {
@@ -572,6 +603,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     if (!access && (s.timer?s.timer.remaining(identity,s.state.now)>0:player&&live&&now-player.at<1100)) return true;
     if (!player) {
       if(!returning&&s.game.closed?.(s.state)){
+        if(s.game===boss){log('Entry closed. Join the next show.');return true;}
         if(s.game===wagons){log('No new wagons now. Rejoin a parked wagon with !join.');return true;}
         if(s.game===aisle){log('No new aprons this shift.');return true;}
         log(s.game===cork?'No new stalls this night.':s.game===seal?'The final battle has begun. Join the next election.':'The summit is open for existing climbers only.');
@@ -580,7 +612,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       if (s.players.size>=(s.game.capacity??500)) { log('All player places are taken.'); return true; }
       const seat=s.serial+1;
       const labelNumber=s.game===cork?(returning?.state.n??s.state.ledger.stalls.size+1):
-        s.game===wagons?(returning?.state.n??s.state.seats.size+1):
+        s.game===wagons||s.game===boss?(returning?.state.n??s.state.seats.size+1):
         s.game===aisle?(returning?.state.n??s.state.workers.size+1):seat;
       player={key:String(seat),label:seatLabel(s,labelNumber,msg.name),score:0,moves:0,at:-Infinity,joined:msg.at};
     }
@@ -621,10 +653,20 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
       if(s.game===cork)s.bulletin=corkBulletin;
       if(s.game===aisle)s.bulletin=aisleBulletin;
       if(s.game===wagons)s.bulletin=wagonsBulletin;
+      if(s.game===boss)s.bulletin=bossBulletin;
       if(s.game===legends.climber)s.bulletin=climbBulletin;
       if(s.bulletin)s.reports=new Set();
     }
     if (access) {
+      if(s.game===boss&&text==='!join'){
+        if(!joined){
+          if(s.game.canMove(s.state,player))immediate(s,identity,player,text,false);
+        }else{
+          s.timer.commit(identity,s.state.now);
+          if(s.bulletin)reportMatch(s);
+        }
+        s.orderAt.set(identity,msg.at);
+      }
       if(text==='!join') s.focus=publicNumber(s,player);
       revision++;return true;
     }
@@ -638,6 +680,7 @@ export function createGameRoom({clock=Date.now,random=Math.random,file,live=fals
     }
     if(s.timer){
       immediate(s,identity,player,canonical,personal);
+      if(s.game===boss&&s.timer.remaining(identity,s.state.now))s.orderAt.set(identity,msg.at);
       return true;
     }
     player.at=now;

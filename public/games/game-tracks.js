@@ -1,5 +1,6 @@
 ﻿// Each album starts with <id>.ogg followed by <id>-2.ogg and <id>-3.ogg.
 export const gameTracks = {
+  "boss": ["One More Ledge"],
   "wagons": ["Where the Orchard Sleeps"],
   "aisle": ["Harvest on the Hill"],
   "cork": ["Embers in the Snow"],

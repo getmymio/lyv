@@ -1,6 +1,6 @@
 {
   "name": "lyv-by-mymio",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "A stream production control room for live channels and show rehearsals.",
   "type": "module",
   "private": true,

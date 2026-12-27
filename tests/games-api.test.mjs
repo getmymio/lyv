@@ -188,9 +188,38 @@ test('Wagons validates pace, keeps suggestions private and protects the live roo
   assert.equal((await games('live')).phase,'idle');
 });
 
-test('both modes expose the twelve available games and reject archived games',async t => {
+test('Boss through the simulated Twitch provider recognizes the channel owner and posts no private identifiers',async t=>{
+  const {say,control,games,advance,calls}=await liveFixture(t);
+  await control('start',{id:'boss',anonymous:true,bot:true},'live');
+  say('impostor','!stomp',{name:'Owner',role:'moderator'});
+  say('boss','!catch high',{name:'Owner',authorId:'private-channel',role:'broadcaster'});
+  say('hook','!cannon high hook');
+  advance(20000);
+  const out=await games('live','output');
+  assert.equal(out.players,1);
+  assert.equal(out.scene.boss.bells.high,2.5);
+  assert.doesNotMatch(JSON.stringify(out),/private-|Robin|Owner|authorId|providerId|channelId/);
+  assert.ok(calls.some(row=>JSON.stringify(row).includes('!cannon high hook')));
+});
+
+test('Boss commands require a current rehearsal, never a live desk or a viewer',async t=>{
+  const {control,games,chat,advance}=await fixture(t);
+  const {round}=await control('start',{id:'boss',anonymous:true});
+  await control('practiceBoss',{cmd:'!stomp'},'rehearsal',409);
+  await control('practiceBoss',{round:'old',cmd:'!stomp'},'rehearsal',409);
+  await control('practiceBoss',{round,cmd:'!catch high'});
+  await chat('Cedar','!cannon high hook');
+  advance(20000);
+  const output=await games('rehearsal','output');
+  assert.equal(output.scene.boss.bells.high,2.5);
+  assert.doesNotMatch(JSON.stringify(output),/Cedar|practiceSeats|authorId|!password/);
+  const live=await control('start',{id:'boss'},'live');
+  await control('practiceBoss',{round:live.round,cmd:'!stomp'},'live',409);
+});
+
+test('both modes expose the thirteen available games and reject archived games',async t => {
   const {file,games,control,restart}=await fixture(t);
-  const available=['dungeon','climber','farm','village','rift','estate','tower','lastshop','seal','cork','aisle','wagons'];
+  const available=['dungeon','climber','farm','village','rift','estate','tower','lastshop','seal','cork','aisle','wagons','boss'];
   const campaignFile=file+'.games-rehearsal-campaigns.json';
   const archived={plays:4,wins:2,best:17,legacy:{stamps:10}};
   await writeFile(campaignFile,JSON.stringify({version:1,entries:{train:archived}}));

@@ -10,7 +10,7 @@ function lobby(id,count,anonymous=false){
   const room=createGameRoom({live:true,clock:()=>2400,random:()=>.33});
   room.control({action:'start',id,anonymous});
   for(let i=1;i<=count;i++)room.receive({
-    name:'Fox'+i,text:'!join',provider:'twitch',authorId:'account-'+i,at:2400
+    name:'Fox'+i,text:'!join',provider:'twitch',channelId:'private-channel',authorId:'account-'+i,at:2400
   });
   return room.snapshot(true);
 }
@@ -32,13 +32,13 @@ test('every 20-person broadcast pairs visible names with the correct seat in bot
         assert.ok(badge.includes(`aria-label="#${number} ${label}"`),id+' '+label);
         assert.ok(badge.includes('>Fox'),id+' '+label);
       }
-      assert.doesNotMatch(markup,/account-|NaN|undefined|Infinity/);
+      assert.doesNotMatch(markup,/private-channel|account-|NaN|undefined|Infinity/);
     }
   }
 });
 
 test('hidden names stay hidden on actors and reserves including SVG fallback',()=>{
-  for(const id of ['rift','aram','doom','dungeon','climber','farm','tower','lastshop','seal','cork','aisle','wagons']){
+  for(const id of ['rift','aram','doom','dungeon','climber','farm','tower','lastshop','seal','cork','aisle','wagons','boss']){
     const plan=design(scenes[id],broadcastScene(lobby(id,20,true)));
     const markup=flat(plan);
     assert.equal((markup.match(/data-nameplate=/g)||[]).length,20,id);

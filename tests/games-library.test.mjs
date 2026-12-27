@@ -28,7 +28,7 @@ for(const id of Object.keys(games)){
   test(id+' · the first live order, read-only profile and dual-stream scene agree',()=>{
     let access,now=45000;
     const room=createGameRoom({clock:()=>now,random:()=>.42,live:true,onAccess:a=>{access=a;}});
-    const input=(text,name)=>room.receive({text,name,provider:'twitch',authorId:'private-author',at:now});
+    const input=(text,name)=>room.receive({text,name,provider:'twitch',channelId:'private-channel',authorId:'private-author',at:now});
     room.control({action:'start',id,visible:true,anonymous:true,pace:'manual'});
     input('!join','Rosa');
     now+=2000;
@@ -51,7 +51,7 @@ for(const id of Object.keys(games)){
     assert.equal(panel.score,v.crew[0].score);
     assert.equal(panel.turn,v.turn);
     assert.ok(panel.personal.length>=2&&panel.shared.length>=3);
-    assert.doesNotMatch(JSON.stringify([v,panel]),/private-author|Rosa|NaN|undefined/);
+    assert.doesNotMatch(JSON.stringify([v,panel]),/private-channel|private-author|Rosa|NaN|undefined/);
     assert.doesNotMatch(illustration(id,v.scene),/NaN|undefined|private-author|Rosa/);
     for(const portrait of [false,true]){
       const plan=design(scenes[id],broadcastScene(v,portrait));

@@ -95,9 +95,12 @@ test('default rehearsal crowd can use side actions and then submit independent o
     room.control({action:'crowd',turn:0});
     const joined=room.snapshot();
     assert.equal(joined.players,20,id);
+    // Joining Boss already loads a fighter, so its first action starts the personal cooldown.
+    if(id==='boss')now+=joined.cooldownMs;
     room.control({action:'interact',turn:0});
     const ready=room.snapshot();
     assert.ok(ready.revision>joined.revision,id);
+    if(id==='boss')assert.equal(ready.turn,20,id);
     assert.equal(ready.votes,0,id);
     now+=800;
     room.control({action:'crowd',turn:ready.turn});
@@ -114,6 +117,7 @@ test('all rooms fill and act, with stable seat numbers and both broadcast aspect
     const {act,read,advance}=start(id);
     act('crowd');
     assert.equal(read().players,50,id);
+    if(id==='boss')advance();
     act('crowd');
     if(read().seconds) {
       assert.equal(read().votes,50,id);
@@ -131,6 +135,20 @@ test('all rooms fill and act, with stable seat numbers and both broadcast aspect
       const seats=new Set(plan.units.map(unit=>unit.n));
       assert.equal(seats.size,['aram','doom'].includes(id)?15:50,id);
     }
+  }
+});
+
+test('Boss keeps all 99 identities and the same defence on both outputs',()=>{
+  const {room,read}=start('boss');
+  room.control({action:'crowd',turn:0,size:99});
+  room.control({action:'practiceBoss',round:room.current().round,cmd:'!bat low'});
+  const v=read();
+  for(const portrait of [false,true]){
+    const scene=broadcastScene(v,portrait);
+    assert.equal(scene.boss.guard.pending.mode,'bat');
+    const plan=design(scenes.boss,scene);
+    assert.deepEqual(plan.units.map(u=>u.n).sort((a,b)=>a-b),Array.from({length:99},(_,i)=>i+1));
+    assert.doesNotMatch(flat(plan),/undefined|NaN|Infinity|practiceSeats|authorId/);
   }
 });
 

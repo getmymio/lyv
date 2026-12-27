@@ -125,6 +125,18 @@ function assertProfile(profile,name) {
   }
 }
 
+test('Boss panel shows fighter data without issuing orders or exposing the giant controls',async t=>{
+  const {visit,config,play,login,get}=await fixture(t,{mode:'rehearsal',gameId:'boss'});
+  assert.equal((await visit('/play/boss')).status,200);
+  const {body,cookie}=await login(config.code);
+  assert.equal(body.number,1);
+  assert.ok(body.personal.some(r=>r.label==='Fighter'));
+  assert.ok(body.choices.some(c=>c.cmd==='!spawn spring'));
+  assert.ok(!body.choices.some(c=>c.cmd.startsWith('!catch')));
+  assert.deepEqual((await play('status',{cmd:'!stomp'},cookie)).body,body);
+  assert.equal((await get('/api/games?mode=rehearsal')).turn,0);
+});
+
 test('a wagon journal suggests actions without playing, then expires when parked',async t=>{
   const {visit,config,say,play,login,get}=await fixture(t,{mode:'rehearsal',gameId:'wagons'});
   assert.equal((await visit('/play/wagons')).status,200);

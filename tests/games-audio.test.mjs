@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {createGameRoom,games} from '../src/games/room.mjs';
 import {gameCue,gameSound} from '../public/games/game-sounds.js';
 import {createGameAudio} from '../public/games/game-audio.js';
-const titles=['farm','rift','climber','village','estate','dungeon','tower','lastshop','seal','cork','aisle','wagons'];
+const titles=['farm','rift','climber','village','estate','dungeon','tower','lastshop','seal','cork','aisle','wagons','boss'];
 
 test('Each scene has a distinct reproducible sound and varied takes at the browser sample rate',()=>{
   const fingerprints=new Set();
@@ -68,6 +68,15 @@ test('Effects follow gameplay events once, ignoring SSE refresh, pause, settings
   assert.equal(change('climber',{cut:0},{cut:2}),'danger');
   assert.equal(change('dungeon',{floor:1},{floor:2}),'reward');
   assert.equal(change('estate',{seats:[{delta:0}]},{seats:[{delta:10}]}),'reward');
+});
+
+test('Boss bells, saves and final ring-outs sound once per event even when several hit in one packet',()=>{
+  const scene=(...events)=>({id:'boss',phase:'open',scene:{boss:{events}}});
+  const ring={id:10,ring:true}, hit={id:11,value:1};
+  assert.equal(gameCue(scene(),scene(ring,hit)),'reward');
+  assert.equal(gameCue(scene(ring,hit),scene(ring,hit)),null);
+  assert.equal(gameCue(scene(ring,hit),scene(hit,{id:12,save:3})),'reward');
+  assert.equal(gameCue(scene(hit),scene(hit,{id:12,out:true})),'danger');
 });
 
 test('a completed Aisle 99 sale produces a scanner double beep even without a new bulletin',()=>{

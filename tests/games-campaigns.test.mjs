@@ -22,16 +22,17 @@ function setup(id,n,seed=32) {
   }
   return {read,tell,next,room,wait:ms=>{now+=ms;room.tick()}};
 }
-test('all launchers, scenes and game rules share the same 40 IDs',()=>{
-  assert.equal(Object.keys(games).length,40);
+test('all launchers, scenes and game rules share the same 41 IDs',()=>{
+  assert.equal(Object.keys(games).length,41);
   for(const list of [scenes,catalogue])assert.deepEqual(Object.keys(games).sort(),Object.keys(list).sort());
 });
 const waves=['aram','doom'];
-const liveOpener={rift:'!guard',climber:'!hop',farm:'!sow carrot',village:'!fell',tower:'!board',lastshop:'!ward',seal:'!escort',cork:'!brew hush',aisle:'!stock 4',wagons:'!gift 1 bell'};
+const liveOpener={rift:'!guard',climber:'!hop',farm:'!sow carrot',village:'!fell',tower:'!board',lastshop:'!ward',seal:'!escort',cork:'!brew hush',aisle:'!stock 4',wagons:'!gift 1 bell',boss:'!cannon high hook'};
 for(const id of Object.keys(games)){
   test(id+' accepts simultaneous orders and provides both layouts and personal reports',()=>{
     for(const count of [1,20,50,80]){
-      const {room,read,tell,next}=setup(id,count);
+      const {room,read,tell,next,wait}=setup(id,count);
+      if(id==='boss')wait(800);
       const v=read();
       assert.equal(v.players,count);
       for(let i=0;i<count;i++){

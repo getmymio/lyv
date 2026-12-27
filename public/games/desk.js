@@ -10,6 +10,7 @@ const check=(name,title,checked=false)=>`<label class="gm-check"><input type="ch
 
 // Keep catalogue searches useful when a concept shipped under its own title.
 const searchTerms={
+  boss:'streamer versus chat boss fight circus cannon slingshot fighter hook bell acrobat stunt',
   wagons:'co-op cooperative cosy cozy caravan camp ferry rescue bell lantern hunt gift woodland stories animals journey fish forage planting habitats cottage pond garden nest',
   aisle:'co-op cooperative supermarket grocery groceries retail shop simulator cashier scanner checkout delivery dock till trolley stock milk pennybridge',
   cork:'alchemy potion tavern merchant shopkeeper grey market Prague Europe wedding Azeroth Undermine Warcraft Runeterra Piltover Zaun League of Legends',
@@ -20,6 +21,7 @@ const searchTerms={
   village:'Life is Feudal Frostpunk',climber:'jump king survival mountain avalanche',rift:'moba minion'
 };
 const botFeatures={
+  boss:'Announce bells and the last 30 seconds. !me finds a fighter and !help lists the controls.',
   wagons:'Includes !me to find your wagon, !help for the current ticket and route updates.',
   aisle:'Includes !help for available jobs, !me to find your apron and urgent shop notices.',
   cork:'Includes !help for the current ticket, !me to find a stall and !score for silver.',
@@ -98,6 +100,7 @@ function settings(v,live,id){
       <option value="normal">${v.seconds} seconds</option><option value="relaxed">${v.seconds+15} seconds</option>
       <option value="manual">Host closes each turn</option></select></label>
       <small>${v.individual?'Every player locks in one move. The first move starts the clock. Change it before time runs out.':'The first vote starts the clock. Each viewer can change their vote until it closes.'}</small>`:
+      id==='boss'?'<small>1–99 acrobats plus the streamer. The first fighter starts the three-minute clock. Orders repeat four times. Allow 0.8 seconds between moves.</small>':
       id==='wagons'?'<small>1–99 wagons. The first !join or valid gift starts the clock. Allow 0.8 seconds between orders from the same chatter.</small>':
       id==='aisle'?'<small>The first worker starts the clock. Up to 99 can join. Allow 0.8 seconds between orders from the same player.</small>':
       id==='cork'?'<small>The first brewer starts the clock. Take ten orders and settle any returns. Players can join through order eight.</small>':
@@ -159,6 +162,7 @@ function supperReport(trip){
 
 function chatCommands(v,seat){
   if(v.scene?.results)return v.scene.results.left?v.scene.results.rows.filter(p=>!p.bot).slice(0,4).map(p=>'!honor #'+p.n):[];
+  if(v.id==='boss')return seat?seat.commands:v.scene.boss.final||v.players>=99?[]:['!join','!cannon high hook','!sling low','!spawn spring'];
   if(v.scene?.wagons){
     if(seat)return seat.commands;
     const {closed,seats,commands}=v.scene.wagons;
@@ -193,8 +197,13 @@ function chatCommands(v,seat){
 }
 
 function rehearsal(scene) {
-  const numbered=scene.tower||scene.shop||scene.storm||scene.seal||scene.cork||scene.aisle||scene.wagons;
+  const numbered=scene.tower||scene.shop||scene.storm||scene.seal||scene.cork||scene.aisle||scene.wagons||scene.boss?.seats;
   return `<div class="panel gm-stack gm-practice">
+    ${scene.boss?.seats?`<label class="gm-row">Boss menu<select name="giant">
+      <optgroup label="Guard">${['!catch high','!catch mid','!catch low','!bat high','!bat mid','!bat low','!stomp'].map(c=>`<option>${c}</option>`).join('')}</optgroup>
+      <optgroup label="Return">${['cannon','sling','drop'].map(c=>`<option>!return ${c}</option>`).join('')}</optgroup>
+      <optgroup label="Sweep">${['high','mid','low'].map(c=>`<option>!sweep ${c}</option>`).join('')}</optgroup>
+    </select></label>${button('practiceBoss','Play boss move')}`:''}
     <div class="gm-row"><h2>Try a move</h2>
       <select aria-label="Simulated chatter" name="viewer">
       ${practiceNames.map(n=>`<option>${n}</option>`).join('')}</select></div>
@@ -291,6 +300,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       b.disabled=busy||offline||b.dataset.gm==='resolve'&&!latest.votes||
         b.dataset.gm==='crowd'&&(latest.phase!=='open'||latest.animating||(!latest.simulated&&latest.players>=Number(find('[name=size]').value)))||
         b.dataset.gm==='interact'&&(latest.phase!=='open'||latest.animating)||
+        b.dataset.gm==='practiceBoss'&&latest.phase!=='open'||
         b.dataset.gm==='host'&&(latest.phase!=='open'||latest.votes>0||latest.animating)||
         b.hasAttribute('data-move')&&((latest.phase!=='open'&&!latest.scene?.results?.left)||latest.animating);
     }
@@ -341,6 +351,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       find('.gm-bar h2').textContent=id?catalogue[id][0]:'Game library';
       find('.gm-bar p').textContent=id?catalogue[id][2]:'Select a game to preview and set up a '+(live?'live round.':'rehearsal.');
       find('.gm-bar a').href=id==='tower'?'/games-help.html#dead-air-tower':
+        id==='boss'?'/games-help.html#boss-catch':
         id==='wagons'?'/games-help.html#where-the-wagons-were':
         id==='aisle'?'/games-help.html#aisle-99':
         id==='cork'?'/games-help.html#crooked-cork':
@@ -433,7 +444,9 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       board.update({...data,scene:{...data.scene,seal:{...data.scene.seal,campaign,city}}});
     }else board.update(data);
     players.update(data);
-    find('.gm-instructions p').textContent=id==='wagons'?
+    find('.gm-instructions p').textContent=id==='boss'?
+      'Type !join, then !me to find your fighter. Try !cannon high hook against a cannon return, !spawn fuse against a drop or !sling low over a stomp. Renew four shots with !again. '+(live?'As the broadcaster, choose !catch high, !bat mid or !stomp. Use !return cannon, !return sling or !return drop.':'Use the boss menu to practise a catch and a return.'):
+      id==='wagons'?
       'Claim a wagon with !join. Type !me to spot it. Use the current ticket to give one tool. Row across the river, water and pick fruit, then aim a beacon. You can also lend or echo. Follow clues for dishes and build homes for animals. Win two stops for a reunion.':
       id==='aisle'?
       'Type !join to clock in and !me to find your apron. Five baskets block the milk delivery. Choose !till 2 express to clear the crossing or !stock 4 long to take the detour. Make a profit, sell at least 75% of ordered units and clear every notice.':
@@ -449,13 +462,14 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
     if (!idle) {
       const tower=v.scene?.tower;
       const shop=v.scene?.shop;
+      const giant=id==='boss'?v.scene.boss:null;
       const wagons=v.scene?.wagons;
       const aisle=v.scene?.aisle;
       const cork=v.scene?.cork;
       const court=v.scene?.seal;
       const storm=id==='climber'&&v.scene?.storm;
       const shopTitle=shop?.outcome&&({victory:'Cinder King defeated',fallen:'Party defeated',escaped:'Cinder King escaped'})[shop.outcome];
-      const title=wagons&&ended&&wagons.ending?wagons.ending:aisle&&ended&&aisle.ending?aisle.ending:court?.winner>=0&&court?.winner!=null?['Stag wins','Raven wins'][court.winner]:
+      const title=giant?.ending?v.prompt:wagons&&ended&&wagons.ending?wagons.ending:aisle&&ended&&aisle.ending?aisle.ending:court?.winner>=0&&court?.winner!=null?['Stag wins','Raven wins'][court.winner]:
         shopTitle||(tower?.outcome?(tower.outcome==='sent'?'Survivors win':'Infected win'):ended?resultTitle(v):'');
       find('.gm-phase').textContent=title||(paused?'Paused':v.realtime?'Round running':v.individual?(v.id==='checkpoint'?'Inspecting':'Orders'):v.seconds?'Voting':'Playing');
       const active=v.scene?.active;
@@ -471,6 +485,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       find('[data-gm="visibility"]').textContent=v.visible?'Hide from OBS':'Show on OBS';
       find('.gm-explain').textContent=ended?(wagons?.ending?supperReport(wagons):v.note):paused?'Play and timers are frozen.':v.animating?
         'Showing the result…':
+        giant?(!giant.started?'Send !join to begin. ':v.stats.join(' · ')+'. ')+(live?'Broadcaster chat · !catch high · !bat mid · !stomp · !return cannon · !sweep low':v.hint):
         wagons?!wagons.started?'Send !join to start the journey.':
           wagons.phase==='supper'?'Supper · '+supperReport(wagons):
           `${wagons.title} · Ticket ${wagons.ticket} · ${Math.ceil(wagons.stopMs/wagons.rate/1000)}s to departure · ${wagons.chairs}/${wagons.target} chairs${wagons.phase==='travel'?' · Last favours':''}`:
@@ -508,10 +523,10 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       const suggestions=find('.gm-suggestions');
       if (suggestions) {
         find('[data-gm="interact"]').hidden=!v.simulated||!v.jobs;
-        find('[data-gm="interact"]').textContent=wagons?'Send caravan orders':storm?'Equip the crowd':v.scene.port?'Check market prices':'Send crowd to work';
+        find('[data-gm="interact"]').textContent=giant?'Change fighter orders':wagons?'Send caravan orders':storm?'Equip the crowd':v.scene.port?'Check market prices':'Send crowd to work';
         find('[data-gm="crowd"]').textContent=reserveRoom(v)?'Add 99 including '+find('[name=viewer]').value:!v.simulated?'Add players':
           v.seconds?'Submit crowd orders':v.realtime?'Play crowd actions':'Play four crowd moves';
-        const rescue=storm?.escapeIn!=null||court?.closed||aisle?.closed||wagons?.closed;
+        const rescue=giant?.final||storm?.escapeIn!=null||court?.closed||aisle?.closed||wagons?.closed;
         find('[data-gm="crowd"]').hidden=rescue&&!v.simulated;
         find('[name=size]').parentElement.hidden=!!v.simulated||rescue;
         if(ended){
@@ -523,7 +538,11 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
         }
         const viewer=find('[name=viewer]').value;
         const selectedSeat=v.practiceSeats?.[viewer];
-        const me=selectedSeat&&(wagons?.seats||aisle?.workers||cork?.slots||tower?.rooms||shop?.crew||court?.units||v.scene.units)?.find(person=>person.n===selectedSeat.number);
+        const me=selectedSeat&&(giant?.seats||wagons?.seats||aisle?.workers||cork?.slots||tower?.rooms||shop?.crew||court?.units||v.scene.units)?.find(person=>person.n===selectedSeat.number);
+        if(giant){
+          find('.gm-seat').textContent=me?'#'+me.n+' · '+(me.eliminated?'Out':me.body+' · '+me.launcher+' '+me.zone+' · '+me.remaining+' shots')+(me.last?' · '+me.last:''):
+            giant.final||v.players>=99?'Entry closed. Select a fighter who already joined.':'Send !join or choose a shot for '+viewer+'.';
+        }
         if(wagons){
           const slot=find('.gm-seat');
           const job=me&&({rowing:'Rowing across',growing:'Tree growing',queued:'Harvest queued',ripe:'Ready to pick',beaming:'Beacon lit'})[me.task];
@@ -624,7 +643,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
       return;
     }
     if(action==='copy'||action==='portrait') return copy(link(action==='portrait'),action==='portrait'?'Portrait link':'Landscape link');
-    if(action==='prompt') return copy(latest.scene?.wagons?wagonPrompt(latest.scene.wagons):latest.scene?.aisle?
+    if(action==='prompt') return copy(latest.id==='boss'?'Boss, Catch! · Ring all three bells. Try !cannon high hook, !sling low or !spawn fuse. !again renews four shots. Find your number with !me.':latest.scene?.wagons?wagonPrompt(latest.scene.wagons):latest.scene?.aisle?
       'Aisle 99 · '+(latest.scene.aisle.closed?'Intake closed. Use !me to find your apron.':'Type !join to clock in and !me to find your apron.')+
       ' Choose a job with '+latest.scene.aisle.commands.filter(cmd=>!['!join','!me','!help'].includes(cmd)).join(' or ')+
       '. Make a profit, sell at least 75% and clear every notice!':
@@ -656,6 +675,7 @@ export function mountGames(target,{json,session,mode,send,showGuide}){
     lock();
     try {
       if (action==='back') {selected='';render(v);}
+      else if(action==='practiceBoss'&&!live)await control({action,cmd:find('[name=giant]').value,...round});
       else if(action==='host') await control({action,cmd:move,...round});
       else if(action==='crowd'){
         const size=Number(find('[name=size]').value);

@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'">
+<title>Boss, Catch! · The return shot</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#1f1c4d;--paper:#fff9ea;--aqua:#4fe3ec}
+body{margin:0;background:var(--paper);font:16px/1.42 system-ui,sans-serif;color:var(--ink)}
+main{width:min(96%,1750px);margin:auto;padding:24px 0 40px}
+a{color:inherit;text-underline-offset:4px;font-weight:700}
+header,footer,.row,figcaption,.controls,.switch{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer,.row,figcaption{justify-content:space-between}
+header{border-bottom:2px solid var(--ink);padding-bottom:12px}
+.kicker,figcaption,legend,small{font:800 13px/1.4 ui-monospace,Consolas,monospace;text-transform:uppercase;letter-spacing:.055em}
+h1{font:1000 italic clamp(40px,4.3vw,78px)/1 'Arial Black',system-ui,sans-serif;letter-spacing:-.072em;margin:0}
+h1 span{color:#bd1d64}
+fieldset{border:0;padding:0;min-width:0;margin:0}
+legend{padding:0;margin-bottom:5px}
+.row{padding:20px 0 16px}
+.controls{gap:20px}
+.switch{gap:0;border:2px solid;border-radius:6px;overflow:hidden;background:white;box-shadow:3px 3px var(--ink)}
+button{border:0;font:inherit;cursor:pointer;color:inherit;background:transparent;min-height:44px;padding:7px 16px;font-weight:750}
+button:hover{background:#d5fcfa}
+button:focus-visible,a:focus-visible{outline:3px dashed #8f5cff;outline-offset:-4px}
+.switch button+button{border-left:2px solid}
+button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+#return button[aria-pressed=true]{background:var(--aqua);color:var(--ink)}
+.views{display:grid;grid-template-columns:minmax(0,256fr) minmax(0,81fr);gap:18px}
+figure{margin:0;min-width:0}
+figcaption{gap:4px}
+figcaption button{font-size:13px;padding:5px}
+.frame{overflow:hidden;outline:2px solid var(--ink);border-radius:6px;background:#fff4d8}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:'Arial Black',Arial,sans-serif;letter-spacing:-.025em;font-weight:900;paint-order:stroke fill}
+.frame:fullscreen{display:grid;place-items:center;background:var(--ink)}
+.frame:fullscreen svg{background:#fff4d8;height:100%;max-height:100svh}
+.verdict{display:grid;grid-template-columns:minmax(220px,.65fr) minmax(220px,.65fr) minmax(320px,1.35fr);gap:26px;border-block:2px solid;padding:20px 0;margin:28px 0 15px}
+.verdict strong{display:block;font-size:clamp(19px,1.5vw,26px);line-height:1.12;margin-bottom:10px;letter-spacing:-.025em}
+code{display:inline-block;font-size:14px;background:#fffcf6;border:1px solid #bebba9;padding:4px 7px;border-radius:4px;font-weight:700;margin-bottom:4px}
+footer{font-size:14px}
+@media(max-width:970px){.views,.verdict{grid-template-columns:1fr}.portrait{width:min(100%,480px);margin:auto}main{width:94%}.verdict{gap:14px}.controls{gap:10px}.switch button{padding:8px 12px}}
+</style>
+</head>
+<body>
+<main>
+<header><span class="kicker">Lyv! &nbsp; / &nbsp; Arena study &nbsp; 01</span><nav><a href="gdd.md">Game design ↗</a> &nbsp; <a href="balance.md">Balance ↗</a> &nbsp; <a href="../../../docs/superpowers/plans/2026-12-27-boss-catch.md">Build plan ↗</a></nav></header>
+<div class="row">
+<h1>BOSS, <span>CATCH!</span></h1>
+<div class="controls">
+<fieldset><legend>Viewers</legend><div class="switch" id="size"><button aria-pressed="false">1</button><button aria-pressed="true">20</button><button aria-pressed="false">99</button></div></fieldset>
+<fieldset><legend>Boss return</legend><div class="switch" id="return"><button aria-pressed="true">Cannon</button><button aria-pressed="false">Drop</button></div></fieldset>
+</div>
+</div>
+<div class="views">
+<figure><figcaption>Landscape · 1920 × 1080 <button data-full="wide">Full screen ↗</button></figcaption><div id="wide" class="frame"></div></figure>
+<figure class="portrait"><figcaption>Portrait · 1080 × 1920 <button data-full="tall">Full screen ↗</button></figcaption><div id="tall" class="frame"></div></figure>
+</div>
+<section class="verdict" aria-live="polite">
+<div><strong>17 · Hook on the glove</strong><code>!spawn hook</code> <code>!cannon high</code></div>
+<div><strong>Boss · Guard the helmet</strong><code>!catch high</code> <code id="reply"></code></div>
+<div><strong id="outcome"></strong><span id="explain"></span></div>
+</section>
+<footer><span>Illustrated study · Bell gauges show example progress. The boss’s return locks at launch. A 1.5× hit adds 50% ÷ viewer count to the bell.</span><span>17 is the featured fighter, even in the solo example.</span></footer>
+</main>
+<script>
+const ink='#1f1c4d',cream='#fff4d8',paper='#fff',violet='#8f5cff',mint='#34e2c4',sky='#5bb8f7',pink='#ff5fa8',gold='#ffe36e',orange='#ffb547',aqua='#4fe3ec',skin='#ffd0b0',blush='#ff9cc8',iris='#7d7ff7';
+const el=id=>document.getElementById(id);
+const rows=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
+const group=(x,y,contents,k=1,r=0,flip=1)=>`<g transform="translate(${x} ${y}) rotate(${r}) scale(${k*flip} ${k})">${contents}</g>`;
+const p=(d,f='none',s=5,c=ink)=>`<path d="${d}" stroke="${c}" fill="${f}" stroke-width="${s}"/>`;
+const tube=(d,w,f,o=5)=>p(d,'none',w+o*2)+p(d,'none',w,f);
+const circle=(x,y,r,f=ink,s=0,c=ink)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" stroke="${c}" stroke-width="${s}"/>`;
+const rect=(x,y,w,h,f,s=0,r=0)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" stroke="${ink}" stroke-width="${s}" rx="${r}"/>`;
+const label=(x,y,str,size=24,f=ink,b='none',bw=0)=>`<text x="${x}" y="${y}" font-size="${size}" stroke="${b}" stroke-width="${bw}" fill="${f}" text-anchor="middle">${str}</text>`;
+const burst=(x,y,r,f,n=9)=>p('M'+rows(n*2,i=>{const a=i*Math.PI/n,d=i%2?r*.52:r*(1+.13*Math.sin(i*7));return (x+Math.sin(a)*d)+' '+(y+Math.cos(a)*d)+' '})+'Z',f,4);
+const spark=(x,y,k)=>group(x,y,p('M0 -18L4 -4 17 0 4 4 0 18 -4 4 -17 0 -4 -4Z',paper,2),k);
+function bell(x,y,k,ring=false){
+ return group(x,y,(ring?burst(0,0,97,paper,13):'')+circle(0,38,12,orange,5)+circle(0,-39,10,gold,5)+
+ p('M-41 31Q-28 20 -28 -4C-28 -47 28 -47 28 -4Q28 20 41 31Z',gold,6)+
+ p('M12 -24Q30 -15 27 5L34 25H15Q22 1 12 -24Z',orange,0)+rect(-43,24,86,12,gold,5,6)+
+ p('M-15 3Q-16 -10 -9 -15','none',6,paper)+p('M-55 5Q-63 -8 -56 -24M55 5Q63 -8 56 -24','none',5),k,ring?15:0);
+}
+function glove(x,y,k,angle,side){
+ return group(x,y,rect(-44,35,88,58,ink,5,9)+rect(-49,27,90,60,aqua,7,9)+p('M-47 61H38','none',10,paper)+
+ p('M-44 38C-77 18 -90 -29 -62 -61C-41 -86 11 -85 37 -67Q69 -47 59 -13C102 0 66 51 42 50Q-13 63 -44 38Z',ink,6)+
+ p('M-47 30C-81 11 -90 -36 -62 -65C-38 -90 11 -90 34 -75Q70 -55 55 -20Q38 25 9 34Q-21 49 -47 30Z',pink,7)+
+ p('M-42 -49Q-16 -74 9 -61','none',10,paper)+p('M31 -35Q43 -30 55 -20M6 6C18 -18 58 -34 67 -13C80 22 29 61 -3 37',pink,7)+p('M45 -5L56 -9','none',6,paper),k,angle,side)
+}
+function boot(x,y,side){
+ return group(x,y,rect(-48,-80,95,88,iris,8,12)+p('M-52 -75H55V-46Q145 -53 154 -10V15H-50Z',pink,9)+
+ p('M-52 3H153V21H-52Z',paper,7)+p('M24 -61L54 -65M32 -41L63 -47M45 -24L76 -32','none',8,paper)+
+ p('M94 -33Q112 -35 122 -26','none',6,paper),1,0,side);
+}
+function giant(id,fire){
+ const hatch='url(#'+id+'h)';
+ return tube('M-60 443L-146 547 -128 643M61 443L129 523 126 646',62,ink)+
+ boot(-133,673,-1)+boot(120,673,1)+
+ tube('M80 265Q227 278 206 367',59,skin,9)+
+ p('M-99 209Q-213 232 -141 362L-108 426H102L150 313Q184 224 95 209L27 195H-53Z',violet,9)+
+ p('M-104 213L-53 278 -12 248 41 282 89 211 59 193H-73Z',paper,6)+
+ p('M-88 293L-5 329 82 293 73 317 -5 353 -80 317Z',pink,6)+
+ p('M129 266L118 311 84 375H110L150 300Z',hatch,0)+
+ p('M-115 379L-146 475 -44 511 4 463 38 511 149 479 111 378Z',aqua,9)+
+ p('M-141 455L-54 487M48 487L136 459','none',9,paper)+rect(-127,369,254,54,ink,5,8)+
+ rows(10,i=>circle(-105+i*23,396,6,paper))+rect(-54,350,108,90,orange,7,12)+bell(0,390,.83)+
+ glove(196,333,.86,23,-1)+bell(-157,640,.92)+
+ tube(fire?'M-111 243Q-281 169 -167 74L-122 40':'M-111 243Q-211 249 -211 161',52,skin,9)+
+ p('M-60 67C-140 68 -125 174 -80 169Q-66 221 -14 230Q60 240 81 165Q134 172 128 115Q120 75 81 82Z',skin,8)+
+ p('M-94 72Q-87 -12 -6 0Q98 0 101 86L89 151 61 156 47 95H-53L-62 152 -89 146Z',pink,8)+
+ p('M-39 82Q-39 11 -18 3H8Q21 6 26 81Z',paper,6)+rect(-104,71,213,45,pink,7,10)+
+ p('M-67 92H67','none',6,paper)+
+ circle(-29,147,24,paper,5)+circle(25,144,27,paper,5)+circle(-22,fire?139:154,9)+circle(29,fire?136:154,9)+
+ p('M-31 186Q0 153 33 178Q13 213 -31 186Z',ink,4)+p('M-13 191Q3 175 20 188Q9 204 -13 191Z',pink,2)+
+ circle(65,174,9,blush)+circle(-64,172,8,blush)+p('M-98 120H-123V149H-99M100 122H127V150H101',aqua,6)+
+ (fire?glove(-115,5,.85,22,1):glove(-212,143,.81,-19,1))+bell(0,0,.99,fire)
+}
+function tiny(n){
+ const c=[mint,gold,pink,iris,orange,sky][(n+Math.floor(n/6))%6];
+ return '<g data-seat="'+n+'">'+
+ p('M-9 0L-4 -10 6 -10 10 0M0 -11V-23M-13 '+(n%2?-28:-17)+'L0 -21 14 '+(n%3?-13:-29),'none',5)+
+ circle(0,-30,11,ink)+rect(-11,-37,22,6,c,1,2)+circle(3,-28,2,paper)+circle(8,-28,2,paper)+
+ rect(-13,-21,26,19,paper,2,3)+label(0,-6,n,17)+'</g>'
+}
+function gun(sling){
+ return (sling?tube('M0 0V-29L-29 -72M0 -29L30 -68',15,orange,4)+p('M-30 -71L-26 -38 30 -69','none',7,pink)+circle(-29,-72,10,gold,4)+circle(30,-68,10,gold,4):
+ group(0,-34,p('M-15 24Q-54 25 -48 -3Q-49 -27 -17 -27L44 -20V22Z',orange,5)+rect(34,-30,17,60,gold,5,4)+
+ p('M-26 -13L22 -9','none',6,paper)+rect(-18,-29,13,55,gold,4,5),1,-21))+
+ rect(-43,-18,86,21,pink,5,8)+rows(2,i=>circle(-25+i*50,-4,15,ink)+circle(-25+i*50,-4,7,gold))
+}
+function barrel(){
+ return group(104,128,
+ p('M6 4L75 36 137 -6 117 -68Z',ink,6)+circle(27,35,33,pink,6)+circle(27,35,18,ink)+
+ p('M-24 13Q-37 -41 20 -40L125 -33V31L22 42Q-21 41 -24 13Z',orange,7)+
+ p('M24 -22L92 -20','none',9,cream)+rect(0,-44,19,88,gold,6,4)+
+ rect(98,-45,29,90,gold,6,7)+
+ p('M140 -16Q157 -36 169 -27Q192 -46 202 -20Q234 -23 228 -3Q238 24 206 20Q184 48 167 21Q151 32 140 11',cream,5)+
+ p('M135 -8L176 -17 163 0 184 12 135 10Z',gold,4),.87,-41)
+}
+function stand(nos,index,y,w,tall){
+ const flip=index%2?-1:1, x=flip===1?14:(tall?1080:1920)-14-w;
+ const narrow=w<300, k=narrow?1.03:1.12;
+ const cols=narrow?4:9, service=narrow?104:0, bank=w-(narrow?0:119);
+ let art=group(flip===1?0:w,y,
+   p('M0 24H'+(w*.85)+'L0 58Z',ink,5)+p('M35 27H'+(w*.69)+'L35 47Z',iris,3)+
+   rows(Math.floor(w/81),i=>circle(i*48+19,30,4,cream,2)),1,0,flip);
+ art+=group(flip===1?w-(narrow?w/2:63):(narrow?w/2:63),y-14,gun(index===2||index===3),1,0,flip);
+ art+=rect(-4,y,w+8,26,ink,4,7)+rect(-4,y,w+8,14,gold,4,4)+rows(Math.floor(w/35),i=>p('M'+(i*35+6)+' '+(y+3)+'l-5 8','none',6,ink));
+ for(let j=0;j<nos.length;j+=cols){
+  const groupIds=nos.slice(j,j+cols),base=y-service-6-56*k*(j/cols);
+  const bx=flip===1||narrow?0:w-bank;
+  art+=rect(bx,base,bank,6,iris,3,2)+groupIds.map((v,i)=>group(bx+(i+.5)*bank/groupIds.length,base-1,tiny(v),k)).join('');
+ }
+ return group(x,0,art)
+}
+function flyer(x,y,fire){
+ return '<g data-seat="17">'+group(x,y,
+ tube('M14 12L-9 27 -38 19M14 12L20 44 51 51M14 12L4 -26M7 -19L-25 -8 -56 -25M7 -18L40 -3 55 -13',12,ink,1)+
+ circle(0,-50,28,ink,3)+p('M-30 -54Q-32 -89 3 -88Q31 -85 34 -51H-30Z',mint,5)+rect(-37,-61,75,12,aqua,4,5)+
+ circle(-16,-40,5,paper)+circle(-4,-39,5,paper)+
+ rect(-9,-18,43,35,paper,4,7)+label(12,9,'17',28)+
+ circle(-54,-24,13,mint,5)+circle(59,-15,14,mint,5)+circle(52,49,13,mint,5)+circle(-39,19,12,mint,5),
+ .96,fire?34:-20)+group(2+x,y-(fire?104:102),rect(-93,-28,186,48,ink,0,14)+label(0,8,'#17  VEX',32,aqua))+'</g>'
+}
+function arena(id,n,fire){
+ const tall=id==='tall', w=tall?1080:1920,h=tall?1920:1080,c=w/2;
+ const top=tall?602:224,k=tall?1.17:1;
+ const ids=Array.from({length:n===1?0:n},(_,i)=>i+1).filter(v=>v!==17);
+ const fx=fire?(tall?797:1310):(tall?529:635),fy=fire?(tall?521:243):(tall?1492:853);
+ const cy=top+335*k;
+ const style='url(#'+id+'h)';
+ let scene='<defs><pattern id="'+id+'h" width="9" height="9" patternUnits="userSpaceOnUse">'+circle(3,3,2.5,ink)+'</pattern></defs>'+
+ rect(0,0,w,h,'#a4e8f6')+rows(25,i=>group(c,cy,p('M0 0L-110 -1600 85 -1600Z','#dff6fa',0),1,i*14.4))+
+ '<g opacity=".12">'+rect(0,0,w,h,style)+'</g>'+
+ rows(2,i=>group(i?w:0,0,p('M0 0L1140 1600H570Z','#fff6',0),1,0,i?-1:1))+
+ rows(2,i=>group(i?w:0,0,rows(Math.floor(c/66),j=>group(j*65,52+Math.sin(j*65/c*Math.PI)*25,p('M0 0H65L30 48Z',[pink,cream,iris,gold][j%4],3))),1,0,i?-1:1))+
+ rows(45,i=>group(35+((i*247)% (w-70)),135+(i*137)%(h-300),rect(-4,-8,8,16,[pink,gold,iris,paper][i%4],0,1),1,53*i))+
+ rect(0,h*.71,w,h*.29,iris)+rows(Math.ceil(w/42),i=>circle(42*i,h*.71+Math.sin(i)*11,28,iris))+
+ rect(0,h*.83,w,h*.17,'#77d9e1',6)+rows(3,i=>tube('M0 '+(h*.68+i*h*.066)+'Q'+c+' '+(h*.78+i*h*.066)+' '+w+' '+(h*.68+i*h*.066),12,[pink,cream,pink][i],3))+
+ '<ellipse cx="'+c+'" cy="'+(top+686*k)+'" rx="'+(322*k)+'" ry="33" fill="'+ink+'" opacity=".25"/>'+
+ rows(6,i=>stand(ids.filter(n=>(n-1)%6===i),i,(tall?[313,1030,1777]:[298,612,933])[i>>1],tall?(i>>1===1?192:442):504,tall))+
+ group(c,top,(fire?barrel():'')+giant(id,fire),k);
+ const gx=c-(fire?133:211)*k,gy=top+(fire?18:128)*k;
+ if(fire){
+  scene+=group(gx,gy,tube('M-7 -12C-39 28 35 34 12 -14',8,mint,4))+
+   tube('M'+gx+' '+gy+' Q'+(c-90)+' '+(top-130)+' '+(fx-30)+' '+(fy-47),9,mint,4)+
+   p('M'+(fx-153)+' '+(fy+2)+'l83 3m-34 30l65 0','none',10,paper)+
+   spark(c+118,top-15,1.45)+spark(c-233,top-61,1.65);
+ }else{
+  scene+=tube('M'+(fx-54)+' '+(fy-7)+'q-63 39 -55 -26q3 -28 24 -12',7,mint,3)+spark(fx-95,fy+33,1.3)
+ }
+ const tag=(x,y,s,t)=>group(x,y,
+  rect(-55,-19,110,52,ink,0,7)+label(0,9,s,26,gold)+
+  rect(-44,17,88,8,'#625a8a',0,4)+rect(-44,17,88*t,8,gold,0,4));
+ scene+=flyer(fx,fy,fire)+tag(c+(fire?-267:-146),top+6,'HIGH',.16+(fire ? .5/n : 0))+tag(c-119*k,top+405*k,'MID',.08)+tag(c-77*k,top+562*k,'LOW',.12)+
+ group(c,top+318*k,rect(-86,-21,172,39,ink,0,8)+label(0,9,'BOSS • KIP',25,paper),k)+
+ rect(0,0,w,64,ink)+label(146,44,'RING 3 BELLS',31,gold)+label(c,46,'02:41',42,paper)+label(w-171,44,fire?'1.5× HELMET HIT':'HOOK LOOSE',32,aqua)+
+ rect(0,h-75,w,75,ink)+label(c,h-25,'!join　 !spawn hook　 !cannon high　 !sling mid　 !me',tall?34:39,paper);
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="'+n+' viewers. Vex, number 17, '+(fire?'pulls the glove into the helmet bell.':'lands by the boot.')+'">'+scene+'</svg>';
+}
+function refresh(){
+ const choice=id=>el(id).querySelector('[aria-pressed="true"]').textContent;
+ const n=Number(choice('size')),fire=choice('return')==='Cannon';
+ for(const id of ['wide','tall'])el(id).innerHTML=arena(id,n,fire);
+ el('reply').textContent='!return '+choice('return').toLowerCase();
+ el('outcome').textContent=fire?'The boss hits their own helmet.':'The hook comes loose.';
+ el('explain').textContent=fire?'Kip fires Vex back across the ring. The line snaps tight and pulls Kip’s glove into the helmet bell for a 1.5× hit.':'Kip opens the glove and the line falls slack. The helmet takes no damage. Vex lands beside the boot bell.';
+}
+for(const button of document.querySelectorAll('.switch button'))button.onclick=()=>{
+ for(const b of button.parentElement.children)b.setAttribute('aria-pressed',String(b===button));
+ refresh()
+};
+for(const button of document.querySelectorAll('[data-full]')){
+ button.hidden=!document.fullscreenEnabled;
+ button.onclick=()=>el(button.dataset.full).requestFullscreen();
+}
+refresh();
+</script>
+</body>
+</html>

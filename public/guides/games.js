@@ -231,6 +231,14 @@ function aisleScene(beat){
 }
 
 export const gameGuides={
+  boss:{title:'Boss, Catch!',steps:[
+    step('boss','Into the ring','The streamer guards three bells. Join as an acrobat and use !me to find your number.',
+      'Ring all three in 3 minutes','!join','Four launches','<circle cx="278" cy="72" r="34" stroke="#ffdf53" stroke-width="4"/>'),
+    step('boss','Watch the glove','If the streamer catches high and returns by cannon, your hook pulls their glove into the helmet.',
+      'Helmet · Cannon return','!cannon high hook','Glove reversal','<path d="M40 147Q210 0 278 65" stroke="#48e5db" stroke-width="6"/>'),
+    step('boss','Change the trick','A drop slips your hook. A fuse sticks instead. Use !again to renew four shots. A blocked solo shot in the final 30 seconds costs you the match unless a net saves you.',
+      'Return changed to drop','!spawn fuse','Fuse loaded','<path d="M257 63l16 15 8-28 9 30 24-17" stroke="#ffd33a" stroke-width="6"/>')
+  ]},
   wagons:{title:'Where the Wagons Were',steps:[
     step('wagons','Find your wagon','Type !join. You’re wagon 07. A dog waits on the far bank and wagon 12 will ring the first bell.',
       'Fogbound Ferry · Ticket 1','!join','Wagon 07',wagonScene(0)),

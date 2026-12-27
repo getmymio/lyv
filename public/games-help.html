@@ -61,7 +61,7 @@
     .commands code { display:inline-block; max-width:100%; margin:.12rem 0; padding:.1rem .28rem; background:var(--background); border-radius:.24rem }
     .back { display:inline-flex; align-items:center; min-height:44px }
     @media (max-aspect-ratio:3/4) {
-      :is(#crooked-cork,#aisle-99,#where-the-wagons-were) + .game-lesson { aspect-ratio:9/16; max-width:44vh; margin-inline:auto }
+      :is(#crooked-cork,#aisle-99,#where-the-wagons-were,#boss-catch) + .game-lesson { aspect-ratio:9/16; max-width:44vh; margin-inline:auto }
     }
     .game-lesson { width:100%; aspect-ratio:16/9; background:#101522; display:block; border-radius:10px }
     .contents-link,.close-link { display:none }
@@ -102,6 +102,7 @@
   <a href="#private-player-stats">Player login</a>
   <a href="#individual-jobs">Player roles</a>
   <p>Game rules</p>
+  <a href="#boss-catch">Boss, Catch!</a>
   <a href="#where-the-wagons-were">Where the Wagons Were</a>
   <a href="#aisle-99">Aisle 99</a>
   <a href="#crooked-cork">The Crooked Cork</a>
@@ -188,6 +189,7 @@
 <table class="commands" aria-label="Commands by game">
 <thead><tr><th>Game and clock</th><th>Main chat orders</th><th>Personal actions</th><th>How to play</th></tr></thead>
 <tbody>
+<tr><td><a href="#boss-catch"><strong>Boss, Catch!</strong></a> · Live · 0.8s</td><td><code>!join</code> <code>!cannon high hook</code> <code>!sling low</code></td><td><code>!offer</code> <code>!fire 17</code> <code>!again</code> <code>!me</code></td><td>Launch acrobats at the streamer. Ring the helmet, belt and boot before three minutes are up.</td></tr>
 <tr><td><a href="#where-the-wagons-were"><strong>Where the Wagons Were</strong></a> · Live · 0.8s</td><td><code>!join</code> <code>!gift 1 bell</code></td><td><code>!lend 1 12</code> <code>!echo 1</code> <code>!trail 1 mill</code></td><td>Use the current ticket number. Rescue guests at two of three stops to bring the caravan home.</td></tr>
 <tr><td><a href="#aisle-99"><strong>Aisle 99</strong></a> · Live · 0.8s</td><td><code>!join</code> <code>!till 2 express</code> <code>!stock 4 long</code></td><td><code>!me</code> <code>!cover</code> <code>!help</code></td><td>Run the supermarket together. Make a profit, sell at least 75% of ordered units and clear all notices.</td></tr>
 <tr><td><a href="#crooked-cork"><strong>The Crooked Cork</strong></a> · Live · 0.8s</td><td><code>!brew hush</code> <code>!brew hush back 41</code></td><td><code>!me</code> <code>!recall 43</code> <code>!mend 17 43</code></td><td>Finish with the most silver and a valid licence. Solo target 55.</td></tr>
@@ -202,6 +204,29 @@
 <tr id="streamopoly"><td><strong>Streamopoly</strong> · 14s</td><td><code>!roll</code> <code>!roll 2</code> <code>!buy 1</code> <code>!bid 1 5</code> <code>!build 1</code> <code>!sell 1</code> <code>!work 1</code></td><td><code>!market 1</code> <code>!portfolio</code></td><td>Highest net worth after 16 markets wins. Roll for full rewards or choose 1–3 steps for a smaller prize. Trading moves your piece one space. Use district numbers 1–6. Buy for 10c, bid 3, 5 or 7c for a discount, upgrade for 7c or sell while hot. All orders settle together. Supports 1–120 viewers, with a rival for one viewer. Choose a map before the first order. Use the player pass for private landing previews.</td></tr>
 </tbody>
 </table>
+<section aria-labelledby="boss-catch">
+<h2 id="boss-catch">Boss, Catch!</h2>
+<video class="game-lesson" controls playsinline preload="none" poster="/games/cards/boss.webp" aria-label="How to play Boss, Catch!">
+  <source media="(max-aspect-ratio:3/4)" src="/games/boss-catch-vertical.mp4" type="video/mp4">
+  <source src="/games/boss-catch.mp4" type="video/mp4">
+  <track kind="captions" src="/games/boss-catch.vtt" srclang="en" label="English">
+  <a href="/games/boss-catch.mp4">Watch the Boss, Catch! guide</a>
+</video>
+<p><strong>One streamer against 1–99 acrobats.</strong> In Games, choose Rehearsal, select Boss, Catch! and start the round. Try a boss move in the Boss menu, then send a viewer command. In Live, connect Twitch and type boss commands from the broadcaster account. The first viewer starts the three-minute clock.</p>
+<p><strong>Chat wins by ringing all three bells.</strong> Type <code>!join</code> or start with <code>!cannon high hook</code>. Aim high for the helmet, mid for the belt or low for the boot. Choose a straight cannon or an arcing sling. <code>!me</code> finds your number. Orders repeat for four launches. Type <code>!again</code> to keep going, or change your next shot. Leave with <code>!game leave</code>.</p>
+<table class="commands" aria-label="Boss moves and counters">
+<thead><tr><th>Streamer types</th><th>Chat can counter with</th></tr></thead>
+<tbody>
+<tr><td><code>!catch high</code> and <code>!return cannon</code></td><td><code>!cannon high hook</code> pulls the giant’s glove into the helmet.</td></tr>
+<tr><td><code>!return drop</code></td><td><code>!spawn fuse</code> sticks a firecracker to the glove.</td></tr>
+<tr><td><code>!return sling</code> or <code>!bat mid</code></td><td><code>!spawn rubber</code> bounces back. A sling clears a bat.</td></tr>
+<tr><td><code>!stomp</code> or <code>!sweep low</code></td><td><code>!sling low</code> rides over the boot. A striped sweep gives 15 seconds of warning.</td></tr>
+</tbody></table>
+<p>The streamer wins by keeping one bell silent. Catch, bat and sweep accept high, mid or low. A guard takes three seconds to change. Return orders stay in effect until changed. Each shot locks when it leaves, so send your next choice early.</p>
+<p><strong>Launch a friend.</strong> If #17 types <code>!offer</code>, another fighter has 20 seconds to type <code>!fire 17</code>. Both spend a launch and share the hit. Either can type <code>!cancel</code> before takeoff. A blocked pair lands safely.</p>
+<p><strong>Last 30 seconds.</strong> New entries close. A blocked solo shot knocks you out unless you have a net. Land a hit with <code>!spawn spring</code> to protect an upcoming fighter, or yourself when playing alone. Check <code>!score</code> for credit and <code>!help</code> for orders.</p>
+</section>
+
 <section aria-labelledby="where-the-wagons-were">
 <h2 id="where-the-wagons-were">Where the Wagons Were</h2>
 <video class="game-lesson" controls playsinline preload="none" poster="/games/cards/wagons.webp" aria-label="How to play Where the Wagons Were">

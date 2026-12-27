@@ -1,6 +1,7 @@
 // Deterministic mono foley shared by the live mixer and offline captures.
 // Pitch, glide, noise, decay, strikes, two resonant partials, noise filter cutoff.
 const voices={
+  boss:    [376,-.47,.11,.23,1,1.98,3.15,.29], // stretched sling
   wagons:  [327,-.075,.19,.19,2, 2.04,4.73,.39], // two wooden wheels over a dock plank
   aisle:   [302,-.22,.38,.22,2, 2.47,4.68,.63], // wooden pallet hitting the bay
   cork:    [472,.092,.23,.44,2, 2.72,5.23,.57], // glass and a cork popping free
@@ -16,7 +17,7 @@ const voices={
 };
 export const hasGameAudio=id=>Object.hasOwn(voices,id);
 // The courts share The Coal Line with Forest Village. Keep one copy on disk.
-const sharedTracks={wagons:'farm-3.ogg',aisle:'farm-2.ogg',cork:'village.ogg',seal:'village-2.ogg'};
+const sharedTracks={boss:'climber.ogg',wagons:'farm-3.ogg',aisle:'farm-2.ogg',cork:'village.ogg',seal:'village-2.ogg'};
 export const songFile=(id,song=1)=>sharedTracks[id]??id+(song===1?'':'-'+song)+'.ogg';
 
 const patterns={
@@ -120,6 +121,17 @@ export function gameCue(previous,current){
   if(current.players>previous.players)return 'join';
   const a=previous.scene??{}, b=current.scene??{};
   switch(current.id){
+    case 'boss': {
+      const before=a.boss,now=b.boss;
+      if(now?.final&&!before?.final)return 'danger';
+      const cursor=before?.events?.at(-1)?.id??0;
+      const hits=now?.events?.filter(e=>e.id>cursor)??[];
+      if(hits.some(e=>e.ring||e.save))return 'reward';
+      if(hits.some(e=>e.out))return 'danger';
+      if(hits.some(e=>e.applied>0&&e.value>=1.5))return 'reward';
+      if(now?.flights?.some(f=>!before?.flights?.some(x=>x.id===f.id)))return 'move';
+      break;
+    }
     case 'wagons': {
       const trip=b.wagons, event=trip?.lastEvent;
       if(a.wagons&&trip&&trip.stop===a.wagons.stop&&trip.chairs>a.wagons.chairs)return 'reward';
