@@ -2,7 +2,7 @@
 
 [Design](gdd.md) · [Tuning sheet](balance.md#tuning-sheet) · [Build sequence](../../../docs/superpowers/plans/2026-12-27-ferry-hungry.md)
 
-All requirements are proposed. Each row is a build brief. IDs below abbreviate SYS-001 to SYS-009. T1 is the nine-system core. T2 adds a polished night market and individual sound cues. T3 holds menu rotation and cosmetic variants. No T2 or T3 item changes the outcome.
+The register covers nine core systems. The guest request spans cooking, matching, rewards and both broadcasts. See `tests/games-ferry-hungry-guests.test.mjs` for the dedicated rule checks. IDs below abbreviate SYS-001 to SYS-009.
 
 | ID | Responsibility and boundary | Input → observable output | Depends on | Pillars | Experience (MDA) | Knobs in rules |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -20,7 +20,7 @@ Event order belongs to the [service rules](balance.md#settlement-order). The tab
 
 ## Acceptance matrix
 
-IDs use system number followed by check number. **Auto** means a future unit, integration or browser check. **Human** means an observation with real participants. No row has passed in a live game yet.
+IDs use system number followed by check number. **Auto** identifies unit, integration or browser checks. **Human** requires observation with participants. Simulated chat does not establish live results.
 
 | ID | Method and evidence | Given, when, expected |
 | --- | --- | --- |
@@ -33,6 +33,7 @@ IDs use system number followed by check number. **Auto** means a future unit, in
 | 03.1 | Auto · pan | Start rice before prawn unlock. Reject prawn as a finish. A legal queued egg finish arrives after PREP + PANTRY. |
 | 03.2 | Auto · intent | Queue a pass then a pantry finish during prep. At readiness the pantry owns the pan exactly once. |
 | 03.3 | Auto · solo trace | With the default response budget, serve at 48 s and 96 s. One real dish plus a box alone cannot win. |
+| 03.4 | Auto · garnish | Season during prep after queuing a pass. Keep the order intact and reject changes after commitment. |
 | 04.1 | Auto · reservations | Send 98 egg cooks to one rice pan. Exactly two pans commit, 97 remain intact and exactly two personal credits settle. |
 | 04.2 | Auto · batch | Replace target 08A with 08B inside the ambiguity window. Bare 08 and 08A both fail free. 08B can succeed. |
 | 04.3 | Auto · fallback | When a partner is already claimed, `!pass safe` may commit one pantry. `!pass 08` may never do this. |
@@ -43,11 +44,12 @@ IDs use system number followed by check number. **Auto** means a future unit, in
 | 06.1 | Auto · manifest | At 20 starters and no idlers, normal and gold goals are 40 and 45. Delivering one meal each and then doing nothing retains 40 demand. |
 | 06.2 | Auto · stock | With one box left, two simultaneous special pairs earn four plates and one box. The earliest reservation receives the box, and both teams keep full personal credit. |
 | 06.3 | Auto · endings | Win with success, failure, success. Lose with success, success, failure. A manual stop awards no honours. |
+| 06.4 | Auto · guests | At 20 starters, five different matching cooks earn three extra passengers once. Repeated matches by one cook never advance the fan count twice. |
 | 07.1 | Auto · message order | Replay a duplicate Twitch ID, a stale move and a command sent before resume. No extra cooking or credit. |
 | 07.2 | Auto · cooldown | Test +799 ms, +800 ms and an invalid ingredient between legal moves. Only accepted moves consume time. |
 | 07.3 | Auto · bot off | Disable announcements and request `!me` and `!score`. Both have a visible result while manifests and heat remain visible. |
 | 08.1 | Auto · browser | At 1, 20 and 99 on both cameras, unique stove numbers equal claimed seats. No number, command, target or danger clock crosses a safe zone. |
-| 08.2 | Auto · loss of graphics context | Disable WebGL, enable reduced motion and resize. Pan, reservation, countdown and result data survive without another order. |
+| 08.2 | Auto · Canvas 2D | Resize with reduced motion. Preserve the guest, numbered seats, pan, reservations, countdown and result without another order. |
 | 08.3 | Human · compressed video | With 99 stoves on each stream, four of five viewers locate the highlighted cook and a valid partner within eight seconds. Repeat in grayscale. |
 | 09.1 | Auto · API | Request a second player’s private summary with the first player’s session. No foreign data. Public JSON contains no pairing codes or provider IDs. |
 | 09.2 | Auto · desk | Start a rehearsal with no Twitch account. Pause a flight, hide OBS, resume and restart. No elapsed pause time or old receipt appears in the new shift. |

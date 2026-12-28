@@ -16,6 +16,7 @@ try{
     const url=new URL(route.request().url()),path=url.pathname;
     if(url.origin==='http://127.0.0.1'){
       if(path==='/')return route.fulfill({contentType:'text/html',body:'<style>body{margin:0}</style><main></main><aside></aside>'});
+      if(/^\/games\/ferry-hungry-(sun|pier|night|food|cooks|kit)\.webp$/.test(path))return route.fulfill({contentType:'image/webp',body:await readFile('public'+path)});
       if(/^\/(games|vendor)\/[a-z0-9_.\/-]+\.js$/i.test(path)){
         return route.fulfill({contentType:'text/javascript',body:await readFile('public'+path).catch(()=>Buffer.alloc(0))});
       }
@@ -38,6 +39,8 @@ try{
       };
       try{
         window.views=['main','aside'].map(sel=>createFerry(document.querySelector(sel),{manual:true}));
+        await Promise.all(views.map(v=>v.ready));
+        if(views.some(v=>v.canvas.dataset.materials!=='ready'))throw Error('Kitchen art unavailable');
       }finally{HTMLCanvasElement.prototype.getContext=get}
     },fallback);
   }

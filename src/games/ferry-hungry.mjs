@@ -1,11 +1,11 @@
-import {RULES as r,RECIPES,schedule,recipe,travel} from './ferry-hungry-rules.mjs';
+import {RULES as r,RECIPES,schedule,recipe,travel,wantsGuest} from './ferry-hungry-rules.mjs';
 import {open,claim,park,closed,advance,stop} from './ferry-hungry-time.mjs';
 import {parseOrder,quote,issue} from './ferry-hungry-orders.mjs';
 
 const intro='Breakfast is open. Type !join, then !cook egg.';
-const help='!join claims a stove · !cook egg or rice · add hold for a lid · !pass 12 shares a dish · !pass safe allows a pantry fallback · !finish alone · !rush risks a burn · !cool discards a rush · !me · !score · !game leave';
+const help='!join claims a stove · !cook egg or rice · add hold for a lid · !garnish herb, chili or lime to match the guest for a tip · !pass 12 shares a dish · !pass safe allows a pantry fallback · !finish alone · !rush risks a burn · !cool discards a rush · !me · !score · !game leave';
 const labels={join:'Claim a stove',cook:'Start a pan',rush:'Risk a double tip',cool:'Discard the rush',
-  pass:'Share two bowls',finish:'One pantry bowl',me:'Find my stove',help:'Show commands'};
+  pass:'Share two bowls',finish:'One pantry bowl',garnish:'Season for the guest',me:'Find my stove',help:'Show commands'};
 const choice=cmd=>({cmd,label:cmd==='!pass safe'?'Pair or use pantry':cmd.endsWith(' hold')?'Keep it covered':labels[cmd.slice(1).split(' ')[0]]});
 const address=n=>String(n).padStart(2,'0');
 const seconds=ms=>Math.max(0,Math.ceil(ms/1000))+'s';
@@ -18,6 +18,8 @@ const ambiguous=(s,h)=>h.lastPublicEnd!==null&&s.t-h.lastPublicEnd<r.BUDGET;
 const passTo=(s,h)=>'!pass '+address(h.n)+(ambiguous(s,h)?h.pan.serial:'');
 const legal=(s,h,cmd)=>!quote(s,h.n,parseOrder(cmd)).error;
 const heat=h=>h.pan?.burnAt??Infinity;
+// Two full chat exchanges, seasoning and serving, plus a trip to the pantry.
+const guestWindow=2*r.BUDGET+r.PANTRY;
 
 // Advice includes a full round trip through the stream and chat. Actual
 // commands are priced only once, at receipt, by the orders module.
@@ -30,23 +32,32 @@ function canSuggestPass(s,from,to){
 
 function suggestions(s,h,personal=false){
   const {menu,special,departAt}=schedule(s.t),pan=h.pan;
+  const {guest,fans}=s.manifest;
+  const requested=RECIPES.find(d=>d.dish===guest.dish);
+  const timeLeft=Math.min(heat(h),departAt)-s.t;
   if(!pan){
     const {a,b}=RECIPES[s.sailing-1];
     const ingredients=[...new Set([a,b,...menu.slice().reverse()])];
     const cmds=ingredients.flatMap(i=>personal?['!cook '+i,'!cook '+i+' hold','!rush '+i]:['!cook '+i]);
+    if(personal&&!fans.has(h.n)&&timeLeft>=guestWindow+r.PREP){
+      cmds.splice(1,0,'!cook '+requested.a+' '+guest.garnish,'!cook '+requested.b+' '+guest.garnish);
+    }
     const later={...s,t:s.t+r.BUDGET};
     return cmds.filter(cmd=>legal(s,h,cmd)&&legal(later,h,cmd));
   }
   if(pan.phase==='committed')return [];
+  const preferred=wantsGuest(s,h)?guest.dish:special;
   const targets=[...s.seats.values()].filter(to=>canSuggestPass(s,h,to));
-  const isSpecial=to=>recipe(pan.ingredient,to.pan.ingredient,s.t)===special;
-  targets.sort((a,b)=>heat(a)-heat(b)||Number(isSpecial(b))-Number(isSpecial(a))||a.n-b.n);
+  const isPreferred=to=>recipe(pan.ingredient,to.pan.ingredient,s.t)===preferred;
+  targets.sort((a,b)=>heat(a)-heat(b)||Number(isPreferred(b))-Number(isPreferred(a))||a.n-b.n);
   const pantry=s.t+r.BUDGET+r.PANTRY<=Math.min(heat(h),departAt);
   const finishes=pantry?menu.filter(i=>recipe(pan.ingredient,i,s.t))
-    .sort((a,b)=>Number(recipe(pan.ingredient,b,s.t)===special)-Number(recipe(pan.ingredient,a,s.t)===special))
+    .sort((a,b)=>Number(recipe(pan.ingredient,b,s.t)===preferred)-Number(recipe(pan.ingredient,a,s.t)===preferred))
     .map(i=>'!finish '+i):[];
   const commands=targets.slice(0,personal?targets.length:2).map(to=>passTo(s,to));
   commands.push(...finishes);
+  if(!pan.intent&&!fans.has(h.n)&&pan.garnish!==guest.garnish&&timeLeft>=guestWindow&&
+    (pan.ingredient===requested.a||pan.ingredient===requested.b))commands.push('!garnish '+guest.garnish);
   if(personal){
     // The automatic search may prefer a hotter pan over our first safe
     // suggestion. Don't advertise the search if that route is already late.
@@ -103,7 +114,7 @@ function act(s,text,{player}){
   const h=seat(s,player),order=parseOrder(text);
   const result=issue(s,h?.n,order);
   if(!result.error){
-    const text=h.pan?.intent?'Queued':order.kind==='cool'?'Cooled':h.pan?.phase==='committed'?'On the way':'Cooking';
+    const text=order.garnish?'Added '+order.garnish:h.pan?.intent?'Queued':order.kind==='cool'?'Cooled':h.pan?.phase==='committed'?'On the way':'Cooking';
     h.feedback={at:s.t,text,ok:true};
   }
   return result;
@@ -114,11 +125,12 @@ function publicSeat(s,h){
   let pan=null;
   if(h.pan){
     const {ingredient,serial,phase,held,rush,readyAt,burnAt,reservationId}=h.pan;
-    pan={ingredient,serial,phase,held,rush,readyAt,burnAt,reservationId,ambiguous:ambiguous(s,h)};
+    pan={ingredient,serial,phase,held,rush,readyAt,burnAt,reservationId,garnish:h.pan.garnish,ambiguous:ambiguous(s,h)};
   }
   const pulseAt=h.pulseAt!=null&&h.pulseAt+r.LOCATE>s.t?h.pulseAt:null;
   const feedback=h.feedback&&h.feedback.at+r.RECEIPT>s.t?{...h.feedback}:null;
-  return {n,address:address(n),bank,parked,eliminated,rushUsed,scorches,tips,rescues,dishes,pan,pulseAt,feedback};
+  return {n,address:address(n),bank,parked,eliminated,rushUsed,scorches,tips,rescues,dishes,pan,pulseAt,feedback,
+    fan:s.manifest.fans.has(n)};
 }
 
 function resultText(s){
@@ -139,7 +151,8 @@ export function project(s){
   const advice=guidance(s,reason);
   const locator=!s.ending&&s.locator?.until>t&&!s.seats.get(s.locator.n).parked?{...s.locator}:null;
   const first=s.events.findLastIndex(e=>e.at+r.RECEIPT<=t)+1;
-  return {started:s.origin!==null,closed:closed(s),t,...schedule(t),route,manifest,
+  return {started:s.origin!==null,closed:closed(s),t,seed:s.seed,...schedule(t),route,manifest,
+    guest:{...m.guest,fans:m.fans.size},
     seats:[...s.seats.values()].map(h=>publicSeat(s,h)),flights:[...s.bookings.values()],
     events:s.events.slice(first),history:s.history.map(b=>({...b})),ending:s.ending,reason,locator,
     showHelp:false,...advice,actions:advice.commands.map(choice)};
@@ -170,10 +183,13 @@ function stats(s,p){
   const incoming=booking?.cooks.find(n=>n!==h.n);
   return {personal:{Stove:address(h.n),Pier:h.bank,Pan:h.eliminated?'Shuttered':pan?pan.ingredient+' '+pan.serial+' · '+pan.phase:'Empty',
     Ready:pan?.phase==='prep'?seconds(pan.readyAt-s.t):'—',Heat:pan?.burnAt?seconds(pan.burnAt-s.t):'Safe',
+    Garnish:pan?.garnish??'None','Guest tip':m.fans.has(h.n)?'Earned':'Available',
     Queue:pan?.intent?.text??'None',Incoming:incoming?'Stove '+address(incoming):booking?'Pantry':'None',
     Arrival:booking?booking.dish+' · '+seconds(booking.dueAt-s.t):'—',Rush:h.rushUsed?'Spent':'Available',
     Scorches:h.scorches,Dishes:h.dishes,Tips:h.tips,Rescues:h.rescues,Partners:h.partners.size,'Last dish':receipt?.dish??'—'},
     shared:{Boat:m.boat+'/'+r.SAILINGS,Departure:seconds(m.departAt-s.t),Special:schedule(s.t).special,
+      Guest:m.guest.name+' · '+m.guest.dish+' · !garnish '+m.guest.garnish,
+      'Guest goal':m.fans.size+'/'+m.guest.goal+' cooks · '+(m.guest.bonus?'Earned ':'Win ')+count(m.guest.reward,'passenger'),
       Passengers:m.served+'/'+m.target,Plates:m.real,Boxes:m.boxes,Gold:m.gold,Fed:s.history.filter(b=>b.success).length}};
 }
 
@@ -201,6 +217,7 @@ function visibleChange(s,before){
   const crossed=at=>before<at&&at<=s.t;
   const countdown=at=>at>s.t&&Math.ceil((at-before)/1000)!==Math.ceil((at-s.t)/1000);
   const expires=deadline=>[r.LOCAL,r.FAR,r.PANTRY].some(ms=>crossed(deadline-r.BUDGET-ms+1));
+  if(crossed(s.manifest.departAt-guestWindow+1)||crossed(s.manifest.departAt-guestWindow-r.PREP+1))return true;
   if(expires(s.sailing*r.LEG)||expires(r.END-r.PREP))return true;
   for(const b of s.bookings.values())if(countdown(b.dueAt))return true;
   for(const h of s.seats.values()){
@@ -238,12 +255,15 @@ export function ferryBulletin(scene,end,seen){
   if(a.t<r.OPENING)return entry('open',intro);
   if(a.t>=r.NOODLES_AT&&a.t<r.NOODLES_AT+r.BOT_GAP)return entry('noodles','Noodles are in. Pair them with eggs.');
   if(a.t>=r.PRAWN_AT&&a.t<r.PRAWN_AT+r.BOT_GAP)return entry('prawn','Prawns are in. Pair them with rice.');
+  const g=a.guest;
+  if(g&&!g.bonus&&a.t>=(a.boat-1)*r.LEG+r.OPENING&&g.until-a.t>=guestWindow+r.PREP)
+    return entry('guest'+a.boat,g.name+' wants '+g.dish+'. Add !garnish '+g.garnish+' before serving for an extra tip.');
   return null;
 }
 
 export const ferry={
   realtime:true,individual:true,keepProgress:true,capacity:r.CAPACITY,
-  verbs:['cook','rush','cool','pass','finish','me','help'],interactions:['!cook','!pass','!finish'],
+  verbs:['cook','rush','cool','pass','finish','garnish','me','help'],interactions:['!cook','!pass','!finish'],
   create:open,closed,leave:park,stop,view,stats,query,locate,playerChoices,next,tick,act,reject,
   join(s,p,{returning}={}){
     const h=claim(s,p.key,s.now,returning?.n);

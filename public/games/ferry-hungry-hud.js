@@ -1,57 +1,52 @@
 import {centre,pad} from './ferry-hungry-layout.js';
-import {ink,cream,gold,mint,hot,trim,tint,at,fill,oval,rect,line,path,label,shade,light,food} from './ferry-hungry-paint.js';
+import {ink,cream,gold,mint,hot,trim,at,fill,oval,rect,line,path,label,shade,light,food} from './ferry-hungry-paint.js';
+import {sprite} from './ferry-hungry-models.js';
 
-const deep='#0a1928',warm='#ff9754';
+const deep='#151021',warm='#ffa277';
 const left=(at,t)=>Math.max(0,Math.ceil((at-t)/1000));
 const timer=(at,t)=>left(at,t)+'s';
 const title=s=>s[0].toUpperCase()+s.slice(1);
 const units=(n,s,plural=s+'s')=>n+' '+(n===1?s:plural);
 const dishes={'fried rice':['egg','rice'],'egg noodles':['egg','noodles'],'prawn rice':['prawn','rice']};
+const stages=['Breakfast','Market ferry','Last boat'];
 
 function header(c,map,f,t){
   const {width:w,tall,top:{h}}=map;
   const m=f.manifest;
-  rect(c,0,0,w,h,0,shade(c,0,h,'#193b49',ink,deep));
-  line(c,'#ec9c44',4,0,h-2,w,h-2);
-  const x=tall?50:64,y=tall?35:40;
-  oval(c,x,y,29,29,'#fa9a38','#ffda71',3);
-  label(c,pad(f.boat),x,y,32,deep,49);
-  const boat=['Breakfast','Market ferry','Last boat'][f.boat-1];
-  label(c,boat,x+153,y,41,cream,212);
+  rect(c,0,0,w,h+17,0,shade(c,0,h+17,'#100d21f7','#110e22cc','#110e2200'));
+  const y=tall?33:31,px=tall?158:w*.13;
+  label(c,pad(f.boat)+'   '+stages[f.boat-1],px,y,32,cream,tall?277:318,720);
   const actual=map.solo&&m.real<2,success=m.real>=2&&m.served>=m.target;
   const served=actual?m.real:m.served,target=actual?2:success?m.gold:m.target;
-  const mx=tall?534:591;
   const unit=actual?'meals':success?'gold':'aboard';
-  const progress=f.started?served+' / '+target+' '+unit:'Waiting for cooks';
-  label(c,progress,mx,y-2,42,success?gold:cream,tall?331:395);
-  const bar=tall?328:377;
-  rect(c,mx-bar/2,y+24,bar,6,3,'#3a5660');
-  if(served)rect(c,mx-bar/2,y+24,bar*Math.min(1,served/target),6,3,success?gold:mint);
-  if(f.started&&!m.locked)label(c,'~',mx-bar/2-16,y,32,gold,26);
-  const [a,b]=dishes[f.special];
-  const cx=tall?489:1220,cy=tall?87:40;
+  const progress=f.started?(m.locked?'':'~ ')+served+' / '+target+' '+unit:'Waiting for cooks';
+  const mx=tall?524:w*.347;
+  label(c,progress,mx,y,30,success?gold:cream,tall?328:348);
+  const bar=278;
+  if(f.started){
+    rect(c,mx-bar*.5,y+20,bar,4,0,'#ffffff33');
+    if(served)rect(c,mx-bar*.5,y+20,bar*Math.min(1,served/target),4,0,success?gold:mint);
+  }
+  const [a,b]=dishes[f.special],cx=tall?w*.5:w*.627,cy=tall?83:y;
   const stock=Math.max(0,m.stock-m.boxes);
   const boxes=actual&&m.boxes?'+'+m.boxes+' box':stock+' box'+(stock===1?'':'es')+' left';
-  food(c,a,cx-299,cy,tall?.89:1.08);
-  label(c,'+',cx-256,cy,34,gold,33);
-  food(c,b,cx-211,cy,tall?.89:1.08);
-  label(c,title(f.special),cx-63,cy,tall?32:39,gold,209);
-  line(c,'#749296',2,cx+67,cy-14,cx+67,cy+14);
-  label(c,boxes,cx+205,cy,33,cream,219);
-  const secs=left(f.departAt,t),urgent=secs<=13&&!f.ending;
-  const color=urgent?hot:mint;
-  label(c,'SAILS',w-219,y,29,color,95);
-  label(c,Math.floor(secs/60)+':'+pad(secs%60),w-94,y-1,49,color,139);
+  food(c,a,cx-236,cy,.9);
+  label(c,'+',cx-196,cy,22,cream,23);
+  food(c,b,cx-158,cy,.9);
+  label(c,title(f.special),cx-27,cy,27,gold,194);
+  label(c,'·  '+boxes,cx+173,cy,23,cream,172,630);
+  const secs=left(f.departAt,t),color=secs<=13&&!f.ending?hot:cream;
+  const tx=tall?w-147:w*.885;
+  label(c,'SAILS',tx-54,y,20,color,89,720);
+  label(c,Math.floor(secs/60)+':'+pad(secs%60),tx+49,y,39,color,111);
 }
 
 function footer(c,map,f,phase){
   const {bottom:{y,w,h,orders},tall}=map;
-  rect(c,0,y,w,h,0,shade(c,y,h,'#173847',ink,deep));
-  line(c,'#52b8b3',4,0,y+2,w,y+2);
+  rect(c,0,y-18,w,h+18,0,shade(c,y-18,h+18,'#100e2000','#0f0d1fe8','#0d0d19'));
   if(f.ending){
     const history=f.history.map(b=>['Breakfast','Market','Last'][b.boat-1]+'  '+b.served+'/'+b.target+(b.golden?'  GOLD':b.success?'  FED':'  MISSED'));
-    const summary=history.length?history.join('     ·     '):f.reason;
-    label(c,summary,w/2,y+h*.53,tall?31:38,cream,w-56);
+    label(c,history.join('     ·     ')||f.reason,w/2,y+h*.55,tall?25:31,cream,w-56);
     return;
   }
   const actors=f.actions||[];
@@ -61,15 +56,15 @@ function footer(c,map,f,phase){
     const description=seat?.pan?.rush?'Save '+seat.pan.ingredient:seat&&f.seats.some(s=>s.n===f.focus&&
       dishes[f.special].every(kind=>[seat.pan?.ingredient,s.pan?.ingredient].includes(kind)))?'Try special':
       actors.find(a=>a.cmd===cmd)?.label||'';
-    if(i)line(c,'#4e747e',2,area.x-4,y+17,area.x-4,y+h-14);
     const action=phase==='paused'?'Paused':description;
     const color=seat?.pan?.rush?hot:gold;
     if(tall){
-      label(c,cmd,x,y+39,40,color,area.w-20);
-      label(c,action,x,y+85,31,cream,area.w-20,700);
+      label(c,cmd,x,y+37,32,color,area.w-20);
+      label(c,action,x,y+72,23,cream,area.w-20,600);
     }else{
-      label(c,cmd,x-Math.min(142,area.w*.226),y+44,42,color,area.w*.499);
-      label(c,action,x+Math.min(156,area.w*.246),y+44,31,cream,area.w*.449,700);
+      const offset=action?Math.min(138,action.length*6.6+15):0;
+      label(c,cmd,x-offset,y+40,30,color,area.w*.55);
+      label(c,action,x+Math.min(138,cmd.length*8.5+17),y+41,23,cream,area.w*.415,620);
     }
   }
 }
@@ -92,69 +87,41 @@ function status(s,flight,t,compact){
   return ['',cream];
 }
 
-function shutter(c,p){
-  const {x,y,w,h}=p;
-  if(p.mode==='stall'){
-    const h0=h*.58;
-    for(let j=0;j<9;j++){
-      const top=y-h*.367+j*h0/9;
-      rect(c,x-w*.39,top,w*.78,h0/9-1,1,shade(c,top,h0/9,'#829290','#3a4651'));
-    }
-    label(c,'CLOSED',x,y-h*.07,Math.min(42,h*.17),cream,w*.6);
-  }else{
-    const b=p.foodBounds;
-    for(let i=0;i<6;i++)rect(c,b.x,b.y+i*b.h/6,b.w,b.h/6-1,2,'#667581');
-    line(c,hot,3,b.x+3,b.y+3,b.x+b.w-3,b.y+b.h-3);
-  }
-}
 
 function sign(c,p,s,f,flight,name,t,still){
-  const {x,y,w,h,labelBounds:b,heatBounds:a,mode,bank}=p;
+  const {labelBounds:b,heatBounds:a,mode,bank}=p;
   const address=pad(s.n)+(s.pan?.ambiguous?s.pan.serial:'');
   const urgent=s.pan?.burnAt!=null&&!flight;
-  const focus=s.n===f.focus,lit=s.pulseAt!=null&&t-s.pulseAt<6000;
-  const linked=!!flight,choice=f.commands.some(cmd=>cmd.split(' ')[1]===address);
-  const rim=urgent?hot:focus||lit?gold:linked||choice?mint:null;
-  const normal=mode==='stall';
-  const dark=urgent?'#651f25':linked?'#0c4447':deep;
-  if(s.eliminated)shutter(c,p);
-  if(rim){
-    const inset=normal?6:1;
-    rect(c,x-w/2+inset,y-h/2+inset,w-inset*2,h-inset*2,normal?13:7,null,rim,
-      lit&&!still?4+Math.sin(t/200)*1.6:normal?5:3);
-    if(urgent){
-      light(c,p.pan.x,p.pan.y,Math.min(w,h)*.47,'#ff1f1517');
-      for(const side of [-1,1]){
-        const u=x+side*(w/2-inset);
-        path(c,hot,null,1,u,y-h*.23,u-side*9,y-h*.1,u-side*5,y,u-side*10,y+h*.12,u,y+h*.23);
-      }
-    }
-  }
+  const focus=s.n===f.focus||s.n===f.locator?.n,lit=s.pulseAt!=null&&t-s.pulseAt<6000;
+  const mark=urgent?hot:focus||lit?gold:flight?mint:trim(bank);
+  const normal=mode==='counter';
   const id=centre(b),info=centre(a),[detail,color]=status(s,flight,t,!normal);
-  if(normal){
-    rect(c,x-w*.453,a.y+1,w*.906,a.h-1,Math.min(12,h*.05),dark,rim||trim(bank),2);
-    rect(c,b.x+w*.02,b.y+2,b.w-w*.018,b.h-3,Math.min(9,h*.05),rim||tint(bank));
+  const size=Math.min(33,Math.max(19,b.h*.76));
+  const showName=name&&normal&&p.w>=128;
+  const field=detail||(s.pan?title(s.pan.ingredient):'');
+  if(urgent||focus||lit){
+    const x=p.x-p.w*.13;
+    const y=p.bounds.y+6+(still?0:Math.sin(t*.006)*3);
+    light(c,x,y,29,urgent?'#ff321b6b':'#ffcd513d');
+    path(c,mark,ink,2,x-11,y-7,x+11,y-7,x,y+5);
   }
-  // A carrier can cross other compact stations. Keep their numbers readable over the tray.
-  if(!normal&&f.flights.length){
-    c.fillStyle=dark;
-    c.fillRect(b.x+1,b.y+1,b.w-2,b.h-2);
+  if(showName){
+    const tw=Math.min(p.w*.914,name.length*11+17),ty=b.y-11;
+    rect(c,p.x-tw/2,ty-11,tw,21,2,'#140f20e8');
+    label(c,name,p.x,ty,17,cream,tw-7,700);
   }
-  label(c,address,id.x,id.y,p.font,normal&&rim?deep:rim||cream,b.w*(normal?.86:.96));
-  if(normal){
-    const size=Math.min(40,a.h*.7);
-    let value=detail||name||'';
-    if(!detail&&name){
-      c.font='800 '+size+'px "Segoe UI",Arial,sans-serif';
-      const chars=Array.from(name);
-      while(chars.length>3&&c.measureText(chars.join('')).width>a.w-4)chars.pop();
-      if(chars.length<Array.from(name).length)value=chars.slice(0,-1).join('')+'…';
-    }
-    if(!value||value===pad(s.n))value=s.pan?title(s.pan.ingredient):'Ready';
-    label(c,value,info.x,info.y,size,color,a.w-3,800);
-  }else if(detail)label(c,detail,info.x,info.y,Math.min(28,a.h*1.14),color,a.w,800);
+  const bg=urgent?'#661c2dec':s.eliminated?'#141223e6':'#120e1adf';
+  const meter=s.pan?.phase==='prep'||flight;
+  const width=field?a.x+a.w-b.x:b.w;
+  rect(c,b.x,b.y,width,b.h,2,bg);
+  rect(c,b.x,b.y,3,b.h,0,mark);
+  label(c,address,id.x,id.y,size,mark,b.w*.86);
+  if(field)label(c,field,info.x,info.y,Math.min(22,b.h*.62),color,a.w-5,710);
+  if(meter){
+    const pct=flight?(t-flight.committedAt)/flight.duration:1-(s.pan.readyAt-t)/8000;
+    rect(c,b.x,b.y+b.h-3,width*Math.max(0,Math.min(pct,1)),3,0,mark);
+  }
 }
-
 function hazard(f){
   return f.seats.filter(s=>s.pan?.burnAt!=null&&!s.pan.reservationId)
     .sort((a,b)=>a.pan.burnAt-b.pan.burnAt)[0];
@@ -202,60 +169,52 @@ function ticket(f,phase,names,flight,t,award){
     f.menu.map(title).join('   ·   '),mint];
 }
 
-function pierMark(c,x,y,west){
-  at(c,x,y,.9,()=>{
-    oval(c,0,0,18,18,west?'#0b685f':'#bb442c',ink,2);
-    if(west){
-      oval(c,0,-8,3,3,null,cream,2.7);
-      line(c,cream,3,0,-5,0,11);
-      line(c,cream,3,-6,-2,6,-2);
-      line(c,cream,3,-11,4,-8,8,0,11,8,8,11,4);
-    }else{
-      oval(c,0,-4,6,7,gold,ink,1.7);
-      rect(c,-11,0,22,6,2,cream);
-      line(c,cream,2,-9,10,-4,8,2,10,8,8);
-    }
-  });
-}
 
-function waterSign(c,map,f,names,phase,flight,t,award){
+function channel(c,map,f,names,phase,flight,t,award,still){
   const {width:w,water,tall}=map;
   const [headline,sub,color]=ticket(f,phase,names,flight,t,award);
-  pierMark(c,24,water.y+17,true);
-  pierMark(c,24,water.y+water.h-17,false);
-  const x=tall?700:923,y=water.y+water.h/2-(tall?24:0),sw=tall?662:761;
-  // Punched paper ferry ticket over the channel.
-  rect(c,x-sw/2,y-55,sw,119,14,'#05293299');
-  rect(c,x-sw/2,y-60,sw,119,14,'#0b2433',color,3);
-  for(const side of [-1,1]){
-    const u=x+side*(sw/2-23);
-    for(let i=-3;i<=3;i++)oval(c,u,y+i*13,3,3,'#51727a');
-  }
-  label(c,headline,x,y-23,42,color,sw-78);
-  label(c,sub,x,y+24,tall?32:34,cream,sw-73,700);
-  if(flight){
-    const u=Math.min(1,Math.max(0,(t-flight.committedAt)/flight.duration));
-    rect(c,x-sw*.405,y+49,sw*.81*u,5,3,color);
-  }
+  const x=w*(tall ? 0.461:.45),y=water.y+water.h*.46,sw=w*(tall ? 0.369:.362);
   const route=f.route;
-  const west='West '+route.west/1000+'s',east='East '+route.east/1000+'s',cross='Cross '+route.cross/1000+'s';
-  const eta='Pantry '+route.pantry/1000+'s';
   const warning=f.forecast&&(f.forecast.kind==='bridge'?'Bridge lifts':'Galley turns '+f.forecast.kind)+' in '+timer(f.forecast.at,t);
-  const line1=warning||(map.solo?'One bowl per finish':west+'   ·   '+east);
-  const line2=map.solo?eta:cross+'   ·   '+eta;
-  if(tall){
-    const y=water.y+water.h-36;
-    rect(c,25,y-26,w-50,52,12,'#0b2433de');
-    label(c,line1,282,y,32,warning?gold:cream,460);
-    label(c,line2,w-280,y,32,mint,458);
-  }else{
-    const x=w-293;
-    rect(c,x-241,y-47,482,96,13,'#0a2734dc');
-    label(c,line1,x,y-19,31,warning?gold:cream,445);
-    label(c,line2,x,y+20,30,mint,445);
+  const routes=(map.solo?'One meal per finish':'West '+route.west/1000+'s  ·  East '+route.east/1000+'s  ·  Cross '+route.cross/1000+'s')+'  ·  Pantry '+route.pantry/1000+'s';
+  const panel=(cx,cy,width,height)=>{
+    rect(c,cx-width/2,cy-height*.5,width,height,3,shade(c,cy-height*.5,height,'#11102bad','#101126e3','#14112cbb'));
+    line(c,'#ffd08694',1.4,cx-width*.45,cy-height*.5,cx+width*.45,cy-height*.5);
+  };
+  panel(x,y,sw,tall?96:104);
+  label(c,headline,x,y-19,tall?25:31,color,sw-18,800);
+  label(c,sub,x,y+19,tall?21:24,cream,sw-15,650);
+  if(flight){
+    const u=Math.max(0,Math.min(1,(t-flight.committedAt)/flight.duration));
+    rect(c,x-sw*.44,y+43,sw*.88*u,3,0,color);
   }
+  if(!f.ending){
+    const sy=tall?water.y+water.h-25:y+68;
+    const width=tall?738:Math.min(sw,500);
+    rect(c,x-width*.5,sy-15,width,30,0,'#0a1128d9');
+    label(c,warning||routes,x,sy,tall?23:20,warning?gold:cream,width-9,655);
+  }
+  const g=f.guest;
+  if(!g)return;
+  const gx=w*(tall ? 0.865:.84),gw=w*(tall ? 0.259:.254);
+  const size=Math.min(166,water.h*.814);
+  const cx=gx-gw*.5-size*.29;
+  const happy=f.events.findLast(e=>e.guestId===g.id&&e.fans?.length&&t-e.at<2600);
+  const bounce=still?0:happy?Math.abs(Math.sin(t*.01))*10:2*Math.sin(t*.004);
+  const skiff=tall?129:201;
+  const bob=still?0:3*Math.sin(t*.0026+.94);
+  const base=y+size*.43+bob;
+  sprite(c,'cook',12+g.id,cx,base-bounce,size*.583,size*.91);
+  sprite(c,'kit',10,cx+skiff*.239,base+size*.19,skiff,size*.413,true);
+  if(happy)food(c,'coin',cx-27,y-size*.4,.57);
+  panel(gx,y,gw,120);
+  const titleText=g.name+'   ·   '+(g.bonus?'+'+g.reward+' aboard':g.fans+'/'+g.goal+' fans');
+  label(c,titleText,gx,y-38,21,cream,gw-17);
+  food(c,g.dish,gx-gw*.372,y+1,tall ? 0.75:.92);
+  label(c,title(g.dish),gx,y+1,tall?23:28,gold,gw*.595);
+  food(c,g.garnish,gx+gw*.376,y+1,tall ? 0.64:.81);
+  label(c,happy?'Guest delighted   +1 tip':'!garnish '+g.garnish,gx,y+39,tall?22:23,mint,gw-20,735);
 }
-
 function carrier(c,map,flight,t,still){
   const a=flight.from.pan,b=flight.to.pan||flight.to,d=map.hatch;
   const progress=Math.min(1,Math.max(0,(t-flight.committedAt)/flight.duration));
@@ -270,7 +229,7 @@ function carrier(c,map,flight,t,still){
     const k=control(from,to);
     c.quadraticCurveTo(k.x,k.y,to.x,to.y);
   }
-  fill(c,null,'#062134aa',7);
+  fill(c,null,'#1d0a22b5',6);
   c.setLineDash([9,11]);c.lineDashOffset=still?0:-t/31;
   fill(c,null,gold,3.6);
   c.restore();
@@ -278,9 +237,7 @@ function carrier(c,map,flight,t,still){
   const p=progress<.6?point(a,b,progress/.6):point(b,d,(progress-.6)/.4);
   at(c,p.x,p.y,map.stoves.length>50?.67:1,()=>{
     light(c,0,1,71,'#ffd349c6');
-    oval(c,0,8,45,16,ink,gold,4);
-    if(progress<.6)food(c,flight.from.ingredient||dishes[flight.dish][0],0,-9,1.22);
-    else for(const side of flight.cooks.length>1?[-1,1]:[0])food(c,flight.dish==='egg noodles'?'noodles':'rice',side*20,-7,.85);
+    food(c,progress<.6?(flight.from.ingredient||dishes[flight.dish][0]):flight.dish,0,0,1.54);
   });
 }
 
@@ -299,12 +256,10 @@ export function drawHud(c,map,view,t,still,award){
     c.save();c.globalAlpha=Math.min(1,3*(1-u));
     const x=map.hatch.x+51,y=map.hatch.y-1-Math.sin(Math.PI*u)*33;
     light(c,x,y,67,'#ffed75ec');
-    for(const side of receipt.cooks.length>1?[-1,1]:[0]){
-      food(c,receipt.dish==='egg noodles'?'noodles':'rice',x+side*25,y,1);
-    }
+    food(c,receipt.dish,x,y,1.41);
     c.restore();
   }
   for(const p of map.stoves)sign(c,p,seats.get(p.n),f,flights.get(p.n),names.get(p.n),t,still);
-  waterSign(c,map,f,names,view.phase,focal,t,award);
+  channel(c,map,f,names,view.phase,focal,t,award,still);
   header(c,map,f,t);footer(c,map,f,view.phase);
 }

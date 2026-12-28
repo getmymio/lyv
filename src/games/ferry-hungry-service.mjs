@@ -1,4 +1,4 @@
-import {RULES as r,RECIPES,emit} from './ferry-hungry-rules.mjs';
+import {RULES as r,RECIPES,emit,request,wantsGuest} from './ferry-hungry-rules.mjs';
 
 function updateDemand(m){
   m.target=Math.max(r.MIN_REAL,r.FULL*m.full.size+r.LATE*m.late.size);
@@ -6,12 +6,19 @@ function updateDemand(m){
   if(!m.locked){
     m.stock=Math.ceil(Math.max(1,m.full.size)/r.BOX_DIVISOR);
     m.solo=m.full.size===1;
+    // Lock with the breakfast roster. A fast pair can finish before lock,
+    // so never move the goal or adjust the payout after it's already earned.
+    if(!m.guest.bonus){
+      m.guest.goal=Math.max(1,Math.ceil(m.full.size/r.GUEST_DIVISOR));
+      m.guest.reward=Math.ceil(m.guest.goal/r.GUEST_REWARD_DIVISOR);
+    }
   }
 }
 
 export function beginBoat(s,index){
   s.sailing=index;
   const m=s.manifest={boat:index,departAt:index*r.LEG,locked:false,full:new Set(),late:new Set(),
+    guest:{...request(s.seed,index),bonus:false},fans:new Set(),
     worked:new Set(),candidate:null,boxes:0,real:0,served:0,pairs:0,pantries:0};
   for(const h of s.seats.values()){
     h.rushUsed=false;
@@ -79,12 +86,17 @@ export function settleDish(s,booking){
   m.served+=meals;
   const soloSpecial=special&&m.locked&&m.solo;
   const box=(pair&&special||soloSpecial)&&awardBox(m);
-  const rescues=[];
+  const rescues=[],fans=[];
   let spare=null;
   for(const [i,n] of cooks.entries()){
     const h=s.seats.get(n);
     h.dishes++;
     h.tips+=h.pan.rush&&(pair||soloSpecial)?r.DOUBLE:r.TIP;
+    if(dish===m.guest.dish&&wantsGuest(s,h)){
+      h.tips+=r.TIP;
+      m.fans.add(n);
+      fans.push(n);
+    }
     if(pair){
       const other=s.seats.get(cooks[1-i]);
       h.partners.add(other.n);
@@ -100,7 +112,12 @@ export function settleDish(s,booking){
       m.candidate??={n,bookingId:id,rush:h.pan.rush};
     }
   }
-  emit(s,'dish',{bookingId:id,cooks,dish,box,rescues,spare});
+  const guestBonus=!m.guest.bonus&&m.fans.size>=m.guest.goal;
+  if(guestBonus){
+    m.guest.bonus=true;
+    m.served+=m.guest.reward; // Extra passengers never satisfy the two-plate minimum.
+  }
+  emit(s,'dish',{bookingId:id,cooks,dish,box,rescues,spare,fans,guestId:m.guest.id,guestBonus});
   for(const n of cooks){
     const h=s.seats.get(n);
     h.pan=null;
@@ -131,7 +148,9 @@ export function finish(s,reason){
 export function depart(s){
   const {boat,target,gold,boxes,real,served,pairs,pantries}=s.manifest;
   const success=served>=target&&real>=r.MIN_REAL;
-  const record={boat,target,gold,boxes,real,served,pairs,pantries,success,golden:success&&served>=gold};
+  const {guest}=s.manifest;
+  const guestReward=guest.bonus?guest.reward:0;
+  const record={boat,target,gold,boxes,guestReward,real,served,pairs,pantries,success,golden:success&&served>=gold};
   s.history.push(record);
   emit(s,'depart',record);
   return boat===r.SAILINGS?finish(s,'departure'):null;

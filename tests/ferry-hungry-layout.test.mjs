@@ -55,6 +55,20 @@ test('08.1 Both cameras retain all claims, separated heat, food and address, and
   }
 });
 
+test('Shared counters seat neighbours together, preserve identity and vary between evenings',()=>{
+  for(const [w,h] of sizes)for(const count of [1,9,12,20,52,99]){
+    const roster=seats.slice(0,count);
+    const layout=(seed,crew=roster)=>layoutFerry({seats:crew,seed,commands},w,h);
+    const clean=m=>m.stoves.map(s=>[s.n,s.x,s.y]);
+    const initial=layout(1);
+    assert.deepEqual(clean(initial),clean(layout(1,[...roster].reverse())));
+    assert.notDeepEqual(clean(initial),clean(layout(773)));
+    assert.equal(initial.runs.flatMap(r=>r.members).length,count);
+    if(count>1)assert.ok(initial.runs.some(r=>r.members.length>1));
+    assert.ok(initial.stoves.every(s=>s.pan.x>=s.bounds.x&&s.pan.x<=s.bounds.x+s.w));
+  }
+});
+
 test('08.3 Harbour and atlas keep every original ID, even behind a shutter or after a leave',()=>{
   for(const [width,height] of sizes){
     const actors=[];

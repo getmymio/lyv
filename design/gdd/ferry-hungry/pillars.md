@@ -1,6 +1,6 @@
 # Ferry Hungry • design pillars
 
-[Design](gdd.md) · [Rules and timing](balance.md) · [Review the two broadcasts](board-study.html)
+[Design](gdd.md) · [Rules and timing](balance.md) · [Original layout study](board-study.html)
 
 ## P1. I recognise my cook
 

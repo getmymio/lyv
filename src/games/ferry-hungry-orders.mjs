@@ -1,7 +1,8 @@
-import {RULES as r,RECIPES,schedule,travel,recipe,emit} from './ferry-hungry-rules.mjs';
+import {RULES as r,RECIPES,GUESTS,schedule,travel,recipe,emit,wantsGuest} from './ferry-hungry-rules.mjs';
 import {markWork} from './ferry-hungry-service.mjs';
 
 const ingredients=schedule(r.END).menu;
+const garnishes=GUESTS.map(g=>g.garnish);
 const address=n=>String(n).padStart(2,'0');
 const error=message=>({error:message});
 
@@ -11,10 +12,13 @@ export function parseOrder(input){
   const [kind,arg,option,rest]=text.split(' ');
   if(rest)return null;
   if(kind==='cook'||kind==='rush'){
-    if(!ingredients.includes(arg)||option&&(kind!=='cook'||option!=='hold'))return null;
+    if(!ingredients.includes(arg))return null;
+    if(garnishes.includes(option))return {kind,ingredient:arg,held:false,garnish:option,text:'!'+text};
+    if(option&&(kind!=='cook'||option!=='hold'))return null;
     return {kind,ingredient:arg,held:!!option,text:'!'+text};
   }
   if(option)return null;
+  if(kind==='garnish'&&garnishes.includes(arg))return {kind,garnish:arg,text:'!'+text};
   if(kind==='cool'&&!arg)return {kind,text:'!cool'};
   if(kind==='finish'&&(!arg||ingredients.includes(arg)))return {kind,ingredient:arg,text:'!'+text};
   if(kind!=='pass')return null;
@@ -52,14 +56,14 @@ function start(s,h,order){
   return {readyAt};
 }
 
-function pantryDish(pan,ingredient,t){
+function pantryDish(pan,ingredient,t,preferred){
   const available=RECIPES.filter(d=>d.at<=t&&(d.a===pan.ingredient||d.b===pan.ingredient));
   if(ingredient)return available.find(d=>d.a===pan.ingredient?d.b===ingredient:d.a===ingredient)?.dish;
-  return available.find(d=>d.dish===schedule(t).special)?.dish??available[0]?.dish;
+  return available.find(d=>d.dish===preferred)?.dish??available.find(d=>d.dish===schedule(t).special)?.dish??available[0]?.dish;
 }
 
 function pantry(s,h,order){
-  const dish=pantryDish(h.pan,order.ingredient,s.t);
+  const dish=pantryDish(h.pan,order.ingredient,s.t,wantsGuest(s,h)?s.manifest.guest.dish:null);
   if(!dish)return error('No such dish · try !finish');
   const dueAt=s.t+r.PANTRY;
   if(dueAt>s.sailing*r.LEG)return error('Pantry misses departure');
@@ -88,9 +92,10 @@ function pair(s,h,other){
   return {cooks:[h.n,other.n],serials:[h.pan.serial,other.pan.serial],dish,committedAt:s.t,dueAt,boat:s.sailing};
 }
 
-function compareOffers(a,b,cursor){
+function compareOffers(a,b,cursor,preferred,current){
   const heatA=a.pan.burnAt??Infinity,heatB=b.pan.burnAt??Infinity;
   if(heatA!==heatB)return heatA-heatB;
+  if(preferred!==current)return preferred?-1:1;
   const offset=n=>n>cursor?n:n+r.CAPACITY;
   return a.pan.readyAt-b.pan.readyAt||offset(a.n)-offset(b.n);
 }
@@ -105,12 +110,16 @@ export function match(s,n,order){
     if(target.pan.phase!=='open')return error(address(order.target)+' still prepping');
     return pair(s,h,target);
   }
-  let best=null,decision=null;
+  let best=null,decision=null,guestMatch=false;
   for(const other of s.seats.values()){
     if(h===other||other.pan?.phase!=='open'||other.parked||other.eliminated)continue;
-    if(best&&compareOffers(other,best,s.cursor)>=0)continue;
     const offer=pair(s,h,other);
     if(offer.error)continue;
+    // Save the hottest pan first. At equal heat, pair a guest order before
+    // the standard ready-time and rotating-seat tiebreakers.
+    const preferred=offer.dish===s.manifest.guest.dish&&(wantsGuest(s,h)||wantsGuest(s,other));
+    if(best&&compareOffers(other,best,s.cursor,preferred,guestMatch)>=0)continue;
+    guestMatch=preferred;
     best=other;
     decision=offer;
   }
@@ -127,6 +136,8 @@ export function quote(s,n,order){
   if(order.kind==='cook'||order.kind==='rush')return pan?error('Stove busy'):start(s,h,order);
   if(!pan)return error('Start a batch · !cook egg');
   if(pan.reservationId!==null)return error('Already in flight');
+  if(order.kind==='garnish')return order.garnish===pan.garnish?
+    error('Already seasoned · '+pan.garnish):{garnish:order.garnish};
   if(order.kind==='cool')return pan.rush?{cool:true}:error('Only a rush can cool');
   if(pan.phase==='prep'){
     if(order.target){
@@ -169,11 +180,14 @@ export function issue(s,n,order){
   const h=s.seats.get(n);
   if(decision.readyAt!==undefined){
     const {ingredient,held,kind}=order;
-    h.pan={ingredient,held,rush:kind==='rush',serial:batchName(++h.batchSerial),phase:'prep',
+    h.pan={ingredient,held,garnish:order.garnish??null,rush:kind==='rush',serial:batchName(++h.batchSerial),phase:'prep',
       readyAt:decision.readyAt,burnAt:kind==='rush'?decision.readyAt+r.FUSE:null,intent:null,reservationId:null};
     if(h.pan.rush)h.rushUsed=true;
     markWork(s,n,'prep');
     emit(s,kind,{n});
+  }else if(decision.garnish){
+    // Season the current batch without replacing its queued pass or finish.
+    h.pan.garnish=decision.garnish;
   }else if(decision.cool){
     h.pan=null;
     h.lastPublicEnd=s.t;

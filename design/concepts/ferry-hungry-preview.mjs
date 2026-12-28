@@ -1,5 +1,5 @@
 // Browser demo for mymio-web/assets/games/ferry-hungry/play.html. From the Lyv root:
-// npx --yes esbuild@0.28.2 design/concepts/ferry-hungry-preview.mjs --bundle --format=iife --minify --legal-comments=inline --outfile=../mymio-web/assets/games/ferry-hungry/ferry-hungry-preview.bundle.js
+// npx --yes esbuild@0.28.2 design/concepts/ferry-hungry-preview.mjs --bundle --define:import.meta.url=document.baseURI --format=iife --minify --legal-comments=inline --outfile=../mymio-web/assets/games/ferry-hungry/ferry-hungry-preview.bundle.js
 // Ship LICENSE and public/vendor/three/LICENSE together in licenses.txt beside the bundle.
 import {ferry as game} from '../../src/games/ferry-hungry.mjs';
 import {RULES as r,RECIPES} from '../../src/games/ferry-hungry-rules.mjs';
@@ -102,6 +102,8 @@ function hint(f,list,stats){
   if(pan?.intent)return 'Queued '+pan.intent.text+'. A new order during prep replaces it.';
   if(owner===17&&list.some(o=>o.cmd==='!pass 12')&&f.boat===1)
     return 'Pass to 12 for noodles or 08 for the special. '+(f.t<81000?'Use Next event to try the last-second rescue.':'Send !pass 12 now for a rescue.');
+  if(list.some(o=>o.cmd==='!garnish '+f.guest.garnish))
+    return f.guest.name+' wants '+f.guest.dish+'. Use !garnish '+f.guest.garnish+' before delivery for an extra tip.';
   if(pan?.phase==='prep')return 'Ready in '+stats.Ready+'. Queue a finish now or wait for a partner.';
   if(pan)return players.length===1?'Use the pantry. Each ferry needs at least two actual meals.':
     'Pass to an open partner for two meals. A pantry finish feeds one.';
@@ -165,8 +167,9 @@ function send(raw){
   show('feedback',self().feedback.text+' · '+cmd+(paused?' Resume or step ahead.':''));
   render();
 }
+let shift=0;
 function reset(){
-  state=game.create();
+  state=game.create({seed:shift});
   const size=Number(document.querySelector('[name=players]:checked').value);
   owner=size===20?17:size;
   players=Array.from({length:size},(_,i)=>{
@@ -187,7 +190,7 @@ el('chat').onsubmit=event=>{
   send(el('message').value);
   el('message').value='';el('message').focus();
 };
-el('reset').onclick=reset;
+el('reset').onclick=()=>{shift++;reset();};
 for(const input of document.querySelectorAll('[name=players]'))input.onchange=reset;
 el('pause').onclick=()=>{
   ready=false;paused=!paused;previous=performance.now();

@@ -1,3 +1,4 @@
+import {loadMarket} from './ferry-hungry-models.js';
 import {layoutFerry} from './ferry-hungry-layout.js';
 import {harbourSurface,drawHarbour} from './ferry-hungry-art.js';
 import {drawHud,honourCards} from './ferry-hungry-hud.js';
@@ -11,8 +12,15 @@ export function createFerry(root,{manual=false}={}){
   root.replaceChildren(canvas);
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const c=canvas.getContext('2d',{alpha:false}),surface=harbourSurface(c);
-  canvas.dataset.renderer=surface.kit?'three-orthographic-canvas':'canvas';
+  canvas.dataset.renderer='canvas';
   let dead=false,frame=0,last=0,received=0,map,view,f;
+  let loaded=false;
+  const ready=loadMarket().then(complete=>{
+    if(dead)return;
+    loaded=true;
+    canvas.dataset.materials=complete?'ready':'missing';
+    resume();
+  });
   // Rotate static result text without advancing the kitchen or running a render loop.
   let cards=[],page=0,rotate;
   function results(ending){
@@ -25,7 +33,7 @@ export function createFerry(root,{manual=false}={}){
     },3500);
   }
   function drawAt(ms){
-    if(dead||!f)return;
+    if(dead||!f||!loaded)return;
     const still=motion.matches||view.phase==='paused'||!!f.ending;
     const t=still?f.t:ms??f.t;
     drawHarbour(surface,map,f,t,still);
@@ -41,7 +49,7 @@ export function createFerry(root,{manual=false}={}){
     frame=requestAnimationFrame(play);
   }
   function resume(){
-    if(dead||!f)return;
+    if(dead||!f||!loaded)return;
     drawAt(f.t);last=performance.now();
     if(!frame&&!manual)frame=requestAnimationFrame(play);
   }
@@ -72,5 +80,5 @@ export function createFerry(root,{manual=false}={}){
   }
   motion.addEventListener('change',resume);
   document.addEventListener('visibilitychange',resume);
-  return {canvas,drawAt,update,destroy};
+  return {canvas,ready,drawAt,update,destroy};
 }

@@ -2,8 +2,9 @@ import {RULES as r,bankOf,emit} from './ferry-hungry-rules.mjs';
 import {resolveReady} from './ferry-hungry-orders.mjs';
 import {beginBoat,markWork,lockRoster,relieve,settleDish,depart,finish} from './ferry-hungry-service.mjs';
 
-export function open({now=0}={}){
-  const state={now:Math.floor(now),origin:null,t:0,seats:new Map(),people:new Map(),sailing:1,
+export function open({now=0,seed,random}={}){
+  const sceneSeed=(seed??Math.floor((random?.()??0)*65536))>>>0;
+  const state={seed:sceneSeed,now:Math.floor(now),origin:null,t:0,seats:new Map(),people:new Map(),sailing:1,
     bookings:new Map(),events:[],eventId:0,sequence:0,cursor:0,history:[],ending:null};
   beginBoat(state,1);
   return state;

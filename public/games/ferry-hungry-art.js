@@ -1,290 +1,245 @@
-import {harbourModels} from './ferry-hungry-models.js';
-import {centre} from './ferry-hungry-layout.js';
-import {ink,cream,gold,mint,trim,tint,at,fill,oval,rect,line,path,label,shade,light,lantern,chef,food,wok} from './ferry-hungry-paint.js';
+import {stream} from './ferry-hungry-layout.js';
+import {sprite,skyline,counter} from './ferry-hungry-models.js';
+import {ink,cream,gold,mint,hot,oval,rect,line,label,shade,light,food} from './ferry-hungry-paint.js';
 
-const dark='#40212a',oak='#763733';
-function wave(i,n){
-  const x=Math.sin(i*102.343+n*12.3)*13758.6297;
-  return x-Math.floor(x);
-}
-const tau=Math.PI*2;
-function boardwalk(c,bank,w,boat){
-  const {y,h}=bank;
-  c.save();c.beginPath();c.rect(0,y,w,h);c.clip();
-  rect(c,0,y,w,h,0,'#50262a');
-  for(let row=0;row<h/32;row++){
-    const top=y+32*row;
-    for(let k=-1;k<w/184;k++){
-      const x=k*184+(row%3)*61;
-      rect(c,x,top,182,30,2,shade(c,top,29,'#e48b4c',row%2?'#b65e39':'#a75635','#8c4336'));
-      for(let j=0;j<4;j++){
-        const length=15+68*wave(row+j,k),x0=x+8+wave(row*j,k+j)*(163-length);
-        const v=top+6+j*6;
-        line(c,j%2?'#68333677':'#ffca7760',1.6,x0,v,x0+length*.53,v-1.5,x0+length,v);
-      }
-      oval(c,x+8,top+9,2.8,2.4,oak);
-    }
+const clamp=x=>Math.max(0,Math.min(1,x));
+const pick=(a,n)=>a[n%a.length];
+const tools={egg:'wok',rice:'steamer',noodles:'pot',prawn:'board'};
+
+// The upper quay, waterline and near deck have different depths in each
+// projection. Snap deck edges to whole pixels and crop the skyline in portrait.
+function quay(c,map,boat){
+  const {width:w,height:h,water,seed,tall}=map;
+  const img=skyline(boat),rand=stream(seed+boat*1007);
+  rect(c,0,0,w,h,0,shade(c,0,h,'#64273b','#16567a','#4f2431'));
+  if(!img)return;
+  const center=rand();
+  function strip(a,b,y,height){
+    const sy=Math.round(img.height*a),sh=Math.round(img.height*b)-sy;
+    const sw=Math.min(img.width,Math.round(w*sh/height*(tall?1.22:1.08)));
+    const sx=Math.round((img.width-sw)*center);
+    c.drawImage(img,sx,sy,sw,sh,0,y,w,height);
   }
-  rect(c,0,y,w,h,0,shade(c,y,h,boat===1?'#fff6ac25':'#1716336f','#84294216','#30133270'));
-  const trimColor=trim(bank.bank);
-  for(const edge of [y+5,y+h-5]){
-    rect(c,4,edge-5,w-8,10,3,dark);
-    rect(c,4,edge-3,w-8,6,3,trimColor);
-    for(let i=25;i<w;i+=119){
-      oval(c,i,edge+1,11,7,dark);oval(c,i,edge-1,9,6,'#f9b858');
-      oval(c,i-1,edge-1,5,3,'#924231');
+  strip(0,.469,0,water.y);
+  strip(.469,.641,water.y,water.h);
+  strip(.641,1,water.y+water.h,h-water.y-water.h);
+  const haze=boat===1?'#34103124':boat===2?'#0d142c16':'#1411232e';
+  rect(c,0,0,w,h,0,haze);
+  // Hand-placed dry goods on the ends of the shared counters.
+  for(const run of map.runs){
+    const {x,y,w:span,h:depth}=run;
+    // Keep the view through to the bay on single rows. Where the pier
+    // climbs, use a timber gallery behind the row to carry the next counter.
+    if(map.banks[+(run.bank==='east')].rows>1){
+      const ledge=y+.334*depth;
+      rect(c,x-3,ledge,span+6,depth*.181,0,'#2d1527');
+      line(c,'#f0a35f',3,x,ledge,x+span,ledge);
+      for(const end of [x,x+span])rect(c,end-5,ledge-3,9,depth*.29,0,'#552b2e');
     }
-  }
-  for(const x of [11,w-11]){
-    rect(c,x-6,y+5,12,h-9,4,dark);
-    rect(c,x-4,y+9,8,h-17,3,tint(bank.bank));
-    for(let i=0;i<h-30;i+=27){
-      if(bank.bank==='west')line(c,cream,3,x-4,y+i+24,x+4,y+i+15);
-      else oval(c,x,y+i+21,3,3,cream);
-    }
-  }
-  c.restore();
-}
-
-function produce(c,x,y,s,index){
-  at(c,x,y,s,()=>{
-    oval(c,4,35,87,34,'#21172955');
-    rect(c,-76,-34,152,89,7,oak,dark,4);
-    rect(c,-76,-41,152,75,7,'#4c2624','#f6b466',6);
-    for(let i=0;i<21;i++){
-      const u=(i%7-3)*19+wave(i,index)*7-4,v=Math.floor(i/7)*17-24;
-      const col=index%3===0?'#fbaa2d':index%3===1?'#74ae43':'#f05436';
-      oval(c,u,v,12,12,col,oak,1.7);
-      oval(c,u-2,v-9,5,3,'#30834c');oval(c,u-4,v-4,3,2,'#ffffb080');
-    }
-    rect(c,-78,20,156,20,3,'#da7b37',dark,3);
-    line(c,'#ffc76c',3,-75,23,75,23);
-    for(const n of [-68,68])rect(c,n-5,15,10,39,2,'#f6b258',oak,2);
-  },index%2?.077:-.11);
-}
-
-function parasol(c,x,y,s,red){
-  at(c,x,y,s,()=>{
-    oval(c,5,93,97,34,'#1b162949');
-    rect(c,-6,-18,12,120,2,'#c47c40',dark,3);
-    oval(c,0,10,130,72,shade(c,-70,155,red?'#f74626':'#0da395',red?'#cc3032':'#145967'),dark,3);
-    for(let i=0;i<14;i++){
-      const a=tau*i/14,b=tau*(i+1)/14;
-      const px=Math.sin(a)*130,py=Math.cos(a)*72+10;
-      path(c,i%2?'#ffebad66':'#ffad5133','#69232360',1,0,-33,px,py,Math.sin(b)*130,Math.cos(b)*72+10);
-      line(c,'#ffdb8b',1.8,0,-34,px,py);
-    }
-    oval(c,0,-33,12,8,oak,dark,2);
-    oval(c,0,-39,9,6,'#ffca64');
-  });
-}
-
-function market(c,x,y,s,side){
-  at(c,x,y,s,()=>{
-    parasol(c,side*42,-60,1.34,side>0);
-    produce(c,-110,76,.96,1);produce(c,68,80,1.22,2);
-    produce(c,-19,118,.93,3);
-    lantern(c,-side*109,-15,2.4);
-    lantern(c,-side*165,-3,1.5);
-  });
-}
-
-function kiosk(c,models,bank,x,y,w,h){
-  c.save();c.translate(x,y);c.scale(w/300,h/176);
-  oval(c,0,71,143,18,'#1c0f2170');
-  if(models)c.drawImage(models[bank],-150,-88,300,176);
-  else{
-    rect(c,-138,-66,276,147,5,oak,dark,4);
-    rect(c,-120,-55,240,82,4,'#522623');
-    rect(c,-141,12,282,34,5,'#e1803b',dark,2);
-    for(let i=-6;i<=6;i++){
-      const x=i*21.9-11;
-      rect(c,x,-78,22,41,6,i%2?cream:trim(bank),dark,1.8);
-      rect(c,x,-59,22,19,4,i%2?'#f6b46e':tint(bank));
-    }
-    rect(c,-139,36,278,46,3,tint(bank),dark,3);
-  }
-  for(const sign of [-1,1])lantern(c,sign*123,-20,1.08);
-  c.restore();
-}
-
-function moorings(c,map,models,f){
-  const {width:w,water,banks,stoves}=map;
-  const ocean=f.boat===3?'#144164':f.boat===2?'#137180':'#198d94';
-  c.fillStyle=shade(c,water.y,water.h,'#0a2737',ocean,'#0d616f','#082338');
-  c.fillRect(0,0,map.width,map.height);
-  for(let i=0;i<498;i++){
-    const x=wave(i,1)*w,y=water.y+wave(i,2)*water.h;
-    line(c,i%4?'#7ffde328':'#ffefa537',i%3+1,x,y,x+7+wave(i,4)*46,y);
-  }
-  for(const bank of banks){
-    boardwalk(c,bank,w,f.boat);
-    const row=stoves.filter(p=>p.bank===bank.bank);
-    const emptyWidth=row.length?Math.min(...row.map(p=>p.bounds.x)):(w-800)/2;
-    if(emptyWidth>175)for(const side of [-1,1]){
-      const x=side===1?w-emptyWidth/2:emptyWidth/2;
-      market(c,x,bank.y+bank.h/2,Math.min((emptyWidth-25)/400,(bank.h-24)/330),side);
-    }
-    // Stock the unclaimed part of a short final row.
-    if(row.length&&bank.rows>1){
-      const last=row.at(-1),gap=w-last.x-last.w/2-34;
-      if(gap>66)for(const side of [-1,1]){
-        const n=Math.ceil(gap/176),step=gap/n;
-        for(let i=0;i<n;i++)produce(c,side<0?31+(i+.5)*step:w-31-(i+.5)*step,last.y,
-          Math.min(.98,step/166,last.h/120),i+side+2);
+    for(const side of [-1,1]){
+      const adjacent=map.runs.find(r=>r!==run&&r.bank===run.bank&&r.row===run.row);
+      const interior=adjacent&&Math.sign(adjacent.x-x)===side;
+      if(interior&&side<0)continue;
+      const available=interior?adjacent.x-x-span:side<0?x:w-x-span;
+      if(available<52)continue;
+      const group=side<0?6:[5,4,7,6][Math.floor(rand()*4)];
+      const wide=Math.min(available*1.19,depth*(map.solo ? .77:.81));
+      const px=interior?x+span+available*.5:side===1?x+span+wide*.45:x-wide*.45;
+      const foot=y+depth*.338;
+      sprite(c,'kit',group,px,foot,wide,Math.min(depth*.53,wide*.57),rand()<.5);
+      if(!interior&&available>wide*1.41){
+        const nx=px+side*wide*.864;
+        sprite(c,'kit',side<0?7:6,nx,foot+11,wide*.939,wide*.498);
       }
     }
   }
-  for(const p of stoves){
-    const {x,y,w,h,bank}=p;
-    if(p.mode==='stall'){
-      kiosk(c,models,bank,x,y,w,h);
-    }else{
-      rect(c,x-w/2+1,y-h/2+1,w-2,h-2,8,dark,'#572438',3);
-      rect(c,x-w/2+2,y-h/2,w-4,h-6,7,shade(c,y-h/2,h,bank==='west'?'#245463':'#59363c','#112334'),trim(bank),2.5);
-      for(const u of [-1,1])for(const v of [-1,1])oval(c,x+u*(w/2-9),y+v*(h/2-10),2,2,'#fec572');
-    }
-  }
-  if(map.pantry!==map.hatch){
-    const {x,y}=map.pantry;
-    const pw=map.tall?928:900,ph=banks[1].h-22;
-    kiosk(c,models,'east',x,y,pw,ph);
-  }
-  if(!stoves.length){
-    const y=banks[0].y+banks[0].h/2;
-    kiosk(c,models,'west',w/2,y,map.tall?940:950,banks[0].h-22);
-  }
+  if(!map.banks[1].rows)pantry(c,map);
 }
 
-function lunchBox(c,x,y){
-  at(c,x,y,1,()=>{
-    light(c,0,0,46,'#ffbf4299');
-    rect(c,-27,-5,54,26,4,'#be3927',ink,2.5);
-    rect(c,-26,-2,52,7,2,gold);
-    rect(c,-27,-17,54,23,5,'#fa6b32',ink,2.5);
-    rect(c,-23,-14,46,15,3,cream);
-    for(const x of [-14,1,14]){
-      oval(c,x,-8,6,5,x===-14?'#6ba545':x===1?'#fbbb23':'#f54d31');
-    }
-    rect(c,-5,6,10,14,1,gold);
-    line(c,gold,3.5,-20,11,20,11);
-    oval(c,-5,10,5,3,gold,ink,1.3);
-    oval(c,5,10,5,3,gold,ink,1.3);
-  });
-}
-
-function drawBoat(c,map,models,f,t){
-  const {x,y}=map.hatch;
-  at(c,x,y+(t?Math.sin(t/775)*3:0),map.tall?1.11:1,()=>{
-    oval(c,2,52,159,15,'#0a293864');
-    for(let i=0;i<28;i++){
-      const px=wave(i,8)*324-171-((t/80+i*17)%28),py=wave(i,9)*16+49;
-      line(c,i%3?'#ffefa771':'#ccfffcad',i%3+2,px,py,px+wave(i,0)*47,py);
-    }
-    for(let i=0;i<4;i++){
-      const u=(t/1860+i*.25)%1;
-      oval(c,-68-92*u,-47-u*16,6+13*u,5+9*u,'rgba(255,237,200,'+(.65*(1-u))+')');
-    }
-    if(models)c.drawImage(models.boats[f.boat-1],-178,-78,356,156);
-    else{
-      rect(c,-78,-54,29,31,4,ink);rect(c,-78,-52,29,8,2,'#f56034');
-      rect(c,-119,-24,221,60,6,cream,ink,4);
-      rect(c,-126,-33,233,10,3,'#ff8139',ink,3);
-      for(let i=-3;i<=3;i++)rect(c,i*29-20,-16,23,26,4,'#125070',ink,2);
-      path(c,'#f25728',ink,4,-146,11,160,11,121,56,-106,56);
-      line(c,cream,5,-133,23,147,23);line(c,ink,4,114,16,114,-57);
-      for(let i=-2;i<=2;i++)oval(c,i*44,38,8,8,ink,cream,3);
-    }
-    if(f.manifest.stock>f.manifest.boxes)lunchBox(c,f.boat===2?-8:-21,-39);
-    path(c,'#ff7942',dark,1.6,112,-57,147,-46+Math.sin(t/260)*3,112,-35);
-    light(c,112,-58,20,'#ffdc60a0');oval(c,112,-58,4,4,cream);
-  });
-}
-
-function pantry(c,map,f,t){
-  if(map.pantry===map.hatch)return;
-  const {x,y}=map.pantry;
-  const h=map.banks[1].h-22;
-  const menu=f.menu||['egg','rice'];
-  const spread=Math.min(206,641/menu.length);
-  const size=Math.min(1.85,h/190,spread/96);
-  label(c,'PANTRY',x,y-h*.126,Math.min(56,h*.13),cream,380);
-  for(const [i,kind] of menu.entries()){
-    const px=x+spread*(i-(menu.length-1)*.5),py=y+.081*h;
-    oval(c,px,py+3,41*size,25*size,'#311d29');
-    oval(c,px,py,39*size,24*size,ink,gold,3);
-    food(c,kind,px,py-7+Math.sin(t/450+i)*2,size);
-    label(c,kind,px,y+.33*h,Math.min(37,h*.094),cream,spread-9);
+function pantry(c,map){
+  const {width:w,banks:[,pier],tall,pantry}=map;
+  const h=pier.h,m=pantry.y;
+  // The near pier is a staffed pantry in a one-bank game. It becomes an
+  // additional player kitchen when the first east-bank cook arrives.
+  const x=pantry.x,wide=Math.min(w*.54,h*2.4);
+  const top=m+h*.018;
+  const bh=Math.min(wide*.22,h*.433);
+  const attendant=map.tall?Math.min(246,h*.47):Math.min(171,h*.55);
+  sprite(c,'kit',7,w*.849,m+h*.29,w*.28,Math.min(w*.157,h*.65));
+  const awning=Math.min(h*.27,w*.134);
+  sprite(c,'kit',8,w*.845,m-.025*h,w*.259,awning);
+  const catX=w*(tall ? .67:.677);
+  const catY=top+bh*.66;
+  oval(c,catX,catY,attendant*.404,attendant*.064,'#140f2780');
+  sprite(c,'cook',15,catX,catY,attendant*.89,attendant);
+  counter(c,2,x-wide/2,top-bh*.294,wide,bh);
+  const items=['egg','rice','noodles','prawn'];
+  for(let i=0;i<4;i++){
+    const px=x+wide*(i-1.5)*.19;
+    food(c,items[i],px,top,Math.min(wide*.00225,h/160));
   }
-}
-
-function drawCook(c,p,seat,flight,t){
-  const {chefBounds:b,foodBounds:f,pan,n,bank,mode}=p;
-  const centreCook=centre(b),inPan=seat.pan;
-  const launch=flight?.cooks[0]===n;
-  const hold=flight?(launch?t-flight.committedAt:Math.abs(t-flight.committedAt-flight.duration*.60)):Infinity;
-  const reach=Math.max(0,1-Math.abs(hold)/620);
-  const scale=Math.min(b.w/86,b.h/105);
-  if(!seat.eliminated&&!seat.parked)chef(c,centreCook.x,centreCook.y,scale,n,bank,t,inPan?.phase==='prep',reach);
-  const s=Math.min(f.w/72,f.h/61);
-  const urgent=inPan?.burnAt!=null;
-  if(mode==='stall')wok(c,pan.x,pan.y,s,!!inPan,urgent);
-  else if(!inPan)wok(c,pan.x,pan.y,s*.69,false,false);
-  if(!inPan)return;
-  const hop=inPan.phase==='prep'&&t?Math.max(0,Math.sin(t/230+n))*s*5:0;
-  food(c,inPan.ingredient,pan.x,pan.y-hop,s);
-  if((inPan.held||seat.parked)&&!flight){
-    at(c,pan.x,pan.y,s,()=>{
-      oval(c,0,-17,6,5,'#ebad47',ink,2);
-      c.beginPath();c.ellipse(0,-2,29,16,0,Math.PI,tau);c.closePath();
-      fill(c,shade(c,-18,17,'#effffd','#53989b'),ink,2.5);
-      line(c,cream,3,-29,-1,29,-1);
-    });
-  }else if(t&&mode==='stall'&&!flight){
-    for(let i=0;i<3;i++){
-      const u=((t/1350)+i/3+n*.11)%1;
-      const x=pan.x+(Math.sin(u*7+n)*4-11+i*11)*s,y=pan.y-(19+25*u)*s;
-      oval(c,x,y,2+u*4,4+u*6,'rgba(255,245,191,'+(.65-u*.65)+')');
-    }
-  }
+  const size=tall?34:28;
+  rect(c,x-132,top+bh*.41-19,264,42,1,'#140f20ea');
+  label(c,'Pantry   ·   14s',x,top+bh*.41+2,size,gold,245);
 }
 
 export function harbourSurface(c){
-  let kit=null;
-  try{kit=harbourModels()}catch{/* A disabled or interrupted GL context uses the painted kit. */}
-  const deck=document.createElement('canvas');
-  return {c,kit,deck,destroy(){
-    deck.width=deck.height=1;
-    if(kit)for(const sprite of [kit.west,kit.east,...kit.boats])sprite.width=sprite.height=1;
-  }};
+  const back=document.createElement('canvas');
+  const ground=back.getContext('2d',{alpha:false});
+  return {c,back,ground,key:null,destroy(){back.width=back.height=0}};
+}
+
+function waves(c,map,f,time){
+  const {width:w,water:{y,h},hatch,tall}=map;
+  const s=time*.001;
+  // Scattered broken reflections and little sparks above the quays.
+  for(let j=0;j<98;j++){
+    const x=(j*363.17+Math.cos(s+j)*6)%w;
+    const cy=y+h*((j*7.92%11)/11);
+    const k=.5+.5*Math.sin(s*1.63+j*16.8);
+    rect(c,x,cy,3+19*k,2,0,j%5?'#a8fff253':'#ffba50be');
+  }
+  for(let i=0;i<22;i++){
+    const drift=(i*58.72+s*(6+i%7))%165;
+    const x=(i*213.74+Math.sin(drift*.047+i)*23)%w;
+    rect(c,x,163-drift,3,3,0,i%2?'#ffc96198':'#fff5cb66');
+  }
+  const shipH=Math.min(h*.95,tall?116:184),shipW=shipH*2.19;
+  const x=hatch.x+(tall?13:27)*Math.sin(s*.285),foot=y+h*.5+shipH*.44+3*Math.sin(s*1.45);
+  oval(c,x,foot-5,shipW*.484,11,'#0612267c');
+  for(let i=0;i<14;i++){
+    const u=(i*.193+s*.62)%1;
+    const dy=foot+2+(i%4)*3;
+    line(c,'#fff0c899',2,x+shipW*(.36+u*.25),dy,x+shipW*(.38+u*.34),dy);
+  }
+  sprite(c,'kit',9,x,foot,shipW,shipH);
+  for(let i=0;i<5;i++){
+    const p=(s*.42+i/5)%1;
+    c.save();c.globalAlpha=(1-p)*.5;
+    oval(c,x+shipW*(.074+.25*p),foot-shipH*(.94+p*.34),shipH*(.039+p*.04),shipH*(.047+p*.047),'#efe5e1');
+    c.restore();
+  }
+  if(f.manifest.boxes>0)food(c,'box',x-shipW*.226,foot-shipH*.32,shipH/142);
+  if(f.ending?.win)light(c,x,foot-shipH*.34,shipH,'#ffd67452');
+}
+
+function kitchen(c,run){
+  const {x,y,w,h}=run;
+  const ledge=y+h*.061,depth=Math.round(h*.477);
+  counter(c,run.variant,x-4,ledge,w+8,depth);
+}
+
+function chef(c,p,seat,f,t,flight){
+  const {x,y,n,w,h,pan}=p;
+
+  const s=t*.001,ingredient=seat.pan?.ingredient;
+  const phase=seat.pan?.phase;
+  const prep=phase==='prep';
+  const handoff=flight?clamp((t-flight.committedAt)/flight.duration):0;
+  const served=f.events.findLast(e=>e.kind==='dish'&&e.cooks.includes(n)&&t-e.at<1850);
+  const hop=served?Math.sin(clamp((t-served.at)/650)*Math.PI):0;
+  const beat=s*(prep?8.5:2.7)+n*4.2;
+  const look=flight&&handoff<.57&&flight.cooks[0]===n&&flight.to.x<x;
+  const amount=Math.sin(Math.PI*handoff)*.088;
+  const lean=(prep ? 0.039:.012)*Math.sin(beat)+(look?-1:1)*amount;
+  const index=(n*7+Math.floor((n-1)/12)*2+mapSalt(f.seed))%12;
+  const step=prep ? 0.053:.016;
+  const bodyH=Math.min(h*(.932+(n*19%5)*.021),w*1.21);
+  const bodyW=bodyH*[.73,.705,.84,.77,.84,.66,.84,.91,.76,.72,.79,.84][index];
+  const cx=x-w*.109+w*lean;
+  const foot=Math.max(p.bounds.y+bodyH-h*.034,y+h*.463-h*(hop*.118+step*Math.abs(Math.sin(beat))));
+  if(seat.eliminated||seat.parked)c.globalAlpha=seat.eliminated ? 0.4:.58;
+  // Clip boots and lower apron behind the bar, allowing people to work side by side.
+  c.save();c.beginPath();c.rect(p.bounds.x-5,y-h*.72,w+10,h*.995);c.clip();
+  if(!sprite(c,'cook',index,cx,foot,bodyW,bodyH,look)){
+    oval(c,x,y-h*.115,h*.18,h*.218,trimFallback(seat));
+  }
+  c.restore();c.globalAlpha=1;
+  if(ingredient&&prep){
+    const v=(s*1.3+n*.124)%1;
+    const py=pan.y-Math.sin(v*Math.PI)*h*.388;
+    food(c,ingredient,pan.x-w*.12*v,py,Math.min(1.06,w*.005));
+  }
+}
+
+const mapSalt=seed=>(seed??0)%12;
+const trimFallback=seat=>seat.bank==='west'?mint:gold;
+
+function stove(c,p,seat,f,t,flight){
+  const pan=seat.pan,kind=pan?.ingredient,{x,y,w,h,n}=p;
+  const size=Math.min(w*.51,h*.60);
+  const px=x+w*.212,py=p.pan.y-h*.05;
+  const s=t*.001;
+  if(seat.eliminated||seat.parked){
+    line(c,'#381827',6,px-size*.25,py-size*.24,px+size*.21,py+size*.18);
+    line(c,hot,3,px-size*.25,py-size*.24,px+size*.21,py+size*.18);
+    return;
+  }
+  const urgent=pan?.burnAt!=null&&!flight;
+  const tool=tools[kind]||pick(['wok','board','steamer','pot'],n);
+  if(!kind||flight)food(c,tool,px,py+h*.057,Math.min(1.68,size*.0144));
+  else{
+    if(urgent||pan.phase==='prep'){
+      const fire=urgent?hot:gold;
+      light(c,px,py,size*.983,urgent?'#ff3521b0':'#ffaf416d');
+      for(let i=0;i<7;i++){
+        const u=(s*1.43+i/7+n*.114)%1;
+        const sx=px+size*(Math.sin(i*8)*.344+u*.12);
+        rect(c,sx,py-size*(u-.21),3,5,0,fire);
+      }
+    }
+    const front=Math.min(size*.97,115);
+    oval(c,px,py+front*.21,front*.54,front*.163,'#161021ba');
+    if(p.mode==='counter')food(c,tool,px,py+front*.214,front*.017);
+    food(c,kind,px,py-front*.121,front*.016);
+    if(pan.garnish)food(c,pan.garnish,px+front*.266,py+front*.116,front*.0089);
+    if(!pan.held){
+      for(let i=0;i<3;i++){
+        const u=(i/3+n*.17+s*.84)%1;
+        const dx=px+Math.sin(i*4.2+s*3+u*3)*front*.16;
+        const dy=py-front*(.42+.32*u);
+        c.save();c.globalAlpha=(1-u)*.55;
+        oval(c,dx,dy,front*(.045+u*.042),front*(.06+u*.08),'#ffefc5');c.restore();
+      }
+    }
+  }
+  const event=f.events.findLast(e=>e.kind==='dish'&&e.cooks.includes(n)&&t-e.at<1800);
+  if(event||seat.fan){
+    const fade=event?clamp((t-event.at)/1700):1;
+    const cy=event?y-h*.14-h*.316*fade:y-h*.285;
+    const icon=event&&!event.fans?.includes(n)?event.dish:'coin';
+    food(c,icon,x+.28*w,cy,Math.min(1.6,(event ? .92:.67)*size/55));
+  }
 }
 
 export function drawHarbour(surface,map,f,t,still){
-  const {c,deck,kit}=surface;
-  const key=[map.width,map.stoves.length,f.boat].join('-');
-  if(key!==surface.key){
-    deck.width=map.width;deck.height=map.height;
-    const ctx=deck.getContext('2d',{alpha:false});
-    ctx.lineJoin=ctx.lineCap='round';
-    moorings(ctx,map,kit,f);surface.key=key;
+  const {back,c,ground}=surface;
+  const key=[map.tall,f.boat,f.seed,map.stoves.length].join('/');
+  if(surface.key!==key){
+    back.width=map.width;back.height=map.height;
+    ground.imageSmoothingEnabled=true;
+    ground.imageSmoothingQuality='high';
+    quay(ground,map,f.boat);
+    surface.key=key;
   }
-  c.drawImage(deck,0,0);c.lineCap=c.lineJoin='round';
-  const clock=still?0:t;
-  for(let i=0;i<49;i++){
-    const x=(map.width*wave(i,28)+clock*.022)%map.width;
-    const y=map.water.y+11+wave(i,27)*(map.water.h-22);
-    const size=3+Math.sin(i+clock/560)*2;
-    line(c,'#d4ffe596',1.6,x-size*2,y,x+size*2,y);
-    line(c,'#fff2c575',1.9,x,y-size,x,y+size);
+  c.drawImage(back,0,0);
+  const time=still?f.t:t;
+  waves(c,map,f,time);
+  const seats=new Map(f.seats.map(p=>[p.n,p]));
+  const flights=new Map();
+  for(const path of map.paths)for(const id of path.cooks)flights.set(id,path);
+  for(const run of map.runs){
+    for(const p of run.members)chef(c,p,seats.get(p.n),f,time,flights.get(p.n));
+    kitchen(c,run);
+    for(const p of run.members)stove(c,p,seats.get(p.n),f,time,flights.get(p.n));
   }
-  drawBoat(c,map,kit,f,clock);pantry(c,map,f,clock);
-  if(!f.seats.length){
-    const y=map.banks[0].y+map.banks[0].h*.5;
-    for(const i of [-1,1])chef(c,map.width/2+285*i,y,1.68,i+2,'west',clock,true);
-    label(c,'Ferry Hungry',map.width/2,y-21,61,cream,390);
-    label(c,'Feed the last ferry and one earlier boat',map.width/2,y+map.banks[0].h*.308,36,cream,694);
+  if(!map.stoves.length){
+    const w=map.width,y=map.water.y*.82;
+    const n=map.tall?4:6,step=Math.min(194,w*.176);
+    for(let i=0;i<n;i++){
+      const jitter=Math.sin(time*.003+i*3)*4;
+      sprite(c,'cook',i+1,w*.5+(i-(n-1)*.5)*step,y+jitter,step*.87,step*1.15,i>=n*.5);
+    }
+    counter(c,1,w*.5-step*n*.53,y-step*.317,step*n*1.06,step*.572);
   }
-  const seats=new Map(f.seats.map(s=>[s.n,s]));
-  const flights=new Map(map.paths.flatMap(path=>path.cooks.map(n=>[n,path])));
-  for(const p of map.stoves)drawCook(c,p,seats.get(p.n),flights.get(p.n),clock);
 }
